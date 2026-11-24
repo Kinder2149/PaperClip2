@@ -3,11 +3,11 @@
 > Emplacement : racine du projet
 > Source de vérité absolue — lire EN ENTIER avant toute action.
 > Toute décision technique qui contredit ce fichier est interdite.
-> Dernière mise à jour : 2026-08-06
+> Dernière mise à jour : 2026-11-24
 
 ---
 
-## STATUT — fait foi pour les statuts (lu par Pilotage)
+## STATUT — fait foi pour les statuts (lu par Pilotage et par le tableau de mission)
 
 ```
 STATUT DU PROJET : En pause
