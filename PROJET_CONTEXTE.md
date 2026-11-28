@@ -27,7 +27,7 @@ IDÉES PARQUÉES :
 
 ## 1. IDENTITÉ DU PROJET
 
-**Publié : Play Store**, sous le nom « ClipFactory Empire » (production ; dernière mise à jour le 26/02/2026 ; Play Console, constat du 2026-11-28)
+**Publié : Play Store depuis le 10/04/2025**, sous le nom « ClipFactory Empire » (production ; dernière mise à jour le 04/01/2026 ; Play Console, constat du 2026-11-28)
 
 | Champ | Valeur |
 |---|---|
