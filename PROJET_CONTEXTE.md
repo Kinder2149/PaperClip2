@@ -14,6 +14,8 @@ STATUT DU PROJET : En pause
 MISSION : Trois corrections du 2026-08-06 (README fantôme, imports, interrupteurs de réglages) — Close
 MISSION : Cibler Android 16 pour pouvoir publier à nouveau (problème de règles Google Play) — En attente (1)
   Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder
+MISSION : Sécuriser les comptes de test — En attente (2)
+  Détail : ajoutée le 2026-11-28 sur décision de Kinder ; mission à part, prioritaire dès que les mots de passe sont changés par Kinder
 EXCEPTION : functions\README.md et integration_test\README.md sont des README de sous-dossiers de code (comme ceux de lib\ et test\) et ne comptent pas dans la limite de 5 .md — précision du 2026-11-10 (à valider par Kinder)
 REPRISE : l'application est en production sur le Play Store ; reste à tester les succès et classements Google Play Games
 IDÉES PARQUÉES :
