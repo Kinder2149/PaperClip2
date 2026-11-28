@@ -12,7 +12,7 @@ Write-Host "API Base: $API"
 
 function New-TestUserReturnIdToken([string]$email) {
   $uri = "$AuthBase/accounts:signUp?key=$ApiKey"
-  $body = @{ email = $email; password = 'Pc2!Test-PROD'; returnSecureToken = $true } | ConvertTo-Json
+  $body = @{ email = $email; password = [guid]::NewGuid().ToString(); returnSecureToken = $true } | ConvertTo-Json
   $resp = Invoke-RestMethod -Method Post -Uri $uri -ContentType 'application/json' -Body $body
   return $resp.idToken
 }

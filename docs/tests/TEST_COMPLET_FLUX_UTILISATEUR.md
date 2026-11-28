@@ -1,7 +1,7 @@
 # TEST COMPLET - FLUX UTILISATEUR CLOUD SYNC
 
 **Date:** 2026-04-06  
-**Compte test:** test.keamder@gmail.com  
+**Compte test:** voir TEST_USER_EMAIL dans .env.test  
 **Objectif:** Valider le flux complet de création d'entreprise et synchronisation cloud
 
 ---
@@ -54,8 +54,8 @@ Les tests échoués utilisent des méthodes obsolètes (`saveEnterprise`, `loadE
 1. Ouvrir http://localhost:50652
 2. Cliquer sur le bouton de connexion Google
 3. Se connecter avec:
-   - Email: `test.keamder@gmail.com`
-   - Mot de passe: `6W@693SZiD01`
+   - Email: voir `TEST_USER_EMAIL` dans `.env.test`
+   - Mot de passe: voir `TEST_USER_PASSWORD` dans `.env.test`
 
 ### Résultats attendus
 

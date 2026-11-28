@@ -2,7 +2,7 @@
 
 ## 🎯 Objectif
 
-Tests automatisés du flux complet de synchronisation cloud avec le compte test `test.keamder@gmail.com`.
+Tests automatisés du flux complet de synchronisation cloud avec le compte test voir `TEST_USER_EMAIL` dans `.env.test`.
 
 ## 📋 Tests inclus
 
@@ -42,8 +42,8 @@ flutter run -d chrome --web-port=50652
 ```
 
 **Étape 2: Se connecter**
-- Email: `test.keamder@gmail.com`
-- Mot de passe: `6W@693SZiD01`
+- Email: voir `TEST_USER_EMAIL` dans `.env.test`
+- Mot de passe: voir `TEST_USER_PASSWORD` dans `.env.test`
 - Attendre la synchronisation initiale
 
 **Étape 3: Exécuter les tests** (dans un nouveau terminal)
@@ -63,8 +63,8 @@ flutter test test/integration_test/cloud_sync_automated_test.dart --reporter=exp
 - CORS configuré pour `http://localhost:50652`
 
 ### 3. Compte test
-- Email: `test.keamder@gmail.com`
-- Mot de passe: `6W@693SZiD01`
+- Email: voir `TEST_USER_EMAIL` dans `.env.test`
+- Mot de passe: voir `TEST_USER_PASSWORD` dans `.env.test`
 - Compte Google valide et actif
 
 ## 📊 Résultats attendus
@@ -91,7 +91,7 @@ All tests passed!
 ❌ ERREUR: Utilisateur non connecté
    Pour exécuter ces tests:
    1. Lancez l'app: flutter run -d chrome
-   2. Connectez-vous avec: test.keamder@gmail.com
+   2. Connectez-vous avec: voir TEST_USER_EMAIL dans .env.test
    3. Relancez les tests
 ```
 **Solution:** Suivre les étapes d'exécution
@@ -119,7 +119,7 @@ All tests passed!
 
 ### TEST 1: Vérification compte test
 - Vérifie que l'utilisateur est connecté
-- Valide l'email: `test.keamder@gmail.com`
+- Valide l'email: voir `TEST_USER_EMAIL` dans `.env.test`
 - Récupère l'UID Firebase
 
 ### TEST 2: CloudPort activation
