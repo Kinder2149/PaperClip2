@@ -13,7 +13,7 @@ if ([string]::IsNullOrWhiteSpace($Email)) {
 }
 if ([string]::IsNullOrWhiteSpace($Password)) {
   $ts = Get-Date -Format 'yyyyMMddHHmmss'
-  $Password = "Pc2!Test-$ts"
+  $Password = [guid]::NewGuid().ToString()
 }
 
 $API_BASE = "https://us-central1-$ProjectId.cloudfunctions.net/api"
