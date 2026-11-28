@@ -6,6 +6,7 @@
 
 | Date | Type | Description |
 | --- | --- | --- |
+| 2026-11-28 | Branche | Branche Android 16 : main repris (plus d'identifiant des tests dans les fichiers) ; « Sécuriser les comptes de test » passée « En attente de ma capture » |
 | 2026-11-28 | Tests | Identifiants des tests cloud lus dans un fichier local non suivi (voir test/integration_test/env.test.example) ; documents alignés |
 | 2026-11-28 | Statuts à jour (chantier final, étape 1) | Build release fait (production sur le Play Store, constat Play Console) : REPRISE, idée « Build release » et ligne Publié corrigées |
 | 2026-11-24 | Mise à plat | Mise à plat (v7.7, lot 3) : statut unique En pause |
