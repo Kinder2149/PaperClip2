@@ -19,7 +19,7 @@ import 'package:paperclip2/constants/game_config.dart';
 /// 3. Backend doit être déployé et accessible
 /// 
 /// COMPTE TEST:
-/// - Email: test.keamder@gmail.com
+/// - Email: voir TEST_USER_EMAIL dans .env.test
 /// - UID: Récupéré automatiquement après login
 void main() {
   group('🔥 FLUX COMPLET - Tests Automatisés Cloud Sync', () {
@@ -34,7 +34,7 @@ void main() {
           print('❌ ERREUR: Utilisateur non connecté');
           print('   Pour exécuter ces tests:');
           print('   1. Lancez l\'app: flutter run -d chrome');
-          print('   2. Connectez-vous avec: test.keamder@gmail.com');
+          print('   2. Connectez-vous avec: voir TEST_USER_EMAIL dans .env.test');
           print('   3. Relancez les tests');
           fail('Utilisateur Firebase non connecté - tests impossibles');
         }
@@ -56,7 +56,7 @@ void main() {
       final currentUser = FirebaseAuthService.instance.currentUser;
       
       expect(currentUser, isNotNull, reason: 'Utilisateur doit être connecté');
-      expect(currentUser!.email, equals('test.keamder@gmail.com'), 
+      expect(currentUser!.email, equals(const String.fromEnvironment('TEST_USER_EMAIL')), 
         reason: 'Email doit correspondre au compte test');
       expect(currentUser.uid, isNotEmpty, reason: 'UID doit être défini');
       

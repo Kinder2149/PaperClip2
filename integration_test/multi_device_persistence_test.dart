@@ -3,6 +3,7 @@
 // ─── COMMANDE DE LANCEMENT ───────────────────────────────────────────────────
 //
 //   flutter test integration_test/multi_device_persistence_test.dart \
+//     --dart-define-from-file=.env.test \
 //     -d windows --timeout=120s
 //
 //   Note: "-d windows" évite le prompt de sélection de device.
@@ -13,8 +14,8 @@
 //
 //  1. Authentication → Sign-in methods → Activer "E-mail/mot de passe"
 //  2. Authentication → Users → Créer (ou Reset password) pour :
-//       Email    : test.keamder@gmail.com
-//       Password : 6W693SZiD01
+//       Email    : valeur de TEST_USER_EMAIL dans .env.test
+//       Password : valeur de TEST_USER_PASSWORD dans .env.test
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -29,8 +30,8 @@ import 'package:paperclip2/services/cloud/cloud_persistence_adapter.dart';
 // Configuration du compte de test
 // ─────────────────────────────────────────────────────────────────────────────
 
-const _kEmail    = 'test.keamder@gmail.com';
-const _kPassword = '6W693SZiD01';
+const _kEmail    = String.fromEnvironment('TEST_USER_EMAIL');
+const _kPassword = String.fromEnvironment('TEST_USER_PASSWORD');
 
 /// UUID v4 fixe pour l'entreprise de test — reproductible entre exécutions.
 const _kEnterpriseId = 'a1b2c3d4-e5f6-4a7b-8c9d-e0f1a2b3c4d5';
@@ -97,6 +98,13 @@ Map<String, dynamic> _snapshot({
 // ─────────────────────────────────────────────────────────────────────────────
 
 void main() {
+  setUpAll(() {
+    if (_kEmail.isEmpty || _kPassword.isEmpty) {
+      fail('TEST_USER_EMAIL et TEST_USER_PASSWORD absents : lancer avec '
+          '--dart-define-from-file=.env.test (voir test/integration_test/env.test.example).');
+    }
+  });
+
   // Initialise le binding integration_test (requis pour platform channels natifs)
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 

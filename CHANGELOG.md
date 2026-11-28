@@ -6,6 +6,7 @@
 
 | Date | Type | Description |
 | --- | --- | --- |
+| 2026-11-28 | Tests | Identifiants des tests cloud lus dans un fichier local non suivi (voir test/integration_test/env.test.example) ; documents alignés |
 | 2026-11-28 | Statuts à jour (chantier final, étape 1) | Build release fait (production sur le Play Store, constat Play Console) : REPRISE, idée « Build release » et ligne Publié corrigées |
 | 2026-11-24 | Mise à plat | Mise à plat (v7.7, lot 3) : statut unique En pause |
 | 2026-11-10 | Rangement (tri des projets, lot 3) | Pause propre : statut En pause, ligne de reprise écrite (version Play Store + Google Play Games) ; 9 rapports et guides de test rangés de test\ vers docs\tests\ (aucun supprimé) |

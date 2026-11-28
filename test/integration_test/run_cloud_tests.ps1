@@ -1,5 +1,5 @@
 # Script PowerShell pour exécuter les tests cloud automatisés
-# Compte test: test.keamder@gmail.com
+# Compte test: voir TEST_USER_EMAIL dans .env.test
 
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "TESTS AUTOMATISÉS - CLOUD SYNC" -ForegroundColor Cyan
@@ -7,7 +7,7 @@ Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
 Write-Host "📋 PRÉREQUIS:" -ForegroundColor Yellow
-Write-Host "   1. Compte test: test.keamder@gmail.com" -ForegroundColor White
+Write-Host "   1. Compte test: voir TEST_USER_EMAIL dans .env.test" -ForegroundColor White
 Write-Host "   2. Backend déployé et accessible" -ForegroundColor White
 Write-Host "   3. Fichier .env configuré" -ForegroundColor White
 Write-Host ""
@@ -21,8 +21,8 @@ Write-Host "   Commande: flutter run -d chrome --web-port=50652" -ForegroundColo
 Write-Host ""
 Write-Host "   ⚠️  ACTION REQUISE:" -ForegroundColor Red
 Write-Host "   1. Attendez que l'app s'ouvre dans Chrome" -ForegroundColor White
-Write-Host "   2. Connectez-vous avec: test.keamder@gmail.com" -ForegroundColor White
-Write-Host "   3. Mot de passe: 6W@693SZiD01" -ForegroundColor White
+Write-Host "   2. Connectez-vous avec: voir TEST_USER_EMAIL dans .env.test" -ForegroundColor White
+Write-Host "   3. Mot de passe: voir TEST_USER_PASSWORD dans .env.test" -ForegroundColor White
 Write-Host "   4. Attendez la synchronisation initiale" -ForegroundColor White
 Write-Host "   5. Appuyez sur ENTRÉE pour continuer..." -ForegroundColor Yellow
 Write-Host ""
