@@ -3,20 +3,20 @@
 > Emplacement : racine du projet
 > Source de vérité absolue — lire EN ENTIER avant toute action.
 > Toute décision technique qui contredit ce fichier est interdite.
-> Dernière mise à jour : 2026-08-06
+> Dernière mise à jour : 2026-11-24
 
 ---
 
-## STATUT — fait foi pour les statuts (lu par Pilotage)
+## STATUT — fait foi pour les statuts (lu par Pilotage et par le tableau de mission)
 
 ```
 STATUT DU PROJET : En pause
 MISSION : Trois corrections du 2026-08-06 (README fantôme, imports, interrupteurs de réglages) — Close
 EXCEPTION : functions\README.md et integration_test\README.md sont des README de sous-dossiers de code (comme ceux de lib\ et test\) et ne comptent pas dans la limite de 5 .md — précision du 2026-11-10 (à valider par Kinder)
-REPRISE : préparer la version téléchargeable pour le Play Store (build release signé) et tester les succès et classements Google Play Games
+REPRISE : l'application est en production sur le Play Store ; reste à tester les succès et classements Google Play Games
 IDÉES PARQUÉES :
   - Google Play Games (achievements, leaderboards) à tester en production
-  - Build release (APK signé) pour le Play Store
+  - Build release (APK signé) : fait, l'application est en production (constat du 2026-11-28) ; reste Google Play Games (ligne ci-dessus)
   - Onboarding utilisateur (tutoriel de première utilisation)
   - Rafraîchir graphify-out/
   - Traiter ou supprimer les fichiers morts hors lib/ (constants/game_config.dart, game_state.dart)
@@ -27,13 +27,15 @@ IDÉES PARQUÉES :
 
 ## 1. IDENTITÉ DU PROJET
 
+**Publié : Play Store depuis le 10/04/2025**, sous le nom « ClipFactory Empire » (production ; dernière mise à jour le 04/01/2026 ; Play Console, constat du 2026-11-28)
+
 | Champ | Valeur |
 |---|---|
 | Nom | PaperClip2 |
 | Type | Application mobile (Flutter / Android) |
 | Objectif en 1 phrase | Jeu de gestion incrémental (idle game) où le joueur produit et vend des trombones pour développer son empire industriel, avec sauvegarde cloud multi-appareils |
 | Statut | En pause — core gameplay stable, cloud stable (pause décidée au tri du 2026-11-10) |
-| Utilisateurs actuels | Tests internes (1 compte de test) |
+| Utilisateurs actuels | En production sur le Play Store (constat du 2026-11-28) ; avant, tests internes (1 compte de test) |
 | Dernière mise à jour | 2026-08-06 |
 
 ---
