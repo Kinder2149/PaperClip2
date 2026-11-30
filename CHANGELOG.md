@@ -36,6 +36,10 @@
 | 2026-04-10 | Auth & Cloud | Fiabilisation flux auth/cloud — suppression `cloud_enabled` (cloud automatique si Firebase connecté), centralisation appels auth via `AppBootstrapController.requestGoogleSignIn()`, déclencheur sync unique (listener Firebase Auth), 9 fichiers modifiés |
 | 2026-04-10 | Bug fix Android | AUTH-ANDROID-FIX — Google Sign-In `clientConfigurationError` corrigé : `GoogleSignIn.instance` → instance statique avec `serverClientId` explicite (google_sign_in v7+ ne lit plus google-services.json automatiquement), 1 fichier modifié |
 
+## 2026-11-30 — Fiche remise d'aplomb (accord de Kinder : « Oui, corrige les fiches »)
+
+- « En production » (Play Store depuis le 10/04/2025). Idée « Build release » retirée (faite). Constat : aucun code dans la branche Android 16 ; le code suit la version de Flutter, qui vise déjà Android 16 (API 36) sur ce poste ; non essayé. Type écrit devant 3 lignes d'idées (décision 46 de Pilotage).
+
 ## 2026-11-28 — Mission ajoutée : cibler Android 16
 - Problème de règles Google Play constaté (lecture seule), mission mise en attente.
 

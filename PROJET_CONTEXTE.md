@@ -10,20 +10,19 @@
 ## STATUT — fait foi pour les statuts (lu par Pilotage et par le tableau de mission)
 
 ```
-STATUT DU PROJET : En pause
+STATUT DU PROJET : En production
 MISSION : Trois corrections du 2026-08-06 (README fantôme, imports, interrupteurs de réglages) — Close
 MISSION : Cibler Android 16 pour pouvoir publier à nouveau (problème de règles Google Play) — En attente (1)
-  Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder
+  Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder ; constat du 2026-11-30 : aucun code dans cette branche, le code suit la version de Flutter qui vise déjà l'API 36 sur le PC fixe (recompilation non essayée)
 MISSION : Sécuriser les comptes de test — En attente de ma capture
   Détail : ajoutée le 2026-11-28 sur décision de Kinder ; identifiants retirés des fichiers et fusionnés dans main le 2026-11-28 (a3d1fc1) ; reste la validation finale de Kinder ; les anciennes valeurs restent dans l'historique public : mots de passe à changer par Kinder
 EXCEPTION : functions\README.md et integration_test\README.md sont des README de sous-dossiers de code (comme ceux de lib\ et test\) et ne comptent pas dans la limite de 5 .md — précision du 2026-11-10 (à valider par Kinder)
 REPRISE : l'application est en production sur le Play Store ; reste à tester les succès et classements Google Play Games
 IDÉES PARQUÉES :
-  - Google Play Games (achievements, leaderboards) à tester en production
-  - Build release (APK signé) : fait, l'application est en production (constat du 2026-11-28) ; reste Google Play Games (ligne ci-dessus)
+  - [À faire] Google Play Games (achievements, leaderboards) à tester en production
   - Onboarding utilisateur (tutoriel de première utilisation)
-  - Rafraîchir graphify-out/
-  - Traiter ou supprimer les fichiers morts hors lib/ (constants/game_config.dart, game_state.dart)
+  - [À faire] Rafraîchir graphify-out/
+  - [À faire] Traiter ou supprimer les fichiers morts hors lib/ (constants/game_config.dart, game_state.dart)
 ```
 *(Bloc ajouté le 2026-10-30, validé par Kinder.)*
 
