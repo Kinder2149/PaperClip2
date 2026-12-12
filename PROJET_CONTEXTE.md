@@ -15,7 +15,7 @@ MISSION : aucune
 REPRISE
   Fait : application en production sur le Play Store ; trois corrections du 2026-08-06 closes ; identifiants de test retirés des fichiers (fusionné dans main le 2026-11-28).
   Reste : cibler Android 16 (API 36) pour publier à nouveau (étape en attente, voir section 9) ; validation finale de Kinder sur la sécurisation des comptes de test ; tester les succès et classements Google Play Games.
-  Prochaine action : À trancher par Kinder : changer les mots de passe de test exposés dans l'historique, puis valider la sécurisation des comptes de test ?
+  Prochaine action : Kinder change les mots de passe de test exposés dans l'historique, puis valide la sécurisation des comptes de test
   Branche : main
   Date : 2026-12-12
 SERVICES : section 2
