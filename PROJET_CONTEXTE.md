@@ -11,20 +11,20 @@
 
 ```
 STATUT DU PROJET : En production
-MISSION : Trois corrections du 2026-08-06 (README fantôme, imports, interrupteurs de réglages) — Close
-MISSION : Cibler Android 16 pour pouvoir publier à nouveau (problème de règles Google Play) — En attente (1)
-  Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder ; constat du 2026-11-30 : aucun code dans cette branche, le code suit la version de Flutter qui vise déjà l'API 36 sur le PC fixe (recompilation non essayée)
-MISSION : Sécuriser les comptes de test — En attente de ma capture
-  Détail : ajoutée le 2026-11-28 sur décision de Kinder ; identifiants retirés des fichiers et fusionnés dans main le 2026-11-28 (a3d1fc1) ; reste la validation finale de Kinder ; les anciennes valeurs restent dans l'historique public : mots de passe à changer par Kinder
-EXCEPTION : functions\README.md et integration_test\README.md sont des README de sous-dossiers de code (comme ceux de lib\ et test\) et ne comptent pas dans la limite de 5 .md — précision du 2026-11-10 (à valider par Kinder)
-REPRISE : l'application est en production sur le Play Store ; reste à tester les succès et classements Google Play Games
+MISSION : aucune
+REPRISE
+  Fait : application en production sur le Play Store ; trois corrections du 2026-08-06 closes ; identifiants de test retirés des fichiers (fusionné dans main le 2026-11-28).
+  Reste : cibler Android 16 (API 36) pour publier à nouveau (étape en attente, voir section 9) ; validation finale de Kinder sur la sécurisation des comptes de test ; tester les succès et classements Google Play Games.
+  Prochaine action : À trancher par Kinder : changer les mots de passe de test exposés dans l'historique, puis valider la sécurisation des comptes de test ?
+  Branche : main
+  Date : 2026-12-12
+SERVICES : section 2
 IDÉES PARQUÉES :
-  - [À faire] Google Play Games (achievements, leaderboards) à tester en production
+  - Google Play Games (achievements, leaderboards) à tester en production
   - Onboarding utilisateur (tutoriel de première utilisation)
-  - [À faire] Rafraîchir graphify-out/
-  - [À faire] Traiter ou supprimer les fichiers morts hors lib/ (constants/game_config.dart, game_state.dart)
+  - Rafraîchir graphify-out/
+  - Traiter ou supprimer les fichiers morts hors lib/ (constants/game_config.dart, game_state.dart)
 ```
-*(Bloc ajouté le 2026-10-30, validé par Kinder.)*
 
 ---
 
@@ -67,6 +67,15 @@ IDÉES PARQUÉES :
 - Sauvegarde cloud : Cloud Firestore via Firebase Functions REST API
 - Stockage local : SharedPreferences (Flutter)
 - Mise en ligne : Google Play Store (APK/AAB)
+
+---
+
+**Services** (R84 ; aucun service = écrire « aucun ». Jamais de clé ni de mot de passe ici)
+
+| Service | À quoi il sert | Outil d'accès (ligne de commande, Kinder, Chrome en lecture) | État de connexion (connecté, à connecter, à vérifier) et date |
+|---|---|---|---|
+| Google Play Console | Publication sur le Play Store (cible Android 16) | Kinder | à vérifier (constat du 2026-11-28) |
+| Google Play Games (succès, classements) | Succès et classements à tester en production | Kinder | à vérifier |
 
 ---
 
@@ -203,6 +212,25 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
 3. Onboarding utilisateur — tutoriel première utilisation
 4. Rafraîchir `graphify-out/` (`graphify .`) — le graphe actuel date du 2026-08-05, avant l'uniformisation des imports du 2026-08-06 ; ses "God Nodes" montrent encore `../../constants/game_config.dart` (32 edges) et `package:paperclip2/constants/game_config.dart` (16 edges) comme deux nœuds séparés, résidu de l'ancien mélange relatif/absolu.
 5. Traiter ou supprimer les fichiers morts hors `lib/` signalés en session du 2026-08-06 : `constants/game_config.dart` et `game_state.dart` dupliqués à la racine du projet (hors scope de cette session-là, jamais rouverts depuis).
+
+### Sorti du bloc STATUT le 2026-12-12
+
+```
+STATUT DU PROJET : En production
+MISSION : Trois corrections du 2026-08-06 (README fantôme, imports, interrupteurs de réglages) — Close
+MISSION : Cibler Android 16 pour pouvoir publier à nouveau (problème de règles Google Play) — En attente (1)
+  Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder ; constat du 2026-11-30 : aucun code dans cette branche, le code suit la version de Flutter qui vise déjà l'API 36 sur le PC fixe (recompilation non essayée)
+MISSION : Sécuriser les comptes de test — En attente de ma capture
+  Détail : ajoutée le 2026-11-28 sur décision de Kinder ; identifiants retirés des fichiers et fusionnés dans main le 2026-11-28 (a3d1fc1) ; reste la validation finale de Kinder ; les anciennes valeurs restent dans l'historique public : mots de passe à changer par Kinder
+EXCEPTION : functions\README.md et integration_test\README.md sont des README de sous-dossiers de code (comme ceux de lib\ et test\) et ne comptent pas dans la limite de 5 .md — précision du 2026-11-10 (à valider par Kinder)
+REPRISE : l'application est en production sur le Play Store ; reste à tester les succès et classements Google Play Games
+IDÉES PARQUÉES :
+  - [À faire] Google Play Games (achievements, leaderboards) à tester en production
+  - Onboarding utilisateur (tutoriel de première utilisation)
+  - [À faire] Rafraîchir graphify-out/
+  - [À faire] Traiter ou supprimer les fichiers morts hors lib/ (constants/game_config.dart, game_state.dart)
+```
+*(Bloc ajouté le 2026-10-30, validé par Kinder.)*
 
 ## 10. AUDIT DE REPRISE (2026-08-06)
 **Constat :** ce fichier et `CHANGELOG.md` viennent d'être mis à jour aujourd'hui (session close, validée par Kinder). `graphify-out/GRAPH_REPORT.md` existe (234 fichiers, 2257 nœuds, 81 communautés) mais date de la veille (2026-08-05) — cohérent avec la note « Graphe mis à jour : non » en section 8. Aucun écart supplémentaire trouvé entre la doc et l'état du code lors de cet audit ; le projet est le mieux tenu du périmètre audité jusqu'ici (méthode déjà respectée : graphify actif, backlog priorisé, décisions figées à jour).
