@@ -43,3 +43,22 @@
 ## 2026-11-28 — Mission ajoutée : cibler Android 16
 - Problème de règles Google Play constaté (lecture seule), mission mise en attente.
 
+## 2026-12-16 — Remise à plat de la fiche (mission « Remise à plat des fiches »)
+
+Ligne Famille (Perso) ajoutée, statut d'identité corrigé (en production), branche relevée dans git (claude/mise-a-niveau-android-16), mission « Cibler Android 16 » passée en section 9, « Sécuriser les comptes de test » : « En attente de ma capture » lu « En attente de ton test ». Ancien bloc STATUT retiré de la fiche, conservé ici mot pour mot :
+
+```
+STATUT DU PROJET : En production
+MISSION : Trois corrections du 2026-08-06 (README fantôme, imports, interrupteurs de réglages) — Close
+MISSION : Cibler Android 16 pour pouvoir publier à nouveau (problème de règles Google Play) — En attente (1)
+  Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder ; constat du 2026-11-30 : aucun code dans cette branche, le code suit la version de Flutter qui vise déjà l'API 36 sur le PC fixe (recompilation non essayée)
+MISSION : Sécuriser les comptes de test — En attente de ma capture
+  Détail : ajoutée le 2026-11-28 sur décision de Kinder ; identifiants retirés des fichiers et fusionnés dans main le 2026-11-28 (a3d1fc1) ; reste la validation finale de Kinder ; les anciennes valeurs restent dans l'historique public : mots de passe à changer par Kinder
+EXCEPTION : functions\README.md et integration_test\README.md sont des README de sous-dossiers de code (comme ceux de lib\ et test\) et ne comptent pas dans la limite de 5 .md — précision du 2026-11-10 (à valider par Kinder)
+REPRISE : l'application est en production sur le Play Store ; reste à tester les succès et classements Google Play Games
+IDÉES PARQUÉES :
+  - [À faire] Google Play Games (achievements, leaderboards) à tester en production
+  - Onboarding utilisateur (tutoriel de première utilisation)
+  - [À faire] Rafraîchir graphify-out/
+  - [À faire] Traiter ou supprimer les fichiers morts hors lib/ (constants/game_config.dart, game_state.dart)
+```

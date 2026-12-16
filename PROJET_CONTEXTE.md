@@ -3,21 +3,23 @@
 > Emplacement : racine du projet
 > Source de vérité absolue — lire EN ENTIER avant toute action.
 > Toute décision technique qui contredit ce fichier est interdite.
-> Dernière mise à jour : 2026-11-24
+
+**Famille** : Perso
+**Dernière mise à jour** : 2026-12-16
 
 ---
 
-## STATUT — fait foi pour les statuts (lu par Pilotage et par le tableau de mission)
+## STATUT — fait foi pour les statuts (lu par Pilotage)
 
 ```
 STATUT DU PROJET : En production
-MISSION : aucune
+MISSION : Sécuriser les comptes de test — En attente de ton test
 REPRISE
   Fait : application en production sur le Play Store ; trois corrections du 2026-08-06 closes ; identifiants de test retirés des fichiers (fusionné dans main le 2026-11-28).
   Reste : cibler Android 16 (API 36) pour publier à nouveau (étape en attente, voir section 9) ; validation finale de Kinder sur la sécurisation des comptes de test ; tester les succès et classements Google Play Games.
   Prochaine action : Kinder change les mots de passe de test exposés dans l'historique, puis valide la sécurisation des comptes de test
-  Branche : main
-  Date : 2026-12-12
+  Branche : claude/mise-a-niveau-android-16 (aucune branche en ligne ; la branche principale du dépôt est main, dépôt Kinder2149/PaperClip2)
+  Date : 2026-12-16
 SERVICES : section 2
 IDÉES PARQUÉES :
   - Google Play Games (achievements, leaderboards) à tester en production
@@ -35,11 +37,12 @@ IDÉES PARQUÉES :
 | Champ | Valeur |
 |---|---|
 | Nom | PaperClip2 |
+| Famille | Perso |
 | Type | Application mobile (Flutter / Android) |
 | Objectif en 1 phrase | Jeu de gestion incrémental (idle game) où le joueur produit et vend des trombones pour développer son empire industriel, avec sauvegarde cloud multi-appareils |
-| Statut | En pause — core gameplay stable, cloud stable (pause décidée au tri du 2026-11-10) |
+| Statut | Voir le bloc STATUT en tête de fichier (en production sur le Play Store ; core gameplay stable, cloud stable) |
 | Utilisateurs actuels | En production sur le Play Store (constat du 2026-11-28) ; avant, tests internes (1 compte de test) |
-| Dernière mise à jour | 2026-08-06 |
+| Dernière mise à jour | 2026-12-16 |
 
 ---
 
@@ -190,6 +193,8 @@ Démarrage → BootstrapScreen → AppBootstrapController
 
 Tout autre fichier .md → archive/.
 
+Exception : `functions\README.md` et `integration_test\README.md` sont des README de sous-dossiers de code (comme ceux de `lib\` et `test\`) et ne comptent pas dans la limite de 5 .md — précision du 2026-11-10 (à valider par Kinder).
+
 ---
 
 
@@ -207,30 +212,15 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
 
 ## 9. BACKLOG (missions suivantes)
 
-1. Google Play Games achievements/leaderboards — tester en production
-2. Build release (APK signé) — préparation Google Play Store
-3. Onboarding utilisateur — tutoriel première utilisation
-4. Rafraîchir `graphify-out/` (`graphify .`) — le graphe actuel date du 2026-08-05, avant l'uniformisation des imports du 2026-08-06 ; ses "God Nodes" montrent encore `../../constants/game_config.dart` (32 edges) et `package:paperclip2/constants/game_config.dart` (16 edges) comme deux nœuds séparés, résidu de l'ancien mélange relatif/absolu.
-5. Traiter ou supprimer les fichiers morts hors `lib/` signalés en session du 2026-08-06 : `constants/game_config.dart` et `game_state.dart` dupliqués à la racine du projet (hors scope de cette session-là, jamais rouverts depuis).
+> Missions à venir, numérotées dans l'ordre où elles passeront.
 
-### Sorti du bloc STATUT le 2026-12-12
-
-```
-STATUT DU PROJET : En production
-MISSION : Trois corrections du 2026-08-06 (README fantôme, imports, interrupteurs de réglages) — Close
-MISSION : Cibler Android 16 pour pouvoir publier à nouveau (problème de règles Google Play) — En attente (1)
-  Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder ; constat du 2026-11-30 : aucun code dans cette branche, le code suit la version de Flutter qui vise déjà l'API 36 sur le PC fixe (recompilation non essayée)
-MISSION : Sécuriser les comptes de test — En attente de ma capture
-  Détail : ajoutée le 2026-11-28 sur décision de Kinder ; identifiants retirés des fichiers et fusionnés dans main le 2026-11-28 (a3d1fc1) ; reste la validation finale de Kinder ; les anciennes valeurs restent dans l'historique public : mots de passe à changer par Kinder
-EXCEPTION : functions\README.md et integration_test\README.md sont des README de sous-dossiers de code (comme ceux de lib\ et test\) et ne comptent pas dans la limite de 5 .md — précision du 2026-11-10 (à valider par Kinder)
-REPRISE : l'application est en production sur le Play Store ; reste à tester les succès et classements Google Play Games
-IDÉES PARQUÉES :
-  - [À faire] Google Play Games (achievements, leaderboards) à tester en production
-  - Onboarding utilisateur (tutoriel de première utilisation)
-  - [À faire] Rafraîchir graphify-out/
-  - [À faire] Traiter ou supprimer les fichiers morts hors lib/ (constants/game_config.dart, game_state.dart)
-```
-*(Bloc ajouté le 2026-10-30, validé par Kinder.)*
+1. Cibler Android 16 (API 36) pour pouvoir publier à nouveau (problème de règles Google Play) — En attente. 
+   Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder ; constat du 2026-11-30 : aucun code dans cette branche, le code suit la version de Flutter qui vise déjà l'API 36 sur le PC fixe (recompilation non essayée)
+2. Google Play Games achievements/leaderboards — tester en production
+3. Build release (APK signé) — préparation Google Play Store
+4. Onboarding utilisateur — tutoriel première utilisation
+5. Rafraîchir `graphify-out/` (`graphify .`) — le graphe actuel date du 2026-08-05, avant l'uniformisation des imports du 2026-08-06 ; ses "God Nodes" montrent encore `../../constants/game_config.dart` (32 edges) et `package:paperclip2/constants/game_config.dart` (16 edges) comme deux nœuds séparés, résidu de l'ancien mélange relatif/absolu.
+6. Traiter ou supprimer les fichiers morts hors `lib/` signalés en session du 2026-08-06 : `constants/game_config.dart` et `game_state.dart` dupliqués à la racine du projet (hors scope de cette session-là, jamais rouverts depuis).
 
 ## 10. AUDIT DE REPRISE (2026-08-06)
 **Constat :** ce fichier et `CHANGELOG.md` viennent d'être mis à jour aujourd'hui (session close, validée par Kinder). `graphify-out/GRAPH_REPORT.md` existe (234 fichiers, 2257 nœuds, 81 communautés) mais date de la veille (2026-08-05) — cohérent avec la note « Graphe mis à jour : non » en section 8. Aucun écart supplémentaire trouvé entre la doc et l'état du code lors de cet audit ; le projet est le mieux tenu du périmètre audité jusqu'ici (méthode déjà respectée : graphify actif, backlog priorisé, décisions figées à jour).
