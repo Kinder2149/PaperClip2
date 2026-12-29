@@ -15,9 +15,9 @@
 STATUT DU PROJET : En production
 MISSION : Sécuriser les comptes de test — En attente de ton test
 REPRISE
-  Fait : objectif de Kinder (2026-12-29) : publier la dernière version complète de ClipFactory Empire et de Vault Watch. Constat du 2026-12-29 sur les pages publiques du Play Store : ClipFactory est en retard (2.2.0 du 2026-01-04, cible Android 15, alors que le code a changé d'avril à août 2026 sans que le numéro 2.2.0+18 bouge) ; Vault Watch est à jour (2.4 en ligne depuis le 2026-10-29, aucun code changé depuis dans main, rien à publier). Les deux projets sont clonés sur le PC portable, où Flutter 3.50.3 vise Android 16 (API 36).
-  Reste : contrôler le code ; monter le numéro de version (code supérieur au dernier de la Play Console, à vérifier par Kinder) ; construire le paquet signé (clés, .env et google-services.json absents du portable : PC fixe ou transfert_usb.ps1) ; essai de Kinder sur téléphone, dont la reprise d'une partie de la version publiée ; notes de version ; envoi par Kinder. Vault Watch : demander à Kinder le numéro de version affiché sur son téléphone et ce qui diffère. Toujours ouvert : mots de passe de test exposés à changer puis validation par Kinder ; succès et classements Play Games à tester.
-  Prochaine action : dans PaperClip2, sur la branche ci-dessous, lancer flutter pub get, flutter analyze et flutter test, sans rien corriger ; critère : nombre d'erreurs et de tests rouges relevé et présenté à Kinder
+  Fait : objectif de Kinder (2026-12-29) : publier la dernière version complète de ClipFactory Empire et de Vault Watch. Pages publiques du Play Store lues le 2026-12-29 : ClipFactory en retard (2.2.0 du 2026-01-04, cible Android 15) ; Vault Watch à jour (2.4 du 2026-10-29, aucun code changé depuis, rien à publier). Contrôle de ClipFactory sur le portable le 2026-12-29 : 31 erreurs d'analyse, dont une partie venait de 3 fichiers générés absents (recréés par build_runner) ; les autres sont dans des fichiers que l'application n'utilise pas ; le seul test automatique actif demande un compte de test et n'a pas tourné ; aucun paquet construit.
+  Reste : préparation possible sur le portable, puis paquet signé sur le PC fixe : tout est dans la section 9, « Publication de ClipFactory : marche à suivre ». Toujours ouvert : mots de passe de test exposés à changer puis validation par Kinder ; succès et classements Play Games à tester ; Vault Watch : numéro de version affiché sur le téléphone de Kinder et ce qui diffère.
+  Prochaine action : sur le portable, faire l'étape P1 de cette marche à suivre (construire une version d'essai) ; sur le PC fixe, commencer à l'étape F1
   Branche : claude/mise-a-niveau-android-16, dépôt Kinder2149/PaperClip2 (contient tout main) ; Vault Watch : main, dépôt Kinder2149/Vault-Watch, non modifié
   Date : 2026-12-29
 SERVICES : section 2
@@ -221,6 +221,25 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
 4. Onboarding utilisateur — tutoriel première utilisation
 5. Rafraîchir `graphify-out/` (`graphify .`) — le graphe actuel date du 2026-08-05, avant l'uniformisation des imports du 2026-08-06 ; ses "God Nodes" montrent encore `../../constants/game_config.dart` (32 edges) et `package:paperclip2/constants/game_config.dart` (16 edges) comme deux nœuds séparés, résidu de l'ancien mélange relatif/absolu.
 6. Traiter ou supprimer les fichiers morts hors `lib/` signalés en session du 2026-08-06 : `constants/game_config.dart` et `game_state.dart` dupliqués à la racine du projet (hors scope de cette session-là, jamais rouverts depuis).
+
+### Publication de ClipFactory : marche à suivre (écrite le 2026-12-29)
+
+**Sur le portable, sans attendre le PC fixe**
+- P1 (Claude Code) : construire une version d'essai et l'ouvrir sur émulateur. Préalables : mode développeur de Windows activé par Kinder (sans lui, `flutter pub get` s'arrête sur « symlink support ») ; `google-services.json` récupéré depuis Firebase et `.env` créé depuis `env.example` avec l'adresse des fonctions. La connexion Google peut échouer dans cette version (signature d'essai) : à revérifier en F6.
+- P2 (Claude Code) : parcourir le jeu, relever les défauts, préparer les notes de version.
+- P3 (Kinder) : lire dans la Play Console le « code de version » le plus élevé déjà envoyé. Le projet est à 2.2.0+18 ; le nouveau code doit être supérieur à celui de la console. Proposition : 2.3.0+19, si 18 est bien le plus élevé.
+- P4 (Claude Code) : monter `version:` dans `pubspec.yaml`, enregistrer, envoyer la branche.
+
+**Sur le PC fixe**
+- F1 : dans `V:\DEV\PROJETS\applications_mobile\PaperClip2`, lancer `git status`. S'il y a du travail non enregistré : s'arrêter et le montrer à Kinder (il peut manquer dans la version en ligne).
+- F2 : `git fetch`, `git switch claude/mise-a-niveau-android-16`, puis `git pull --ff-only`.
+- F3 : vérifier la présence, sans lire leur contenu, de `.env`, `android/app/google-services.json`, `android/key.properties` et de la clé de signature dans `V:\DEV\keys\`. Attention : sans `key.properties`, le paquet se construit quand même, mais avec une signature d'essai que Google refuse. L'emplacement exact de `key.properties` sur le PC fixe est à vérifier : il n'est cité dans aucune liste de transfert.
+- F4 : `flutter pub get`, puis `dart run build_runner build` (3 fichiers `.g.dart` hors dépôt, dont un nécessaire à l'application), puis `flutter build appbundle --release`.
+- F5 : contrôler le paquet `build/app/outputs/bundle/release/app-release.aab` : numéro de version, cible Android 16 (API 36), signature autre que celle d'essai.
+- F6 (Kinder) : envoyer d'abord le paquet en **test interne** dans la Play Console, installer depuis le Play Store sur un téléphone qui a la version 2.2.0 avec une partie en cours, et vérifier : la partie est retrouvée, la connexion Google et la sauvegarde en ligne fonctionnent. Un paquet installé à la main ne peut pas remplacer la version du Play Store : seul ce passage teste la vraie mise à jour.
+- F7 (Kinder) : passer en production.
+
+**Pour rapporter les clés sur le portable** : `transfert_usb.ps1 -Cle E:` sur le PC fixe, puis `-Cle E: -Restaurer` sur le portable. Il ne copie ni `V:\DEV\keys\` ni le `key.properties` de PaperClip2, et ne remplace jamais un fichier déjà présent (retirer avant un `.env` d'essai).
 
 ## 10. AUDIT DE REPRISE (2026-08-06)
 **Constat :** ce fichier et `CHANGELOG.md` viennent d'être mis à jour aujourd'hui (session close, validée par Kinder). `graphify-out/GRAPH_REPORT.md` existe (234 fichiers, 2257 nœuds, 81 communautés) mais date de la veille (2026-08-05) — cohérent avec la note « Graphe mis à jour : non » en section 8. Aucun écart supplémentaire trouvé entre la doc et l'état du code lors de cet audit ; le projet est le mieux tenu du périmètre audité jusqu'ici (méthode déjà respectée : graphify actif, backlog priorisé, décisions figées à jour).
