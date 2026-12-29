@@ -15,11 +15,11 @@
 STATUT DU PROJET : En production
 MISSION : Sécuriser les comptes de test — En attente de ton test
 REPRISE
-  Fait : application en production sur le Play Store ; trois corrections du 2026-08-06 closes ; identifiants de test retirés des fichiers (fusionné dans main le 2026-11-28).
-  Reste : cibler Android 16 (API 36) pour publier à nouveau (étape en attente, voir section 9) ; validation finale de Kinder sur la sécurisation des comptes de test ; tester les succès et classements Google Play Games.
-  Prochaine action : Kinder change les mots de passe de test exposés dans l'historique, puis valide la sécurisation des comptes de test
-  Branche : claude/mise-a-niveau-android-16 (aucune branche en ligne ; la branche principale du dépôt est main, dépôt Kinder2149/PaperClip2)
-  Date : 2026-12-16
+  Fait : objectif de Kinder (2026-12-29) : publier la dernière version complète de ClipFactory Empire et de Vault Watch. Constat du 2026-12-29 sur les pages publiques du Play Store : ClipFactory est en retard (2.2.0 du 2026-01-04, cible Android 15, alors que le code a changé d'avril à août 2026 sans que le numéro 2.2.0+18 bouge) ; Vault Watch est à jour (2.4 en ligne depuis le 2026-10-29, aucun code changé depuis dans main, rien à publier). Les deux projets sont clonés sur le PC portable, où Flutter 3.50.3 vise Android 16 (API 36).
+  Reste : contrôler le code ; monter le numéro de version (code supérieur au dernier de la Play Console, à vérifier par Kinder) ; construire le paquet signé (clés, .env et google-services.json absents du portable : PC fixe ou transfert_usb.ps1) ; essai de Kinder sur téléphone, dont la reprise d'une partie de la version publiée ; notes de version ; envoi par Kinder. Vault Watch : demander à Kinder le numéro de version affiché sur son téléphone et ce qui diffère. Toujours ouvert : mots de passe de test exposés à changer puis validation par Kinder ; succès et classements Play Games à tester.
+  Prochaine action : dans PaperClip2, sur la branche ci-dessous, lancer flutter pub get, flutter analyze et flutter test, sans rien corriger ; critère : nombre d'erreurs et de tests rouges relevé et présenté à Kinder
+  Branche : claude/mise-a-niveau-android-16, dépôt Kinder2149/PaperClip2 (contient tout main) ; Vault Watch : main, dépôt Kinder2149/Vault-Watch, non modifié
+  Date : 2026-12-29
 SERVICES : section 2
 IDÉES PARQUÉES :
   - Google Play Games (achievements, leaderboards) à tester en production
