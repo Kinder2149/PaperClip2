@@ -128,7 +128,7 @@ void main() async {
     
     // Log de démarrage propre
     appLogger.info('Application démarrée', code: 'app_start', ctx: {
-      'version': '2.2.0',
+      'version': '2.3.0',
       'environment': kReleaseMode ? 'production' : 'debug',
     });
     final _functionsApiBase = dotenv.env['FUNCTIONS_API_BASE'] ?? '';

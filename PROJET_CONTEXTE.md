@@ -15,10 +15,10 @@
 STATUT DU PROJET : En production
 MISSION : Sécuriser les comptes de test — En attente de ton test
 REPRISE
-  Fait : objectif de Kinder (2026-12-29) : publier la dernière version complète de ClipFactory Empire et de Vault Watch. Pages publiques du Play Store lues le 2026-12-29 : ClipFactory en retard (2.2.0 du 2026-01-04, cible Android 15) ; Vault Watch à jour (2.4 du 2026-10-29, aucun code changé depuis, rien à publier). Contrôle de ClipFactory sur le portable le 2026-12-29 : 31 erreurs d'analyse, dont une partie venait de 3 fichiers générés absents (recréés par build_runner) ; les autres sont dans des fichiers que l'application n'utilise pas ; le seul test automatique actif demande un compte de test et n'a pas tourné ; aucun paquet construit.
-  Reste : préparation possible sur le portable, puis paquet signé sur le PC fixe : tout est dans la section 9, « Publication de ClipFactory : marche à suivre ». Toujours ouvert : mots de passe de test exposés à changer puis validation par Kinder ; succès et classements Play Games à tester ; Vault Watch : numéro de version affiché sur le téléphone de Kinder et ce qui diffère.
-  Prochaine action : sur le portable, faire l'étape P1 de cette marche à suivre (construire une version d'essai) ; sur le PC fixe, commencer à l'étape F1
-  Branche : claude/mise-a-niveau-android-16, dépôt Kinder2149/PaperClip2 (contient tout main) ; Vault Watch : main, dépôt Kinder2149/Vault-Watch, non modifié
+  Fait : version montée à 2.3.0 (code 19) sur décision de Kinder du 2026-12-29 (« +1 », sans vérification dans la Play Console). Paquet d'essai construit sur le portable le 2026-12-29 : 2.3.0, code 19, cible Android 16 (API 36) ; signature d'essai, donc non publiable, et supprimé après contrôle. Ligne `org.gradle.java.home` retirée de `android/gradle.properties` : elle imposait le Java d'Android Studio (25 sur le portable), que Gradle 8.7 refuse. Application jamais ouverte à l'écran dans cette version.
+  Reste : paquet signé sur le PC fixe, essai de Kinder en test interne, puis production (section 9, « Publication de ClipFactory : marche à suivre ») ; notes de version à rédiger. Toujours ouvert : mots de passe de test exposés à changer puis validation par Kinder ; succès et classements Play Games à tester. Vault Watch : 2.5 (code 9) prête sur sa branche version-2.5, marche à suivre dans sa propre fiche.
+  Prochaine action : sur le PC fixe, suivre cette marche à suivre à partir de l'étape F1
+  Branche : claude/mise-a-niveau-android-16 (à fusionner dans main après accord de Kinder), dépôt Kinder2149/PaperClip2
   Date : 2026-12-29
 SERVICES : section 2
 IDÉES PARQUÉES :
@@ -225,16 +225,16 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
 ### Publication de ClipFactory : marche à suivre (écrite le 2026-12-29)
 
 **Sur le portable, sans attendre le PC fixe**
-- P1 (Claude Code) : construire une version d'essai et l'ouvrir sur émulateur. Préalables : mode développeur de Windows activé par Kinder (sans lui, `flutter pub get` s'arrête sur « symlink support ») ; `google-services.json` récupéré depuis Firebase et `.env` créé depuis `env.example` avec l'adresse des fonctions. La connexion Google peut échouer dans cette version (signature d'essai) : à revérifier en F6.
-- P2 (Claude Code) : parcourir le jeu, relever les défauts, préparer les notes de version.
-- P3 (Kinder) : lire dans la Play Console le « code de version » le plus élevé déjà envoyé. Le projet est à 2.2.0+18 ; le nouveau code doit être supérieur à celui de la console. Proposition : 2.3.0+19, si 18 est bien le plus élevé.
-- P4 (Claude Code) : monter `version:` dans `pubspec.yaml`, enregistrer, envoyer la branche.
+- Fait le 2026-12-29 : version montée à 2.3.0+19 ; construction réussie avec Flutter 3.50.3 et Java 21.
+- Reste possible : ouvrir le jeu sur émulateur, relever les défauts, rédiger les notes de version. `google-services.json` est en place sur le portable ; le `.env` d'essai a été retiré.
+- Si la Play Console refuse le code 19 (déjà utilisé) : passer au nombre suivant dans `pubspec.yaml` et reconstruire.
+- À savoir : la nouvelle version demande Android 7 au minimum (Android 6 pour la 2.2.0). Les téléphones sous Android 6 garderont l'ancienne.
 
 **Sur le PC fixe**
 - F1 : dans `V:\DEV\PROJETS\applications_mobile\PaperClip2`, lancer `git status`. S'il y a du travail non enregistré : s'arrêter et le montrer à Kinder (il peut manquer dans la version en ligne).
 - F2 : `git fetch`, `git switch claude/mise-a-niveau-android-16`, puis `git pull --ff-only`.
 - F3 : vérifier la présence, sans lire leur contenu, de `.env`, `android/app/google-services.json`, `android/key.properties` et de la clé de signature dans `V:\DEV\keys\`. Attention : sans `key.properties`, le paquet se construit quand même, mais avec une signature d'essai que Google refuse. L'emplacement exact de `key.properties` sur le PC fixe est à vérifier : il n'est cité dans aucune liste de transfert.
-- F4 : `flutter pub get`, puis `dart run build_runner build` (3 fichiers `.g.dart` hors dépôt, dont un nécessaire à l'application), puis `flutter build appbundle --release`.
+- F4 : `flutter pub get`, puis `dart run build_runner build` (3 fichiers `.g.dart` hors dépôt, dont un nécessaire à l'application), puis `flutter build appbundle --release`. Si « Unsupported class file major version » apparaît, Java est trop récent : `flutter config --jdk-dir` vers un Java 21 (ou 17), puis relancer.
 - F5 : contrôler le paquet `build/app/outputs/bundle/release/app-release.aab` : numéro de version, cible Android 16 (API 36), signature autre que celle d'essai.
 - F6 (Kinder) : envoyer d'abord le paquet en **test interne** dans la Play Console, installer depuis le Play Store sur un téléphone qui a la version 2.2.0 avec une partie en cours, et vérifier : la partie est retrouvée, la connexion Google et la sauvegarde en ligne fonctionnent. Un paquet installé à la main ne peut pas remplacer la version du Play Store : seul ce passage teste la vraie mise à jour.
 - F7 (Kinder) : passer en production.
