@@ -5,7 +5,7 @@
 > Toute décision technique qui contredit ce fichier est interdite.
 
 **Famille** : Perso
-**Dernière mise à jour** : 2026-12-16
+**Dernière mise à jour** : 2026-12-30
 
 ---
 
@@ -15,11 +15,11 @@
 STATUT DU PROJET : En production
 MISSION : Sécuriser les comptes de test — En attente de ton test
 REPRISE
-  Fait : version montée à 2.3.0 (code 19) sur décision de Kinder du 2026-12-29 (« +1 », sans vérification dans la Play Console). Paquet d'essai construit sur le portable le 2026-12-29 : 2.3.0, code 19, cible Android 16 (API 36) ; signature d'essai, donc non publiable, et supprimé après contrôle. Ligne `org.gradle.java.home` retirée de `android/gradle.properties` : elle imposait le Java d'Android Studio (25 sur le portable), que Gradle 8.7 refuse. Application jamais ouverte à l'écran dans cette version.
-  Reste : paquet signé sur le PC fixe, essai de Kinder en test interne, puis production (section 9, « Publication de ClipFactory : marche à suivre ») ; notes de version à rédiger. Toujours ouvert : mots de passe de test exposés à changer puis validation par Kinder ; succès et classements Play Games à tester. Vault Watch : 2.5 (code 9) prête sur sa branche version-2.5, marche à suivre dans sa propre fiche.
-  Prochaine action : sur le PC fixe, suivre cette marche à suivre à partir de l'étape F1
+  Fait : paquet 2.3.0 (19) signé avec la clé d'envoi, Android 16, produit et vérifié sur le PC fixe le 2026-12-30 (mission « Mise à jour Play Store », V:\DEV\PROJETS\Methode\MISSION_MAJ_PLAY_STORE.md). Sur émulateur, le jeu s'ouvre et une partie locale se lance, sans plantage.
+  Reste : Kinder envoie en test interne puis en production (section 9, F6 et F7). Non testés : reprise d'une partie 2.2.0, connexion Google, sauvegarde en ligne. Le paquet embarque un .env en APP_ENV=development et DEBUG_MODE=true. Toujours ouvert : mots de passe de test exposés à changer puis validation par Kinder ; succès et classements Play Games à tester.
+  Prochaine action : test interne par Kinder (F6)
   Branche : claude/mise-a-niveau-android-16 (à fusionner dans main après accord de Kinder), dépôt Kinder2149/PaperClip2
-  Date : 2026-12-29
+  Date : 2026-12-30
 SERVICES : section 2
 IDÉES PARQUÉES :
   - Google Play Games (achievements, leaderboards) à tester en production
@@ -42,7 +42,7 @@ IDÉES PARQUÉES :
 | Objectif en 1 phrase | Jeu de gestion incrémental (idle game) où le joueur produit et vend des trombones pour développer son empire industriel, avec sauvegarde cloud multi-appareils |
 | Statut | Voir le bloc STATUT en tête de fichier (en production sur le Play Store ; core gameplay stable, cloud stable) |
 | Utilisateurs actuels | En production sur le Play Store (constat du 2026-11-28) ; avant, tests internes (1 compte de test) |
-| Dernière mise à jour | 2026-12-16 |
+| Dernière mise à jour | 2026-12-30 |
 
 ---
 
@@ -214,7 +214,7 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
 
 > Missions à venir, numérotées dans l'ordre où elles passeront.
 
-1. Cibler Android 16 (API 36) pour pouvoir publier à nouveau (problème de règles Google Play) — En attente. 
+1. Cibler Android 16 (API 36) pour pouvoir publier à nouveau (problème de règles Google Play) — Paquet prêt le 2026-12-30, envoi à faire par Kinder. 
    Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder ; constat du 2026-11-30 : aucun code dans cette branche, le code suit la version de Flutter qui vise déjà l'API 36 sur le PC fixe (recompilation non essayée)
 2. Google Play Games achievements/leaderboards — tester en production
 3. Build release (APK signé) — préparation Google Play Store
