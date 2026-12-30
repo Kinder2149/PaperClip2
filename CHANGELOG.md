@@ -6,6 +6,7 @@
 
 | Date | Type | Description |
 | --- | --- | --- |
+| 2026-12-30 | Version 2.3.0, paquet signé non produit | Construction avec le Flutter 3.41.4 (le 3.50.1 refuse Gradle 8.7) jusqu'à la signature, refusée : le nom de clé saisi n'existe pas dans le fichier de clés |
 | 2026-12-29 | Version 2.3.0 (code 19) | Numéro monté pour publier les changements d'avril à août ; construction réparée (Java imposé retiré) ; cible Android 16 vérifiée sur un paquet d'essai ; non publiée |
 | 2026-11-28 | Branche | Branche Android 16 : main repris (plus d'identifiant des tests dans les fichiers) ; « Sécuriser les comptes de test » passée « En attente de ma capture » |
 | 2026-11-28 | Tests | Identifiants des tests cloud lus dans un fichier local non suivi (voir test/integration_test/env.test.example) ; documents alignés |
