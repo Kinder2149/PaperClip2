@@ -17,7 +17,7 @@ MISSION : Refonte ClipFactory — En cours
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites ; première vérification finale passée, ses défauts corrigés (2 bloquants, 7 gênants, 8 mineurs ; version 3.0.0, code 20) ; tout est vérifié par tests automatiques, captures et parties simulées, non essayé sur téléphone
   Reste : la seconde vérification finale, puis la documentation, la fusion et la publication (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
-  Prochaine action : seconde vérification finale de la refonte par une session neuve
+  Prochaine action : accord de Kinder pour un nouveau tour de corrections. Seconde vérification échouée le 2026-12-31 (a32b0f7) : absences sans gain au retour d'arrière-plan et pour un joueur connecté ; message de mise à jour refermé tout seul pour un joueur connecté
   Branche : claude/gracious-hopper-87kqvv (Kinder2149/PaperClip2)
   Date : 2026-12-31
 SERVICES : section 2
