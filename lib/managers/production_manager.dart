@@ -7,7 +7,6 @@ import '../models/statistics_manager.dart';
 import 'research_manager.dart';
 // MissionSystem (Option A — mise en pause): aucun événement de gameplay n'est branché ici.
 import '../models/level_system.dart'; // Import pour LevelSystem
-import '../services/upgrades/upgrade_effects_calculator.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
 import 'package:paperclip2/utils/logger.dart';
 import 'package:paperclip2/managers/agent_manager.dart';
@@ -36,18 +35,14 @@ class ProductionManager extends ChangeNotifier {
   double get currentProductionRatePerSecond {
     if (_playerManager.autoClipperCount == 0) return 0.0;
     
-    // Bonus vitesse : recherche + agent + upgrade
+    // Bonus vitesse : recherche + agent
     final researchSpeedBonus = _researchManager.getResearchBonus('productionSpeed');
     final agentSpeedBonus = _agentManager?.getProductionSpeedBonus() ?? 0.0;
-    final speedLevel = _playerManager.upgrades['speed']?.level ?? 0;
-    final upgradeSpeedBonus = UpgradeEffectsCalculator.speedMultiplier(level: speedLevel) - 1.0;
-    final totalSpeedBonus = 1.0 + researchSpeedBonus + agentSpeedBonus + upgradeSpeedBonus;
+    final totalSpeedBonus = 1.0 + researchSpeedBonus + agentSpeedBonus;
     
-    // Bonus volume : recherche + upgrade
+    // Bonus volume : recherche
     final researchBulkBonus = _researchManager.getResearchBonus('productionBulk');
-    final bulkLevel = _playerManager.upgrades['bulk']?.level ?? 0;
-    final upgradeBulkBonus = UpgradeEffectsCalculator.bulkMultiplier(level: bulkLevel) - 1.0;
-    final bulkBonus = 1.0 + researchBulkBonus + upgradeBulkBonus;
+    final bulkBonus = 1.0 + researchBulkBonus;
     
     // Bonus niveau joueur (+5% production par niveau)
     final levelProductionMultiplier = _levelSystem.productionMultiplier;
@@ -95,13 +90,10 @@ class ProductionManager extends ChangeNotifier {
   double get metalPerPaperclip => _metalPerPaperclip();
 
   double _metalPerPaperclip() {
-    // Bonus efficacité : recherche + upgrade (combinaison multiplicative)
+    // Bonus efficacité : recherche
     final researchEfficiency = _researchManager.getResearchBonus('metalEfficiency');
-    final effLevel = _playerManager.upgrades['efficiency']?.level ?? 0;
-    final upgradeEfficiency = UpgradeEffectsCalculator.efficiencyReduction(level: effLevel);
-    final combinedEfficiency = 1.0 - ((1.0 - researchEfficiency) * (1.0 - upgradeEfficiency));
     final baseConsumption = GameConstants.METAL_PER_PAPERCLIP;
-    return baseConsumption * (1.0 - combinedEfficiency);
+    return baseConsumption * (1.0 - researchEfficiency);
   }
 
   /// Traite la production automatique de trombones via les autoclippeuses
@@ -120,29 +112,22 @@ class ProductionManager extends ChangeNotifier {
       _logger.debug('[ProductionManager] État initial: ${player.paperclips.toStringAsFixed(1)} trombones, ${player.metal.toStringAsFixed(1)} métal, ${player.autoClipperCount} autoclippeuses');
     }
 
-    // Bonus vitesse : recherche + agent + upgrade
+    // Bonus vitesse : recherche + agent
     final double researchSpeedBonus = _researchManager.getResearchBonus('productionSpeed');
     final double agentSpeedBonus = _agentManager?.getProductionSpeedBonus() ?? 0.0;
-    final int speedLevel = _playerManager.upgrades['speed']?.level ?? 0;
-    final double upgradeSpeedBonus = UpgradeEffectsCalculator.speedMultiplier(level: speedLevel) - 1.0;
-    final double totalSpeedBonus = 1.0 + researchSpeedBonus + agentSpeedBonus + upgradeSpeedBonus;
+    final double totalSpeedBonus = 1.0 + researchSpeedBonus + agentSpeedBonus;
     
-    // Bonus volume : recherche + upgrade
+    // Bonus volume : recherche
     final double researchBulkBonus = _researchManager.getResearchBonus('productionBulk');
-    final int bulkLevel = _playerManager.upgrades['bulk']?.level ?? 0;
-    final double upgradeBulkBonus = UpgradeEffectsCalculator.bulkMultiplier(level: bulkLevel) - 1.0;
-    final double bulkBonus = 1.0 + researchBulkBonus + upgradeBulkBonus;
+    final double bulkBonus = 1.0 + researchBulkBonus;
     
-    // Bonus efficacité : recherche + upgrade (combinaison multiplicative)
+    // Bonus efficacité : recherche
     final double researchEfficiency = _researchManager.getResearchBonus('metalEfficiency');
-    final int effLevel = _playerManager.upgrades['efficiency']?.level ?? 0;
-    final double upgradeEfficiency = UpgradeEffectsCalculator.efficiencyReduction(level: effLevel);
-    final double combinedEfficiency = 1.0 - ((1.0 - researchEfficiency) * (1.0 - upgradeEfficiency));
 
     if (kDebugMode) {
-      _logger.debug('[ProductionManager] Bonus vitesse: recherche +${(researchSpeedBonus * 100).toStringAsFixed(1)}%, agent +${(agentSpeedBonus * 100).toStringAsFixed(1)}%, upgrade +${(upgradeSpeedBonus * 100).toStringAsFixed(1)}% → total x${totalSpeedBonus.toStringAsFixed(2)}');
-      _logger.debug('[ProductionManager] Bonus volume: recherche +${(researchBulkBonus * 100).toStringAsFixed(1)}%, upgrade +${(upgradeBulkBonus * 100).toStringAsFixed(1)}% → total x${bulkBonus.toStringAsFixed(2)}');
-      _logger.debug('[ProductionManager] Bonus efficacité: recherche -${(researchEfficiency * 100).toStringAsFixed(1)}%, upgrade -${(upgradeEfficiency * 100).toStringAsFixed(1)}% → combiné -${(combinedEfficiency * 100).toStringAsFixed(1)}%');
+      _logger.debug('[ProductionManager] Bonus vitesse: recherche +${(researchSpeedBonus * 100).toStringAsFixed(1)}%, agent +${(agentSpeedBonus * 100).toStringAsFixed(1)}% → total x${totalSpeedBonus.toStringAsFixed(2)}');
+      _logger.debug('[ProductionManager] Bonus volume: recherche +${(researchBulkBonus * 100).toStringAsFixed(1)}% → total x${bulkBonus.toStringAsFixed(2)}');
+      _logger.debug('[ProductionManager] Bonus efficacité: recherche -${(researchEfficiency * 100).toStringAsFixed(1)}%');
     }
 
     // Si joueur a des autoclippeuses
@@ -262,12 +247,10 @@ class ProductionManager extends ChangeNotifier {
 
   /// Calcule le coût d'achat d'une autoclippeuse supplémentaire
   double calculateAutoclipperCost() {
-    final automationLevel = _playerManager.upgrades['automation']?.level ?? 0;
-    final automationDiscount = UpgradeEffectsCalculator.autoclipperDiscount(level: automationLevel);
     final researchDiscount = _researchManager.getResearchBonus('autoclipperDiscount');
     final baseCost = GameConstants.BASE_AUTOCLIPPER_COST;
     final count = player.autoClipperCount;
-    return baseCost * pow(GameConstants.AUTOCLIPPER_COST_MULTIPLIER, count) * (1.0 - automationDiscount) * (1.0 - researchDiscount);
+    return baseCost * pow(GameConstants.AUTOCLIPPER_COST_MULTIPLIER, count) * (1.0 - researchDiscount);
   }
 
   /// Vérifie si le joueur peut acheter une autoclippeuse

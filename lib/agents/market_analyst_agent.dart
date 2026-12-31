@@ -24,13 +24,12 @@ class MarketAnalystAgent implements BaseAgentExecutor {
     final player = gameState.player;
 
     final currentPrice = player.sellPrice;
-    final marketingLevel = player.getMarketingLevel();
     final competitorPrice = market.competitorPrice;
 
     // Calcul du revenu simulé pour 3 scénarios de prix
-    final revStable = _simulateRevenue(currentPrice, marketingLevel, market);
-    final revUp = _simulateRevenue(currentPrice * (1 + PRICE_STEP), marketingLevel, market);
-    final revDown = _simulateRevenue(currentPrice * (1 - PRICE_STEP), marketingLevel, market);
+    final revStable = _simulateRevenue(currentPrice, market);
+    final revUp = _simulateRevenue(currentPrice * (1 + PRICE_STEP), market);
+    final revDown = _simulateRevenue(currentPrice * (1 - PRICE_STEP), market);
 
     double newPrice = currentPrice;
     String action = 'stable';
@@ -69,9 +68,9 @@ class MarketAnalystAgent implements BaseAgentExecutor {
   }
 
   /// Calcule le revenu par seconde simulé pour un prix donné
-  double _simulateRevenue(double price, int marketingLevel, dynamic market) {
+  double _simulateRevenue(double price, dynamic market) {
     final clampedPrice = price.clamp(GameConstants.MIN_PRICE, GameConstants.MAX_PRICE);
-    final demand = market.calculateDemand(clampedPrice, marketingLevel);
+    final demand = market.calculateDemand(clampedPrice, 0);
     return clampedPrice * demand;
   }
 

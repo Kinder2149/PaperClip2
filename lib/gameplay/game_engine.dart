@@ -57,8 +57,6 @@ class GameEngine {
     final sale = market.processSales(
       playerPaperclips: player.paperclips,
       sellPrice: player.sellPrice,
-      marketingLevel: player.getMarketingLevel(),
-      qualityLevel: player.upgrades['quality']?.level ?? 0,
       updatePaperclips: (delta) {
         player.updatePaperclips(player.paperclips + delta);
       },

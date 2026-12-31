@@ -2,8 +2,6 @@
 import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'package:paperclip2/constants/game_config.dart'; // Mis à jour pour utiliser le dossier constants
-import '../models/upgrade.dart';
-import '../services/upgrades/upgrade_effects_calculator.dart';
 import 'research_manager.dart';
 
 /// Manager pour les ressources et états du joueur
@@ -59,93 +57,12 @@ class PlayerManager extends ChangeNotifier {
         (1.0 + storageBonus);
   }
   
-  // Getter pour les upgrades
-  Map<String, Upgrade> get upgrades => _upgrades;
-
-  // Map des améliorations
-  final Map<String, Upgrade> _upgrades = {
-    'efficiency': Upgrade(
-      id: 'efficiency',
-      name: 'Efficacité',
-      description: 'Améliore l\'efficacité de production',
-      baseCost: GameConstants.EFFICIENCY_UPGRADE_BASE,
-      maxLevel: GameConstants.MAX_EFFICIENCY_LEVEL,
-      requiredLevel: GameConstants.UPGRADES_UNLOCK_LEVEL,
-    ),
-    'speed': Upgrade(
-      id: 'speed',
-      name: 'Vitesse',
-      description: 'Augmente la vitesse de production',
-      baseCost: 25.0,
-      maxLevel: 10,
-      requiredLevel: GameConstants.UPGRADES_UNLOCK_LEVEL,
-    ),
-    'bulk': Upgrade(
-      id: 'bulk',
-      name: 'Production en masse',
-      description: 'Augmente la quantité produite par opération',
-      baseCost: 40.0,
-      maxLevel: GameConstants.MAX_BULK_LEVEL,
-      requiredLevel: GameConstants.UPGRADES_UNLOCK_LEVEL,
-    ),
-    'storage': Upgrade(
-      id: 'storage',
-      name: 'Stockage',
-      description: 'Augmente la capacité de stockage de métal',
-      baseCost: 30.0,
-      maxLevel: GameConstants.MAX_STORAGE_LEVEL,
-      requiredLevel: GameConstants.UPGRADES_UNLOCK_LEVEL,
-    ),
-    'quality': Upgrade(
-      id: 'quality',
-      name: 'Qualité',
-      description: 'Améliore la qualité des trombones produits',
-      baseCost: 50.0,
-      maxLevel: 8,
-      requiredLevel: GameConstants.UPGRADES_UNLOCK_LEVEL,
-    ),
-    'automation': Upgrade(
-      id: 'automation',
-      name: 'Automatisation',
-      description: 'Réduit le coût des autoclippers',
-      baseCost: 75.0,
-      maxLevel: 5,
-      requiredLevel: GameConstants.UPGRADES_UNLOCK_LEVEL,
-    ),
-    // --- Marché ---
-    'marketing': Upgrade(
-      id: 'marketing',
-      name: 'Marketing',
-      description: 'Augmente la demande du marché',
-      baseCost: 60.0,
-      maxLevel: 10,
-      requiredLevel: GameConstants.UPGRADES_UNLOCK_LEVEL,
-    ),
-    'reputation': Upgrade(
-      id: 'reputation',
-      name: 'Réputation',
-      description: 'Améliore la réputation et la demande',
-      baseCost: 45.0,
-      maxLevel: 10,
-      requiredLevel: GameConstants.UPGRADES_UNLOCK_LEVEL,
-    ),
-    'marketResearch': Upgrade(
-      id: 'marketResearch',
-      name: 'Étude de marché',
-      description: 'Réduit la volatilité du marché',
-      baseCost: 70.0,
-      maxLevel: 10,
-      requiredLevel: GameConstants.UPGRADES_UNLOCK_LEVEL,
-    ),
-    'procurement': Upgrade(
-      id: 'procurement',
-      name: 'Négociation',
-      description: 'Réduit le prix d\'achat du métal',
-      baseCost: 55.0,
-      maxLevel: 10,
-      requiredLevel: GameConstants.UPGRADES_UNLOCK_LEVEL,
-    ),
-  };
+  // Les dix anciennes améliorations n'existent plus. Les sauvegardes gardent leur
+  // bloc, à zéro, pour que le contenu et l'ordre des données ne changent pas.
+  static const List<String> _oldUpgradeIds = [
+    'efficiency', 'speed', 'bulk', 'storage', 'quality',
+    'automation', 'marketing', 'reputation', 'marketResearch', 'procurement',
+  ];
   
   /// Met à jour le montant d'argent du joueur
   void updateMoney(double newValue) {
@@ -215,10 +132,6 @@ class PlayerManager extends ChangeNotifier {
     _megaClipperCount = 0;
     _autoClipperCost = GameConstants.BASE_AUTOCLIPPER_COST;
     
-    // Reset upgrades (remettre tous les niveaux à 0)
-    for (var upgrade in _upgrades.values) {
-      upgrade.level = 0;
-    }
     
     // Reset autres états
     _maintenanceCosts = 0.0;
@@ -254,10 +167,6 @@ class PlayerManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Retourne le niveau de marketing actuel
-  int getMarketingLevel() {
-    return _upgrades['marketing']?.level ?? 0;
-  }
 
   /// Met à jour la capacité maximale de stockage de métal
   void updateMaxMetalStorage(double capacity) {
@@ -305,7 +214,7 @@ class PlayerManager extends ChangeNotifier {
       'maxMetalStorage': _maxMetalStorage,
       'maintenanceCosts': _maintenanceCosts,
       'lastMaintenanceTime': _lastMaintenanceTime?.toIso8601String(),
-      'upgrades': _upgrades.map((key, upgrade) => MapEntry(key, upgrade.toJson())),
+      'upgrades': {for (final id in _oldUpgradeIds) id: {'id': id, 'level': 0}},
       // Ajoutez d'autres propriétés au besoin
     };
   }
@@ -335,7 +244,6 @@ class PlayerManager extends ChangeNotifier {
       _trust = (json['trust'] as num?)?.toInt() ?? 0;
       _processors = (json['processors'] as num?)?.toDouble() ?? 0.0;
       _memory = (json['memory'] as num?)?.toDouble() ?? 0.0;
-      _maxMetalStorage = (json['maxMetalStorage'] as num?)?.toDouble() ?? GameConstants.INITIAL_STORAGE_CAPACITY;
       _maintenanceCosts = (json['maintenanceCosts'] as num?)?.toDouble() ?? 0.0;
       
       // Chargement de la date de dernière maintenance
@@ -347,34 +255,7 @@ class PlayerManager extends ChangeNotifier {
         }
       }
       
-      // Chargement des upgrades
-      if (json['upgrades'] != null) {
-        final upgradesJson = json['upgrades'] as Map<String, dynamic>;
-        upgradesJson.forEach((key, value) {
-          if (_upgrades.containsKey(key)) {
-            _upgrades[key]!.level = (value['level'] as num?)?.toInt() ?? 0;
-          }
-        });
-
-        // Réappliquer les effets dépendants du niveau au chargement (ex: capacité de stockage)
-        final storage = _upgrades['storage'];
-        if (storage != null) {
-          final newCapacity = UpgradeEffectsCalculator.metalStorageCapacity(
-            storageLevel: storage.level,
-          );
-          // Le stock n'est pas raboté ici : le bonus de recherche, chargé plus
-          // tard, peut porter la capacité au-delà de cette valeur.
-          _maxMetalStorage = newCapacity;
-        }
-      } else {
-        // Fallback legacy : anciennes sauvegardes peuvent ne pas contenir `upgrades`.
-        // Assurer la cohérence de la capacité en se basant sur le niveau courant (par défaut 0)
-        final effectiveStorageLevel = _upgrades['storage']?.level ?? 0;
-        final newCapacity = UpgradeEffectsCalculator.metalStorageCapacity(
-          storageLevel: effectiveStorageLevel,
-        );
-        _maxMetalStorage = newCapacity;
-      }
+      _maxMetalStorage = GameConstants.INITIAL_STORAGE_CAPACITY;
       
       notifyListeners();
     } catch (e) {
@@ -384,9 +265,6 @@ class PlayerManager extends ChangeNotifier {
   
   /// Remise à zéro complète du joueur (nouvelle entreprise)
   void resetPlayerState() {
-    for (final upgrade in _upgrades.values) {
-      upgrade.level = 0;
-    }
     _money = GameConstants.INITIAL_MONEY;
     _paperclips = 0.0;
     _metal = GameConstants.INITIAL_METAL;

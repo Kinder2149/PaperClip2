@@ -65,10 +65,6 @@ class GameConstants {
   static const double STORAGE_PER_AUTOCLIPPER = 3000.0; // Place gagnée avec chaque automate
   static const double INITIAL_STORAGE_CAPACITY = 1000.0;
 
-  static const double EFFICIENCY_MAX_REDUCTION = 0.85;
-  static const double EFFICIENCY_UPGRADE_BASE = 45.0;
-  static const double EFFICIENCY_UPGRADE_MULTIPLIER = 0.1;
-
   //======================================================================
   // SECTION: MÉTAL DE LA TERRE
   //======================================================================
@@ -87,18 +83,9 @@ class GameConstants {
   // - METAL_EFFICIENCY_BASE = 1.0
   // - METAL_EFFICIENCY_INCREMENT = 0.1
   static const double AUTOCLIPPER_COST_MULTIPLIER = 1.15; // Multiplicateur de coût pour les autoclippers
-  static const double STORAGE_UPGRADE_MULTIPLIER = 0.5; // Multiplicateur pour l'amélioration de stockage
-  static const double QUALITY_UPGRADE_BASE = 0.1; // Amélioration de base de la qualité
-  static const double AUTOMATION_DISCOUNT_BASE = 0.1; // Réduction de base pour l'automatisation
   static const double BASE_AUTOCLIPPER_PRODUCTION = 1.0; // Production de base des autoclippers
-  static const int MAX_EFFICIENCY_LEVEL = 10; // Niveau maximal d'efficacité
   
   static const double REPUTATION_BONUS_PER_LEVEL = 0.10; // +10% de réputation par niveau
-  static const double REPUTATION_BONUS_CAP = 0.5;        // +50% max
-  static const double VOLATILITY_REDUCTION_PER_LEVEL = 0.08; // -8% d'impact de volatilité par niveau
-  static const double VOLATILITY_REDUCTION_CAP = 0.5;        // -50% max
-  static const double METAL_DISCOUNT_PER_LEVEL = 0.04;  // -4% sur le prix d'achat du métal par niveau
-  static const double METAL_DISCOUNT_CAP = 0.2;         // -20% max
   
   // Prix du métal sur le marché
   static const double MIN_METAL_PRICE = 0.10; // Prix minimum du métal
@@ -194,12 +181,6 @@ class GameConstants {
   // ignore: constant_identifier_names
   static const double HERITAGE_BONUS = 0.10;
 
-  //======================================================================
-  // SECTION: AMÉLIORATIONS ET BONUS
-  //======================================================================
-  static const double SPEED_BONUS_PER_LEVEL = 0.2; // Bonus de vitesse par niveau
-  static const double BULK_BONUS_PER_LEVEL = 0.35; // Bonus de quantité par niveau
-
   // Prix optimaux
   static const double OPTIMAL_PRICE_LOW = 0.25;
   static const double OPTIMAL_PRICE_HIGH = 0.35;
@@ -211,11 +192,6 @@ class GameConstants {
   static const double OFFLINE_STEP_SECONDS = 10.0;
 
   // AUTOMATION_DISCOUNT_BASE déjà défini plus haut (valeur 0.05)
-
-  // Niveaux maximum des améliorations
-  static const int MAX_STORAGE_LEVEL = 20;
-  // MAX_EFFICIENCY_LEVEL déjà défini plus haut
-  static const int MAX_BULK_LEVEL = 20;
 
   // REPUTATION_BONUS_RATE déjà défini plus haut
   

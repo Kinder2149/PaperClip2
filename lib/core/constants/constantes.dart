@@ -3,7 +3,7 @@
 
 
 export 'package:paperclip2/constants/game_config.dart'
-    show GameConstants, GameMode, UnlockableFeature, ProgressionPath;
+    show GameConstants, UnlockableFeature, ProgressionPath;
 
 /// Version contractuelle du format de GameSnapshot (obligatoire dans metadata.version)
 /// CHANTIER-01: Version 3 pour entreprise unique avec validation backend stricte

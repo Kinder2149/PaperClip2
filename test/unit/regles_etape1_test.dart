@@ -456,8 +456,6 @@ void main() {
       for (var i = 0; i < 5; i++) {
         etat.buyAutoclipper();
       }
-      etat.playerManager.upgrades['marketing']!.level = 3;
-      etat.playerManager.upgrades['storage']!.level = 2;
       for (var i = 0; i < 40; i++) {
         final libres = etat.research.availableNodes.where((n) => etat.research.canResearch(n.id));
         if (libres.isEmpty) break;

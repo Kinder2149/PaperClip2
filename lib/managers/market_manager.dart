@@ -3,9 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'dart:math';
 import 'package:paperclip2/constants/game_config.dart';
 import '../models/statistics_manager.dart';
-import 'player_manager.dart';
 import 'research_manager.dart';
-import '../services/upgrades/upgrade_effects_calculator.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
 import 'package:paperclip2/utils/logger.dart';
 
@@ -81,7 +79,6 @@ class MarketManager extends ChangeNotifier {
   final Clock _clock;
   final bool Function()? _pauseReader;
 
-  PlayerManager? _playerManager;
   ResearchManager? _researchManager;
   late StatisticsManager _statisticsManager;
   dynamic _levelSystem;
@@ -141,12 +138,10 @@ class MarketManager extends ChangeNotifier {
         _pauseReader = pauseReader;
 
   void setManagers(
-    PlayerManager playerManager,
     StatisticsManager statisticsManager,
     ResearchManager researchManager, {
     dynamic levelSystem,
   }) {
-    _playerManager = playerManager;
     _statisticsManager = statisticsManager;
     _researchManager = researchManager;
     _levelSystem = levelSystem;
@@ -195,9 +190,7 @@ class MarketManager extends ChangeNotifier {
   /// Prix réellement encaissé par trombone, bonus de qualité et plafond compris.
   double effectiveSellPrice(double sellPrice) {
     final researchSalePrice = _researchManager?.getResearchBonus('salePrice') ?? 0.0;
-    final qualityUpgradeLevel = _playerManager?.upgrades['quality']?.level ?? 0;
-    final qualityUpgradeBonus = UpgradeEffectsCalculator.qualityMultiplier(level: qualityUpgradeLevel) - 1.0;
-    final qualityBonus = 1.0 + researchSalePrice + qualityUpgradeBonus;
+    final qualityBonus = 1.0 + researchSalePrice;
     final maxPriceBonus = _researchManager?.getResearchBonus('maxSalePrice') ?? 0.0;
     final effectiveMaxPrice = GameConstants.MAX_PRICE_THRESHOLD * (1.0 + maxPriceBonus);
     return (sellPrice * qualityBonus).clamp(0.0, effectiveMaxPrice);
@@ -230,9 +223,7 @@ class MarketManager extends ChangeNotifier {
     // Équation B — Prix Concurrent (calculé UNE FOIS par tick, bruit fixé)
     // Réduction volatilité : recherche + upgrade marketResearch (combinaison multiplicative)
     final researchVolatilityReduction = _researchManager?.getResearchBonus('volatilityReduction') ?? 0.0;
-    final marketResearchLevel = _playerManager?.upgrades['marketResearch']?.level ?? 0;
-    final upgradeVolatilityReduction = UpgradeEffectsCalculator.volatilityReduction(level: marketResearchLevel);
-    final combinedVolatilityReduction = 1.0 - ((1.0 - researchVolatilityReduction) * (1.0 - upgradeVolatilityReduction));
+    final combinedVolatilityReduction = researchVolatilityReduction;
     final effectiveAmplitude =
         GameConstants.COMPETITOR_PRICE_AMPLITUDE * (1.0 - combinedVolatilityReduction);
     final effectiveNoise =
@@ -271,17 +262,15 @@ class MarketManager extends ChangeNotifier {
   /// Retourne la demande par seconde pour un prix donné.
   /// Utilisé par processSales et par l'agent MarketAnalyst.
   double calculateDemand(double playerPrice, int marketingLevel) {
-    // Bonus marketing (upgrades + recherche)
+    // Bonus marketing (recherche)
     final extraMarketing = _researchManager?.getResearchBonus('marketDemand') ?? 0.0;
     final marketingMultiplier = (1.0 + marketingLevel * GameConstants.MARKETING_BOOST_PER_LEVEL) *
         (1.0 + extraMarketing) *
         (1.0 + (_researchManager?.getResearchBonus('heritageDemand') ?? 0.0));
 
-    // Bonus réputation : dynamique + recherche + upgrade
+    // Bonus réputation : dynamique + recherche
     final reputationExtra = _researchManager?.getResearchBonus('reputationBonus') ?? 0.0;
-    final repLevel = _playerManager?.upgrades['reputation']?.level ?? 0;
-    final upgradeRepBonus = UpgradeEffectsCalculator.reputationBonus(level: repLevel);
-    final reputationFactor = reputation.clamp(0.5, 1.5) * (1.0 + reputationExtra + upgradeRepBonus);
+    final reputationFactor = reputation.clamp(0.5, 1.5) * (1.0 + reputationExtra);
 
     // Pénalité de saturation du marché (atténuée par recherche)
     final saturationBonus = _researchManager?.getResearchBonus('marketSaturation') ?? 0.0;
@@ -313,8 +302,6 @@ class MarketManager extends ChangeNotifier {
   MarketSaleResult processSales({
     required double playerPaperclips,
     required double sellPrice,
-    required int marketingLevel,
-    required int qualityLevel,
     required void Function(double paperclipsDelta) updatePaperclips,
     required void Function(double moneyDelta) updateMoney,
     double elapsedSeconds = 1.0,
@@ -334,7 +321,7 @@ class MarketManager extends ChangeNotifier {
     }
 
     // Calcul de la demande avec le nouveau système
-    final demandPerSecond = calculateDemand(sellPrice, marketingLevel);
+    final demandPerSecond = calculateDemand(sellPrice, 0);
 
     final unitPrice = effectiveSellPrice(sellPrice);
 

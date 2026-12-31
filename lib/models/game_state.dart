@@ -25,7 +25,6 @@ import '../services/save_game.dart';
 import '../services/offline_progress_service.dart';
 import '../ui/utils/ui_formatting_utils.dart';
 import '../services/progression/progression_rules_service.dart';
-import '../services/upgrades/upgrade_effects_calculator.dart';
 import '../services/persistence/game_persistence_mapper.dart';
 import '../services/pricing/pricing_advice_service.dart';
 import '../gameplay/game_engine.dart';
@@ -187,10 +186,8 @@ class GameState extends ChangeNotifier {
   ProductionManager get productionManager => _productionManager;
 
   double get effectiveMetalUnitPrice {
-    final procurementLevel = _playerManager.upgrades['procurement']?.level ?? 0;
-    final upgradeDiscount = UpgradeEffectsCalculator.metalDiscount(level: procurementLevel);
     final researchDiscount = _researchManager.getResearchBonus('metalPurchaseDiscount');
-    return _marketManager.marketMetalPrice * (1.0 - upgradeDiscount) * (1.0 - researchDiscount);
+    return _marketManager.marketMetalPrice * (1.0 - researchDiscount);
   }
 
   double get effectiveAutoclipperCost => _productionManager.calculateAutoclipperCost();
@@ -346,16 +343,13 @@ class GameState extends ChangeNotifier {
 
   // Alias de compatibilité pour les écrans qui appellent gameState.purchaseMetal()
   bool purchaseMetal() {
-    final procurementLevel = _playerManager.upgrades['procurement']?.level ?? 0;
-    final upgradeDiscount = UpgradeEffectsCalculator.metalDiscount(level: procurementLevel);
     final researchDiscount = _researchManager.getResearchBonus('metalPurchaseDiscount');
     final appliedUnitPrice = effectiveMetalUnitPrice;
     final amount = _resourceManager.purchaseMetal(appliedUnitPrice);
     final success = amount > 0;
     if (success) {
       // Émission d'un événement analytics/jeu: achat de métal
-      final double discountPct =
-          (1.0 - ((1.0 - upgradeDiscount) * (1.0 - researchDiscount))) * 100.0;
+      final double discountPct = researchDiscount * 100.0;
 
       _eventBus.emit(
         GameEvent(
@@ -365,7 +359,6 @@ class GameState extends ChangeNotifier {
             'unitPrice': appliedUnitPrice,
             'totalSpent': amount * appliedUnitPrice,
             'discountPct': discountPct,
-            'upgradeDiscountPct': upgradeDiscount * 100.0,
             'researchDiscountPct': researchDiscount * 100.0,
           },
         ),
@@ -507,7 +500,7 @@ class GameState extends ChangeNotifier {
       _resourceManager.setPlayerManager(_playerManager);
       _resourceManager.setMarketManager(_marketManager);
       _resourceManager.setStatisticsManager(_statistics);
-      _marketManager.setManagers(_playerManager, _statistics, _researchManager, levelSystem: _levelSystem);
+      _marketManager.setManagers(_statistics, _researchManager, levelSystem: _levelSystem);
     } catch (e) {
       print('Erreur lors de la création des managers: $e');
       rethrow;
@@ -828,13 +821,7 @@ class GameState extends ChangeNotifier {
   }
 
   void _applyUpgradeEffects() {
-    if (_playerManager.upgrades['storage'] != null) {
-      int storageLevel = _playerManager.upgrades['storage']!.level;
-      double newCapacity = UpgradeEffectsCalculator.metalStorageCapacity(
-        storageLevel: storageLevel,
-      );
-      _playerManager.updateMaxMetalStorage(newCapacity);
-    }
+    _playerManager.updateMaxMetalStorage(GameConstants.INITIAL_STORAGE_CAPACITY);
   }
 
   /// Crée un snapshot sérialisable de l'état courant du jeu
