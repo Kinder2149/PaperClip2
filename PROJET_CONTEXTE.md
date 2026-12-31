@@ -15,17 +15,15 @@
 STATUT DU PROJET : En production
 MISSION : Refonte ClipFactory — En cours
 REPRISE
-  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes) et étape 6 « Joueurs actuels » faites (tests automatiques, captures et parties simulées, non essayées sur téléphone)
-  Reste : l'étape 7. À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
-  Prochaine action : étape 7 (ménage)
+  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites (tests automatiques, captures et parties simulées, non essayées sur téléphone)
+  Reste : la vérification finale, puis la documentation, la fusion et la publication (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
+  Prochaine action : vérification finale de la refonte par une session neuve
   Branche : claude/gracious-hopper-87kqvv (Kinder2149/PaperClip2)
   Date : 2026-12-31
 SERVICES : section 2
 IDÉES PARQUÉES :
   - Google Play Games (achievements, leaderboards) à tester en production
-  - Onboarding utilisateur (tutoriel de première utilisation)
   - Rafraîchir graphify-out/
-  - Traiter ou supprimer les fichiers morts hors lib/ (constants/game_config.dart, game_state.dart)
 ```
 
 ---
@@ -87,29 +85,26 @@ IDÉES PARQUÉES :
 ```
 PaperClip2/
 ├── lib/
-│   ├── constants/         # game_config.dart (réglages), story_texts.dart (tous les messages de l'IA)
-│   ├── screens/           # UI : bootstrap, welcome, main, profile, ending_screen.dart (scène de fin)
-│   ├── theme/             # paperclip_colors.dart, game_tone.dart (couleurs qui s'éteignent)
-│   ├── models/            # GameState, SaveMetadata, ResetHistory, story.dart (avancée de l'histoire), old_game_credit.dart (ce qu'une ancienne partie a donné)
-│   ├── services/
-│   │   ├── auth/          # FirebaseAuthService (Google Sign-In)
-│   │   ├── persistence/   # GamePersistenceOrchestrator, SyncResult, old_games.dart (joueurs d'avant la refonte : archive, bonus, nouvelle partie)
-│   │   ├── cloud/         # CloudPortManager, CloudPersistencePort
-│   │   ├── save_system/   # LocalSaveGameManager
-│   │   ├── runtime/       # RuntimeActions (façade UI → RuntimeCoordinator)
-│   │   └── google/        # GoogleBootstrap, Achievements, Leaderboards
-│   ├── controllers/       # GameSessionController
-│   ├── widgets/           # SyncStatusChip, SaveButton, design_system/game_cards.dart (cartes et boutons communs aux trois onglets), story/story_card.dart (message de l'IA), dialogs/old_game_dialog.dart (message de mise à jour)
-│   └── main.dart
-├── functions/             # Backend Firebase Functions (TypeScript)
-│   └── src/index.ts       # GET/PUT/DELETE /enterprise/:uid
+│   ├── main.dart          # Démarrage et branchement des services
+│   ├── screens/           # bootstrap, welcome, main (trois onglets), ending (scène de fin), profile, conflict_resolution ; panels/ (production, marché, recherches, agents, progression, statistiques)
+│   ├── widgets/           # barre du haut et réglages, cartes communes (design_system/game_cards.dart), message de l'IA (story/), fenêtres (dialogs/), annonces, sauvegarde
+│   ├── dialogs/           # confirmation de la nouvelle version
+│   ├── theme/             # couleurs (qui s'éteignent : game_tone.dart) et polices
+│   ├── models/            # GameState, niveaux, histoire, ancienne partie, sauvegardes, statistiques, annonces
+│   ├── managers/          # joueur, fabrication, marché, métal, recherches, agents, monnaies rares, recommencement
+│   ├── gameplay/, agents/ # tour de jeu et actions des agents
+│   ├── controllers/       # boucle de jeu
+│   ├── services/          # sauvegarde (persistence/, save_system/, cloud/), connexion (auth/), Google Play (google/), son, notifications
+│   ├── constants/         # game_config.dart (réglages), story_texts.dart (tous les messages de l'IA), noms de rangement
+│   └── domain/, presentation/, core/, utils/
+├── functions/             # Backend Firebase Functions (TypeScript) : src/index.ts, GET/PUT/DELETE /enterprise/:uid
 ├── test/
-│   ├── unit/              # Refonte : regles_etape1_test.dart, ecran_etape2_test.dart, ecran_etape3_test.dart, histoire_etape4_test.dart, rythme_etape5_test.dart, ecran_principal.dart (montage commun), simulateur.dart (parties complètes simulées), joueurs_etape6_test.dart, faux_services.dart (téléphone et service en ligne de remplacement), anciennes_parties/ (sauvegardes écrites par la 2.3.0)
-│   └── persistence/       # Tests HTTP multi-appareils (5/5 ✅)
+│   ├── unit/              # Un fichier par étape de la refonte, parcours_complet_test.dart, simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
+│   └── persistence/       # Tests HTTP multi-appareils
 └── PROJET_CONTEXTE.md     # Ce fichier
 ```
 
-**Nombre de services actifs :** ~15 / 20 maximum
+**Nombre de services :** 79 fichiers de services et de gestionnaires (100 avant le ménage de la refonte), au-dessus de la limite de 20. Les regrouper serait une mission à part (voir section 9).
 
 **Flux principal :**
 ```
@@ -125,7 +120,13 @@ Démarrage → BootstrapScreen → AppBootstrapController
 
 ### ✅ Stables (ne pas toucher sans raison)
 
-- Gameplay core : production manuelle/auto de trombones, marché, upgrades, niveaux
+- Le joueur est l'IA : histoire en cinq chapitres, messages en haut de l'écran, couleurs qui s'éteignent
+- Trois onglets : Production au départ ; Marché (prix, concurrent, ventes, métal restant sur Terre) au niveau 5 ; Améliorations (recherches, Réputation, agents) au niveau 7
+- Progression et statistiques derrière le badge de niveau, réglages derrière la roue dentée
+- Fin provisoire à la pénurie de métal, puis nouvelle version de l'IA avec des bonus (recherches permanentes, quantum, points d'innovation)
+- Les absences comptent jusqu'à 12 heures
+- Anciens joueurs : ancienne partie archivée, nouvelle partie avec bonus et message
+  (refonte complète : faite, non publiée, non essayée sur téléphone)
 - Sauvegarde locale (SharedPreferences) avec système de backup automatique
 - Sauvegarde cloud Firebase (push/pull) via Cloud Functions
 - Authentification Google (Firebase Auth + google_sign_in v7)
@@ -233,9 +234,9 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
    Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder ; constat du 2026-11-30 : aucun code dans cette branche, le code suit la version de Flutter qui vise déjà l'API 36 sur le PC fixe (recompilation non essayée)
 2. Google Play Games achievements/leaderboards — tester en production
 3. Build release (APK signé) — préparation Google Play Store
-4. Onboarding utilisateur — tutoriel première utilisation
+4. (retiré le 2026-12-31 : la découverte progressive et les messages de l'IA remplacent le tutoriel)
 5. Rafraîchir `graphify-out/` (`graphify .`) — le graphe actuel date du 2026-08-05, avant l'uniformisation des imports du 2026-08-06 ; ses "God Nodes" montrent encore `../../constants/game_config.dart` (32 edges) et `package:paperclip2/constants/game_config.dart` (16 edges) comme deux nœuds séparés, résidu de l'ancien mélange relatif/absolu.
-6. Traiter ou supprimer les fichiers morts hors `lib/` signalés en session du 2026-08-06 : `constants/game_config.dart` et `game_state.dart` dupliqués à la racine du projet (hors scope de cette session-là, jamais rouverts depuis).
+6. Regrouper les services par sujet (sauvegarde, connexion, Google Play, son, annonces, règles) pour approcher la limite de 20 ; à décider par Kinder.
 
 ### Refonte ClipFactory : plan (validé par Kinder le 2026-12-31)
 
@@ -265,7 +266,7 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 - F1 : dans `V:\DEV\PROJETS\applications_mobile\PaperClip2`, lancer `git status`. S'il y a du travail non enregistré : s'arrêter et le montrer à Kinder (il peut manquer dans la version en ligne).
 - F2 : `git fetch`, `git switch claude/mise-a-niveau-android-16`, puis `git pull --ff-only`.
 - F3 : vérifier la présence, sans lire leur contenu, de `.env`, `android/app/google-services.json`, `android/key.properties` et de la clé de signature dans `V:\DEV\keys\`. Attention : sans `key.properties`, le paquet se construit quand même, mais avec une signature d'essai que Google refuse. L'emplacement exact de `key.properties` sur le PC fixe est à vérifier : il n'est cité dans aucune liste de transfert.
-- F4 : `flutter pub get`, puis `dart run build_runner build` (3 fichiers `.g.dart` hors dépôt, dont un nécessaire à l'application), puis `flutter build appbundle --release`. Si « Unsupported class file major version » apparaît, Java est trop récent : `flutter config --jdk-dir` vers un Java 21 (ou 17), puis relancer.
+- F4 : `flutter pub get`, puis `dart run build_runner build` (1 fichier `.g.dart` hors dépôt, nécessaire à l'application), puis `flutter build appbundle --release`. Si « Unsupported class file major version » apparaît, Java est trop récent : `flutter config --jdk-dir` vers un Java 21 (ou 17), puis relancer.
   Sur le PC fixe (constat du 2026-12-30) : la construction demande le Flutter 3.41.4 (`G:\DEV_RAPIDE\flutter-3.41.4\flutter\bin\flutter`), le 3.50.1 par défaut refusant Gradle 8.7 ; `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr`. Les fichiers `windows/flutter/generated_*` modifiés par la construction sont à remettre en l'état (`git checkout -- windows/flutter`).
 - F5 : contrôler le paquet `build/app/outputs/bundle/release/app-release.aab` : numéro de version, cible Android 16 (API 36), signature autre que celle d'essai.
 - F6 (Kinder) : envoyer d'abord le paquet en **test interne** dans la Play Console, installer depuis le Play Store sur un téléphone qui a la version 2.2.0 avec une partie en cours, et vérifier : la partie est retrouvée, la connexion Google et la sauvegarde en ligne fonctionnent. Un paquet installé à la main ne peut pas remplacer la version du Play Store : seul ce passage teste la vraie mise à jour.
