@@ -217,7 +217,7 @@ class ProgressionRulesService {
           notifyUnlock?.call('Ventes débloquées !');
           break;
         case UnlockableFeature.AUTOCLIPPERS:
-          notifyUnlock?.call('Autoclippeuses disponibles !');
+          notifyUnlock?.call('Automates disponibles !');
           _playerManager.updateMoney(
             _playerManager.money + GameConstants.BASE_AUTOCLIPPER_COST,
           );

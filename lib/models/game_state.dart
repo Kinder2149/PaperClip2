@@ -453,10 +453,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
         );
       };
 
-      _levelSystem.onPathChoiceRequired = (level, options) {
-        _showUnlockNotification('Choix de chemin de progression disponible !');
-      };
-
       // Manager de production basé sur les managers cœur de jeu
       _productionManager = ProductionManager(
         playerManager: _playerManager,
@@ -628,6 +624,28 @@ class GameState extends ChangeNotifier implements DomainPorts {
     if (_engine.buyAutoclipper()) {
       notifyListeners();
     }
+  }
+
+  // Recherches et agents : l'écran suit GameState, prévenu ici à chaque achat.
+
+  bool purchaseResearch(String nodeId) {
+    if (!_researchManager.research(nodeId)) return false;
+    notifyListeners();
+    saveOnImportantEvent();
+    return true;
+  }
+
+  bool activateAgent(String agentId) {
+    if (!_agentManager.activateAgent(agentId)) return false;
+    notifyListeners();
+    saveOnImportantEvent();
+    return true;
+  }
+
+  void deactivateAgent(String agentId) {
+    _agentManager.deactivateAgent(agentId);
+    notifyListeners();
+    saveOnImportantEvent();
   }
 
   void addMetal(double amount) {

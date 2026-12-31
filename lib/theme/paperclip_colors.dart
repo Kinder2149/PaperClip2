@@ -115,6 +115,8 @@ class PaperclipColors {
   static const Color cardMetal = Color(0xFFECECEC);
   static const Color cardMoney = Color(0xFFC8E6C9);
   static const Color cardAutomates = Color(0xFFFFE0B2);
+  static const Color sliderTrack = Color(0xFFA9C7AA);
+  static const Color gaugeTrack = Color(0xFFCFCFCF);
   static const Color actionProduce = Color(0xFF1976D2);
   static const Color actionBuy = Color(0xFF2E7D32);
   static const Color navBackground = Color(0xFFF1ECF4);

@@ -15,9 +15,9 @@
 STATUT DU PROJET : En production
 MISSION : Refonte ClipFactory — En cours
 REPRISE
-  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles » et étape 2 « Écran Production et trois onglets » faites (tests automatiques et captures, non essayées sur téléphone)
-  Reste : les étapes 3 à 7. À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
-  Prochaine action : étape 3, « Marché et Améliorations »
+  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets » et étape 3 « Marché et Améliorations » faites (tests automatiques et captures, non essayées sur téléphone)
+  Reste : les étapes 4 à 7. À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
+  Prochaine action : étape 4, « Histoire »
   Branche : claude/gracious-hopper-87kqvv (Kinder2149/PaperClip2)
   Date : 2026-12-31
 SERVICES : section 2
@@ -97,12 +97,12 @@ PaperClip2/
 │   │   ├── runtime/       # RuntimeActions (façade UI → RuntimeCoordinator)
 │   │   └── google/        # GoogleBootstrap, Achievements, Leaderboards
 │   ├── controllers/       # GameSessionController
-│   ├── widgets/           # SyncStatusChip, SaveButton
+│   ├── widgets/           # SyncStatusChip, SaveButton, design_system/game_cards.dart (cartes et boutons communs aux trois onglets)
 │   └── main.dart
 ├── functions/             # Backend Firebase Functions (TypeScript)
 │   └── src/index.ts       # GET/PUT/DELETE /enterprise/:uid
 ├── test/
-│   ├── unit/              # Refonte : regles_etape1_test.dart, ecran_etape2_test.dart, ecran_principal.dart (montage commun)
+│   ├── unit/              # Refonte : regles_etape1_test.dart, ecran_etape2_test.dart, ecran_etape3_test.dart, ecran_principal.dart (montage commun)
 │   └── persistence/       # Tests HTTP multi-appareils (5/5 ✅)
 └── PROJET_CONTEXTE.md     # Ce fichier
 ```

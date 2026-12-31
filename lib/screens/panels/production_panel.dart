@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
+import 'package:paperclip2/widgets/design_system/game_cards.dart';
 
 /// Écran Production : argent, stocks, achats, et « Produire » toujours en bas.
 ///
@@ -24,11 +24,11 @@ class ProductionPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(child: _Money()),
+                Center(child: MoneyBadge()),
                 SizedBox(height: 12),
-                _CardRow(_TotalCard(), _StockCard()),
+                CardRow(_TotalCard(), _StockCard()),
                 SizedBox(height: 12),
-                _CardRow(_MetalCard(), _PriceCard()),
+                CardRow(_MetalCard(), _PriceCard()),
                 _MetalPurchase(),
                 _DepletionNotice(),
                 _Autoclippers(),
@@ -45,102 +45,13 @@ class ProductionPanel extends StatelessWidget {
   }
 }
 
-final NumberFormat _upToOneDecimal = NumberFormat('#,##0.#', 'fr_FR');
-
-const TextStyle _onPastel = TextStyle(color: PaperclipColors.gameText);
-
-class _Money extends StatelessWidget {
-  const _Money();
-
-  @override
-  Widget build(BuildContext context) {
-    final money = context.select<GameState, String>(
-      (g) => GameFormat.money(g.playerManager.money),
-    );
-    return Semantics(
-      label: 'Argent',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 8),
-        decoration: BoxDecoration(
-          color: PaperclipColors.cardMoney,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            money,
-            style: _onPastel.copyWith(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CardRow extends StatelessWidget {
-  final Widget left;
-  final Widget right;
-
-  const _CardRow(this.left, this.right);
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: left),
-          const SizedBox(width: 12),
-          Expanded(child: right),
-        ],
-      ),
-    );
-  }
-}
-
-class _ValueCard extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-
-  const _ValueCard({required this.label, required this.value, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return MergeSemantics(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(label, textAlign: TextAlign.center, style: _onPastel.copyWith(fontSize: 14)),
-            const SizedBox(height: 4),
-            // Les grands nombres rétrécissent au lieu de passer à la ligne.
-            SizedBox(
-              width: double.infinity,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  value,
-                  style: _onPastel.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _TotalCard extends StatelessWidget {
   const _TotalCard();
 
   @override
   Widget build(BuildContext context) {
     final total = context.select<GameState, int>((g) => g.statistics.totalPaperclipsProduced);
-    return _ValueCard(
+    return ValueCard(
       label: 'Total trombones',
       value: GameFormat.intWithSeparators(total),
       color: PaperclipColors.cardTotal,
@@ -154,7 +65,7 @@ class _StockCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stock = context.select<GameState, int>((g) => g.playerManager.paperclips.floor());
-    return _ValueCard(
+    return ValueCard(
       label: 'En stock',
       value: GameFormat.intWithSeparators(stock),
       color: PaperclipColors.cardStock,
@@ -168,10 +79,10 @@ class _MetalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = context.select<GameState, String>(
-      (g) => '${_upToOneDecimal.format(g.playerManager.metal)} / '
-          '${_upToOneDecimal.format(g.playerManager.maxMetalStorage)}',
+      (g) => '${GameFormat.upToOneDecimal(g.playerManager.metal)} / '
+          '${GameFormat.upToOneDecimal(g.playerManager.maxMetalStorage)}',
     );
-    return _ValueCard(label: 'Métal', value: value, color: PaperclipColors.cardMetal);
+    return ValueCard(label: 'Métal', value: value, color: PaperclipColors.cardMetal);
   }
 }
 
@@ -183,37 +94,7 @@ class _PriceCard extends StatelessWidget {
     final price = context.select<GameState, String>(
       (g) => GameFormat.money(g.playerManager.sellPrice),
     );
-    return _ValueCard(label: 'Prix de vente', value: price, color: PaperclipColors.cardMoney);
-  }
-}
-
-/// Bouton d'achat vert, sans contour.
-class _BuyButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
-
-  const _BuyButton({required this.icon, required this.label, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: PaperclipColors.actionBuy,
-        foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(48),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 22),
-          const SizedBox(width: 10),
-          Flexible(child: Text(label, textAlign: TextAlign.center)),
-        ],
-      ),
-    );
+    return ValueCard(label: 'Prix de vente', value: price, color: PaperclipColors.cardMoney);
   }
 }
 
@@ -232,7 +113,7 @@ class _MetalPurchase extends StatelessWidget {
     if (!view.visible) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: _BuyButton(
+      child: BuyButton(
         icon: Icons.shopping_cart,
         label: 'Acheter ${GameConstants.METAL_PACK_AMOUNT.toStringAsFixed(0)} métal · ${view.price}',
         onPressed: view.enabled ? () => context.read<GameState>().purchaseMetal() : null,
@@ -288,47 +169,21 @@ class _Autoclippers extends StatelessWidget {
     );
     if (!view.visible) return const SizedBox.shrink();
 
-    final rate = '${_upToOneDecimal.format(view.rate)} '
+    final rate = '${GameFormat.upToOneDecimal(view.rate)} '
         '${view.rate >= 2 ? 'trombones' : 'trombone'} par seconde';
 
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: GameCard(
+        icon: Icons.precision_manufacturing,
+        title: 'Automates : ${view.count}',
+        subtitle: view.stopped && view.count > 0 ? 'À l\'arrêt' : rate,
         color: PaperclipColors.cardAutomates,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.precision_manufacturing, color: PaperclipColors.gameText),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Automates : ${view.count}',
-                      style: _onPastel.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      view.stopped && view.count > 0 ? 'À l\'arrêt' : rate,
-                      style: const TextStyle(fontSize: 13, color: PaperclipColors.gameTextSoft),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _BuyButton(
-            icon: Icons.add_shopping_cart,
-            label: 'Acheter un automate · ${view.cost}',
-            onPressed: view.enabled ? () => context.read<GameState>().buyAutoclipper() : null,
-          ),
-        ],
+        action: BuyButton(
+          icon: Icons.add_shopping_cart,
+          label: 'Acheter un automate · ${view.cost}',
+          onPressed: view.enabled ? () => context.read<GameState>().buyAutoclipper() : null,
+        ),
       ),
     );
   }

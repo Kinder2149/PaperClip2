@@ -23,6 +23,8 @@ class GameFormat {
     ..minimumFractionDigits = 0
     ..maximumFractionDigits = 0;
 
+  static final NumberFormat _upToOneDecimal = NumberFormat('#,##0.#', _locale);
+
   static final NumberFormat _int = NumberFormat.decimalPattern(_locale);
 
   static String money(double value, {int decimals = 2}) {
@@ -62,6 +64,9 @@ class GameFormat {
       ..maximumFractionDigits = decimals;
     return fmt.format(value);
   }
+
+  /// Une décimale au plus : « 24 », « 14,4 ».
+  static String upToOneDecimal(double value) => _upToOneDecimal.format(value);
 
   static String quantityCompact(num value, {int decimals = 1}) {
     final abs = value.abs().toDouble();

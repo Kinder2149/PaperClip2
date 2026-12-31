@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
-import 'package:paperclip2/constants/game_config.dart'; // Importé depuis constants au lieu de models
+import 'package:paperclip2/theme/paperclip_colors.dart';
 import '../../services/format/game_format.dart';
 
 class MoneyDisplay extends StatelessWidget {
@@ -67,60 +67,51 @@ class MoneyDisplay extends StatelessWidget {
   }
 }
 
+/// Jauge « Métal restant sur Terre ».
 class ResourceStatusWidget extends StatelessWidget {
   const ResourceStatusWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Selector<GameState, double>(
-      selector: (context, gameState) => gameState.marketManager.marketMetalStock,
-      builder: (context, metalStock, child) {
-        final warningLevel = metalStock <= GameConstants.WARNING_THRESHOLD;  // Utilisation de GameConstants
-        final criticalLevel = metalStock <= GameConstants.CRITICAL_THRESHOLD;  // Utilisation de GameConstants
-
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Column(
+    final view = context.select<GameState, ({double ratio, int percent})>(
+      (g) => (
+        ratio: g.marketManager.remainingMetalRatio,
+        percent: g.marketManager.remainingMetalPercent,
+      ),
+    );
+    const bold = TextStyle(color: PaperclipColors.gameText, fontWeight: FontWeight.bold);
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: PaperclipColors.cardMetal,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Text(
-                  'Stock de métal mondial',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: criticalLevel
-                        ? Colors.red
-                        : warningLevel
-                        ? Colors.orange
-                        : Colors.black,
-                  ),
+                Expanded(
+                  child: Text('Métal restant sur Terre', style: bold.copyWith(fontSize: 15)),
                 ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: metalStock / GameConstants.INITIAL_MARKET_METAL,  // Utilisation de GameConstants
-                  backgroundColor: Colors.grey[200],
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    criticalLevel
-                        ? Colors.red
-                        : warningLevel
-                        ? Colors.orange
-                        : Colors.blue,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${GameFormat.number(metalStock, decimals: 1)} unités',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: criticalLevel
-                        ? Colors.red
-                        : Colors.grey[600],
-                  ),
-                ),
+                const SizedBox(width: 8),
+                Text('${view.percent}\u00a0%', style: bold.copyWith(fontSize: 20)),
               ],
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 10),
+            ExcludeSemantics(
+              child: LinearProgressIndicator(
+                value: view.ratio,
+                minHeight: 10,
+                borderRadius: BorderRadius.circular(5),
+                color: PaperclipColors.gameBar,
+                backgroundColor: PaperclipColors.gaugeTrack,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -18,6 +18,12 @@ class ResearchManager extends ChangeNotifier {
   // Tous les nœuds de recherche
   final Map<String, ResearchNode> _nodes = {};
   
+  // Recherches ouvertes par un seul de leurs prérequis, au choix
+  static const Map<String, List<String>> _anyPrerequisite = {
+    'unlock_agent_production': ['prod_mass', 'prod_precise'],
+    'unlock_agent_market': ['market_domination', 'market_niche'],
+  };
+  
   // Nœuds recherchés (IDs)
   final List<String> _researchedIds = [];
   
@@ -54,8 +60,8 @@ class ResearchManager extends ChangeNotifier {
     // P1: Efficacité Métal I
     _nodes['prod_efficiency_1'] = ResearchNode(
       id: 'prod_efficiency_1',
-      name: 'Efficacité Métal I',
-      description: 'Réduit consommation métal de 10%',
+      name: 'Économie de métal I',
+      description: 'Chaque trombone demande 10 % de métal en moins',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: 500,
@@ -69,8 +75,8 @@ class ResearchManager extends ChangeNotifier {
     // P2: Vitesse Production I
     _nodes['prod_speed_1'] = ResearchNode(
       id: 'prod_speed_1',
-      name: 'Vitesse Production I',
-      description: 'Augmente vitesse autoclippers de 15%',
+      name: 'Automates rapides I',
+      description: 'Les automates vont 15 % plus vite',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: 500,
@@ -84,8 +90,8 @@ class ResearchManager extends ChangeNotifier {
     // P3: Efficacité Métal II
     _nodes['prod_efficiency_2'] = ResearchNode(
       id: 'prod_efficiency_2',
-      name: 'Efficacité Métal II',
-      description: 'Réduit consommation métal de 20% supplémentaires',
+      name: 'Économie de métal II',
+      description: 'Encore 20 % de métal en moins par trombone',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: 1000,
@@ -99,8 +105,8 @@ class ResearchManager extends ChangeNotifier {
     // P4: Vitesse Production II
     _nodes['prod_speed_2'] = ResearchNode(
       id: 'prod_speed_2',
-      name: 'Vitesse Production II',
-      description: 'Augmente vitesse autoclippers de 30% supplémentaires',
+      name: 'Automates rapides II',
+      description: 'Les automates gagnent encore 30 % de vitesse',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: 1000,
@@ -114,8 +120,8 @@ class ResearchManager extends ChangeNotifier {
     // P5: Production de Masse (EXCLUSIF avec P6)
     _nodes['prod_mass'] = ResearchNode(
       id: 'prod_mass',
-      name: 'Production de Masse',
-      description: '+30% production, -15% efficacité métal',
+      name: 'Production de masse',
+      description: '+30 % de vitesse, mais chaque trombone demande plus de métal',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: 2500,
@@ -135,8 +141,8 @@ class ResearchManager extends ChangeNotifier {
     // P6: Production Précise (EXCLUSIF avec P5)
     _nodes['prod_precise'] = ResearchNode(
       id: 'prod_precise',
-      name: 'Production Précise',
-      description: '+20% efficacité métal, -10% vitesse',
+      name: 'Production précise',
+      description: '20 % de métal en moins, mais 10 % de vitesse en moins',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: 2500,
@@ -156,8 +162,8 @@ class ResearchManager extends ChangeNotifier {
     // P7: Débloquer Agent Production
     _nodes['unlock_agent_production'] = ResearchNode(
       id: 'unlock_agent_production',
-      name: 'Agent Production',
-      description: 'Débloque l\'Optimiseur Production',
+      name: 'Agent de production',
+      description: 'Débloque l\'agent de production',
       category: ResearchCategory.AGENTS,
       innovationPointsCost: 40,
       prerequisites: ['prod_mass'], // OU prod_precise (géré dans canResearch)
@@ -170,8 +176,8 @@ class ResearchManager extends ChangeNotifier {
     // P8: Production Bulk
     _nodes['prod_bulk'] = ResearchNode(
       id: 'prod_bulk',
-      name: 'Production en Masse',
-      description: 'Augmente quantité produite de 35%',
+      name: 'Production en lots',
+      description: 'Les automates fabriquent 35 % de trombones en plus',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: 1500,
@@ -183,14 +189,14 @@ class ResearchManager extends ChangeNotifier {
     );
     
     // ========================================================================
-    // BRANCHE MARCHÉ (9 nœuds)
+    // BRANCHE MARCHÉ (10 nœuds)
     // ========================================================================
     
     // M1: Marketing I
     _nodes['market_marketing_1'] = ResearchNode(
       id: 'market_marketing_1',
       name: 'Marketing I',
-      description: '+15% demande marché',
+      description: '+15 % de demande',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
       moneyCost: 800,
@@ -205,7 +211,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['market_quality_1'] = ResearchNode(
       id: 'market_quality_1',
       name: 'Qualité I',
-      description: '+10% prix vente effectif',
+      description: 'Chaque vente rapporte 10 % de plus',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
       moneyCost: 800,
@@ -220,7 +226,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['market_marketing_2'] = ResearchNode(
       id: 'market_marketing_2',
       name: 'Marketing II',
-      description: '+30% demande marché supplémentaires',
+      description: 'Encore +30 % de demande',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
       moneyCost: 1200,
@@ -235,7 +241,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['market_quality_2'] = ResearchNode(
       id: 'market_quality_2',
       name: 'Qualité II',
-      description: '+20% prix vente effectif supplémentaires',
+      description: 'Chaque vente rapporte encore 20 % de plus',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
       moneyCost: 1200,
@@ -249,8 +255,8 @@ class ResearchManager extends ChangeNotifier {
     // M5: Domination Marché (EXCLUSIF avec M6)
     _nodes['market_domination'] = ResearchNode(
       id: 'market_domination',
-      name: 'Domination Marché',
-      description: '+40% demande, augmente saturation marché (risque crises)',
+      name: 'Domination du marché',
+      description: '+40 % de demande, et le marché sature moins vite',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
       moneyCost: 3000,
@@ -270,8 +276,8 @@ class ResearchManager extends ChangeNotifier {
     // M6: Marché de Niche (EXCLUSIF avec M5)
     _nodes['market_niche'] = ResearchNode(
       id: 'market_niche',
-      name: 'Marché de Niche',
-      description: '+60% plafond prix de vente, -35% demande',
+      name: 'Marché de niche',
+      description: 'Prix maximum encaissé relevé de 60 %, mais 35 % de demande en moins',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
       moneyCost: 3000,
@@ -291,22 +297,22 @@ class ResearchManager extends ChangeNotifier {
     // M7: Débloquer Agent Marché
     _nodes['unlock_agent_market'] = ResearchNode(
       id: 'unlock_agent_market',
-      name: 'Agent Marché',
-      description: 'Débloque le Gestionnaire Marché',
+      name: 'Agent de marché',
+      description: 'Débloque l\'agent de marché',
       category: ResearchCategory.AGENTS,
       innovationPointsCost: 30,
       prerequisites: ['market_domination'], // OU market_niche
       effect: ResearchEffect(
         type: ResearchEffectType.UNLOCK_AGENT,
-        params: {'agentId': 'market_manager'},
+        params: {'agentId': 'market_analyst'},
       ),
     );
     
     // M8: Étude de Marché
     _nodes['market_research'] = ResearchNode(
       id: 'market_research',
-      name: 'Étude de Marché',
-      description: 'Réduit volatilité du marché de 20%',
+      name: 'Étude de marché',
+      description: 'Le prix du concurrent varie 20 % de moins',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
       moneyCost: 1500,
@@ -314,6 +320,21 @@ class ResearchManager extends ChangeNotifier {
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
         params: {'stat': 'volatilityReduction', 'value': 0.20},
+      ),
+    );
+    
+    // M10: Réputation, reprise de l'ancienne amélioration (même coût, même effet par niveau)
+    _nodes['market_reputation'] = ResearchNode(
+      id: 'market_reputation',
+      name: 'Réputation',
+      description: 'Les clients te font confiance : +10 % de demande',
+      category: ResearchCategory.MARKET,
+      innovationPointsCost: 0,
+      moneyCost: 45,
+      prerequisites: ['root'],
+      effect: ResearchEffect(
+        type: ResearchEffectType.PASSIVE_BONUS,
+        params: {'stat': 'reputationBonus', 'value': GameConstants.REPUTATION_BONUS_PER_LEVEL},
       ),
     );
     
@@ -327,7 +348,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['resource_storage_1'] = ResearchNode(
       id: 'resource_storage_1',
       name: 'Stockage I',
-      description: '+50% capacité métal',
+      description: '+50 % de place pour le métal',
       category: ResearchCategory.RESOURCES,
       innovationPointsCost: 0,
       moneyCost: 600,
@@ -342,7 +363,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['resource_procurement_1'] = ResearchNode(
       id: 'resource_procurement_1',
       name: 'Approvisionnement I',
-      description: 'Réduit prix achat métal de 10%',
+      description: 'Le métal coûte 10 % de moins',
       category: ResearchCategory.RESOURCES,
       innovationPointsCost: 0,
       moneyCost: 1000,
@@ -357,7 +378,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['resource_storage_2'] = ResearchNode(
       id: 'resource_storage_2',
       name: 'Stockage II',
-      description: '+100% capacité métal supplémentaires',
+      description: 'Encore +100 % de place pour le métal',
       category: ResearchCategory.RESOURCES,
       innovationPointsCost: 0,
       moneyCost: 1500,
@@ -372,7 +393,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['resource_procurement_2'] = ResearchNode(
       id: 'resource_procurement_2',
       name: 'Approvisionnement II',
-      description: 'Réduit prix achat métal de 20% supplémentaires',
+      description: 'Le métal coûte encore 20 % de moins',
       category: ResearchCategory.RESOURCES,
       innovationPointsCost: 0,
       moneyCost: 1500,
@@ -386,8 +407,8 @@ class ResearchManager extends ChangeNotifier {
     // R5: Débloquer Agent Métal
     _nodes['unlock_agent_metal'] = ResearchNode(
       id: 'unlock_agent_metal',
-      name: 'Agent Métal',
-      description: 'Débloque l\'Acheteur Métal',
+      name: 'Agent acheteur',
+      description: 'Débloque l\'agent acheteur de métal',
       category: ResearchCategory.AGENTS,
       innovationPointsCost: 35,
       prerequisites: ['resource_storage_2', 'resource_procurement_2'],
@@ -400,8 +421,8 @@ class ResearchManager extends ChangeNotifier {
     // R6: Automatisation Achat
     _nodes['resource_auto_buy'] = ResearchNode(
       id: 'resource_auto_buy',
-      name: 'Automatisation Achat',
-      description: 'Active l\'achat automatique de métal',
+      name: 'Achat automatique',
+      description: 'Le métal s\'achète tout seul quand le stock est bas',
       category: ResearchCategory.RESOURCES,
       innovationPointsCost: 0,
       moneyCost: 2000,
@@ -419,38 +440,38 @@ class ResearchManager extends ChangeNotifier {
     // A1: Expansion RH I
     _nodes['agent_slot_2'] = ResearchNode(
       id: 'agent_slot_2',
-      name: 'Expansion RH I',
-      description: 'Débloque 2ème slot agent',
+      name: 'Équipe élargie I',
+      description: 'Un agent de plus en même temps : 3 au lieu de 2',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 1500,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.UNLOCK_SLOT,
-        params: {'slotNumber': 2},
+        params: {'slotNumber': 3},
       ),
     );
     
     // A2: Expansion RH II
     _nodes['agent_slot_3'] = ResearchNode(
       id: 'agent_slot_3',
-      name: 'Expansion RH II',
-      description: 'Débloque 3ème slot agent',
+      name: 'Équipe élargie II',
+      description: 'Un agent de plus en même temps : 4 au lieu de 3',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 3500,
       prerequisites: ['agent_slot_2'],
       effect: ResearchEffect(
         type: ResearchEffectType.UNLOCK_SLOT,
-        params: {'slotNumber': 3},
+        params: {'slotNumber': 4},
       ),
     );
     
     // A3: Formation Agents I
     _nodes['agent_training_1'] = ResearchNode(
       id: 'agent_training_1',
-      name: 'Formation Agents I',
-      description: '+15% efficacité de tous les agents',
+      name: 'Formation des agents I',
+      description: 'Les agents attendent 15 % de moins entre deux actions',
       category: ResearchCategory.AGENTS,
       innovationPointsCost: 20,
       prerequisites: ['agent_slot_2'],
@@ -463,8 +484,8 @@ class ResearchManager extends ChangeNotifier {
     // A4: Formation Agents II
     _nodes['agent_training_2'] = ResearchNode(
       id: 'agent_training_2',
-      name: 'Formation Agents II',
-      description: '+30% efficacité de tous les agents supplémentaires',
+      name: 'Formation des agents II',
+      description: 'Les agents attendent encore 30 % de moins',
       category: ResearchCategory.AGENTS,
       innovationPointsCost: 25,
       prerequisites: ['agent_training_1'],
@@ -477,23 +498,23 @@ class ResearchManager extends ChangeNotifier {
     // A5: Expansion RH III
     _nodes['agent_slot_4'] = ResearchNode(
       id: 'agent_slot_4',
-      name: 'Expansion RH III',
-      description: 'Débloque 4ème slot agent',
+      name: 'Équipe élargie III',
+      description: 'Un agent de plus en même temps : les 5 ensemble',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 5000,
       prerequisites: ['agent_slot_3'],
       effect: ResearchEffect(
         type: ResearchEffectType.UNLOCK_SLOT,
-        params: {'slotNumber': 4},
+        params: {'slotNumber': 5},
       ),
     );
     
     // A6: Débloquer Agent Innovation
     _nodes['unlock_agent_innovation'] = ResearchNode(
       id: 'unlock_agent_innovation',
-      name: 'Agent Innovation',
-      description: 'Débloque le Chercheur Innovation',
+      name: 'Agent d\'innovation',
+      description: 'Débloque l\'agent d\'innovation',
       category: ResearchCategory.AGENTS,
       innovationPointsCost: 50,
       prerequisites: ['agent_slot_3'],
@@ -510,8 +531,8 @@ class ResearchManager extends ChangeNotifier {
     // META1: Reset Optimisé I
     _nodes['reset_bonus_1'] = ResearchNode(
       id: 'reset_bonus_1',
-      name: 'Reset Optimisé I',
-      description: '+15% gains Quantum au reset',
+      name: 'Héritage quantique I',
+      description: '+15 % de quantum gagné en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 3000,
@@ -525,8 +546,8 @@ class ResearchManager extends ChangeNotifier {
     // META2: Reset Optimisé II
     _nodes['reset_bonus_2'] = ResearchNode(
       id: 'reset_bonus_2',
-      name: 'Reset Optimisé II',
-      description: '+30% gains Quantum au reset supplémentaires',
+      name: 'Héritage quantique II',
+      description: 'Encore +30 % de quantum en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 5000,
@@ -540,8 +561,8 @@ class ResearchManager extends ChangeNotifier {
     // META3: Innovation I
     _nodes['innovation_bonus_1'] = ResearchNode(
       id: 'innovation_bonus_1',
-      name: 'Innovation I',
-      description: '+10% Points Innovation au reset',
+      name: 'Héritage d\'innovation I',
+      description: '+10 % de points d\'innovation en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 2000,
@@ -555,8 +576,8 @@ class ResearchManager extends ChangeNotifier {
     // META4: Innovation II
     _nodes['innovation_bonus_2'] = ResearchNode(
       id: 'innovation_bonus_2',
-      name: 'Innovation II',
-      description: '+20% Points Innovation au reset supplémentaires',
+      name: 'Héritage d\'innovation II',
+      description: 'Encore +20 % de points d\'innovation en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 3500,
@@ -570,8 +591,8 @@ class ResearchManager extends ChangeNotifier {
     // META5: Autoclippers Avancés
     _nodes['autoclipper_discount'] = ResearchNode(
       id: 'autoclipper_discount',
-      name: 'Autoclippers Avancés',
-      description: 'Réduit coût autoclippers de 20%',
+      name: 'Automates moins chers',
+      description: 'Les automates coûtent 20 % de moins',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 2500,
@@ -585,8 +606,8 @@ class ResearchManager extends ChangeNotifier {
     // META6: Production Passive
     _nodes['offline_production'] = ResearchNode(
       id: 'offline_production',
-      name: 'Production Passive',
-      description: '+50% production autoclippers offline',
+      name: 'Travail en ton absence',
+      description: '+50 % de production pendant tes absences',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 3000,
@@ -604,8 +625,8 @@ class ResearchManager extends ChangeNotifier {
     // META7: Quantum Amplifier
     _nodes['quantum_amplifier'] = ResearchNode(
       id: 'quantum_amplifier',
-      name: 'Quantum Amplifier',
-      description: '+10% gains Quantum lors des resets',
+      name: 'Amplificateur quantique',
+      description: '+10 % de quantum gagné en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       quantumCost: 5,
@@ -619,8 +640,8 @@ class ResearchManager extends ChangeNotifier {
     // META8: Innovation Catalyst
     _nodes['innovation_catalyst'] = ResearchNode(
       id: 'innovation_catalyst',
-      name: 'Innovation Catalyst',
-      description: '+10% gains Points Innovation lors des resets',
+      name: 'Catalyseur d\'innovation',
+      description: '+10 % de points d\'innovation en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 500,
@@ -634,8 +655,8 @@ class ResearchManager extends ChangeNotifier {
     // META9: Quantum Researcher (débloque agent)
     _nodes['meta_researcher'] = ResearchNode(
       id: 'meta_researcher',
-      name: 'Quantum Researcher',
-      description: 'Débloque l\'agent Quantum Researcher',
+      name: 'Agent quantique',
+      description: 'Débloque l\'agent quantique',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 1000,
@@ -650,8 +671,8 @@ class ResearchManager extends ChangeNotifier {
     // META10: Quantum Efficiency
     _nodes['quantum_efficiency'] = ResearchNode(
       id: 'quantum_efficiency',
-      name: 'Quantum Efficiency',
-      description: '+15% gains Quantum lors des resets',
+      name: 'Rendement quantique',
+      description: '+15 % de quantum gagné en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       quantumCost: 15,
@@ -665,8 +686,8 @@ class ResearchManager extends ChangeNotifier {
     // META11: Innovation Mastery
     _nodes['innovation_mastery'] = ResearchNode(
       id: 'innovation_mastery',
-      name: 'Innovation Mastery',
-      description: '+15% gains Points Innovation lors des resets',
+      name: 'Maîtrise de l\'innovation',
+      description: '+15 % de points d\'innovation en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
       moneyCost: 1500,
@@ -688,6 +709,23 @@ class ResearchManager extends ChangeNotifier {
   List<ResearchNode> get availableNodes => 
       _nodes.values.where((n) => n.isAvailable).toList();
   int get completedResearchCount => _researchedIds.length;
+  
+  ResearchNode? getNode(String nodeId) => _nodes[nodeId];
+  
+  /// Vrai si un seul des prérequis suffit.
+  bool acceptsAnyPrerequisite(String nodeId) => _anyPrerequisite.containsKey(nodeId);
+  
+  /// Recherches qui ouvrent celle-ci.
+  List<ResearchNode> prerequisitesOf(ResearchNode node) => [
+        for (final id in _anyPrerequisite[node.id] ?? node.prerequisites)
+          if (_nodes[id] != null) _nodes[id]!,
+      ];
+  
+  bool _prerequisitesMet(ResearchNode node) {
+    final anyOf = _anyPrerequisite[node.id];
+    if (anyOf != null) return anyOf.any(_researchedIds.contains);
+    return node.prerequisites.every(_researchedIds.contains);
+  }
   
   /// Vérifier si recherche possible
   bool canResearch(String nodeId) {
@@ -715,29 +753,7 @@ class ResearchManager extends ChangeNotifier {
       }
     }
     
-    // Vérifier prérequis (au moins un doit être satisfait pour les OU)
-    if (node.prerequisites.isNotEmpty) {
-      // Cas spécial : unlock_agent_production nécessite prod_mass OU prod_precise
-      if (nodeId == 'unlock_agent_production') {
-        final hasMass = _researchedIds.contains('prod_mass');
-        final hasPrecise = _researchedIds.contains('prod_precise');
-        if (!hasMass && !hasPrecise) return false;
-      }
-      // Cas spécial : unlock_agent_market nécessite market_domination OU market_niche
-      else if (nodeId == 'unlock_agent_market') {
-        final hasDomination = _researchedIds.contains('market_domination');
-        final hasNiche = _researchedIds.contains('market_niche');
-        if (!hasDomination && !hasNiche) return false;
-      }
-      // Cas normal : tous les prérequis doivent être satisfaits
-      else {
-        for (var prereqId in node.prerequisites) {
-          if (!_researchedIds.contains(prereqId)) {
-            return false;
-          }
-        }
-      }
-    }
+    if (!_prerequisitesMet(node)) return false;
     
     // Vérifier exclusivités
     for (var exclusiveId in node.exclusiveWith) {
@@ -878,27 +894,12 @@ class ResearchManager extends ChangeNotifier {
     for (var node in _nodes.values) {
       if (node.isResearched) continue;
       
-      // Vérifier si tous les prérequis sont recherchés
-      bool allPrereqsMet = node.prerequisites.isEmpty || 
-        node.prerequisites.every(
-          (prereqId) => _researchedIds.contains(prereqId)
-        );
-      
-      // Cas spéciaux pour les OU
-      if (node.id == 'unlock_agent_production') {
-        allPrereqsMet = _researchedIds.contains('prod_mass') || 
-                       _researchedIds.contains('prod_precise');
-      } else if (node.id == 'unlock_agent_market') {
-        allPrereqsMet = _researchedIds.contains('market_domination') || 
-                       _researchedIds.contains('market_niche');
-      }
-      
       // Vérifier qu'aucun exclusif n'est recherché
       bool noExclusiveResearched = !node.exclusiveWith.any(
         (exclusiveId) => _researchedIds.contains(exclusiveId)
       );
       
-      node.isUnlocked = allPrereqsMet && noExclusiveResearched;
+      node.isUnlocked = _prerequisitesMet(node) && noExclusiveResearched;
     }
   }
   
@@ -973,7 +974,7 @@ class ResearchManager extends ChangeNotifier {
     return false;
   }
   
-  /// Reset pour progression : conserve uniquement les recherches META
+  /// Reset pour progression : conserve les recherches META et les agents débloqués
   /// 
   /// CHANTIER-06 : Les recherches META sont conservées lors du reset progression
   /// car elles sont achetées avec Quantum/PI (ressources rares conservées)
@@ -985,8 +986,12 @@ class ResearchManager extends ChangeNotifier {
     // Sauvegarder les recherches META
     final metaResearchIds = <String>[];
     for (var nodeId in _researchedIds) {
+      if (nodeId == 'root') continue;
       final node = _nodes[nodeId];
-      if (node != null && node.category == ResearchCategory.META) {
+      // Un agent débloqué le reste : sa recherche aussi, pour ne pas la payer deux fois.
+      if (node != null &&
+          (node.category == ResearchCategory.META ||
+              node.effect.type == ResearchEffectType.UNLOCK_AGENT)) {
         metaResearchIds.add(nodeId);
       }
     }
@@ -1030,16 +1035,23 @@ class ResearchManager extends ChangeNotifier {
     'researchedIds': List<String>.from(_researchedIds),
   };
   
+  /// La sauvegarde dit seulement ce qui est recherché. Textes, coûts et effets
+  /// viennent toujours du jeu : une recherche ajoutée ou corrigée vaut aussi
+  /// pour les parties déjà commencées.
   void fromJson(Map<String, dynamic> json) {
     _nodes.clear();
     _researchedIds.clear();
+    _initializeResearchTree();
     
-    final nodesData = json['nodes'] as Map<String, dynamic>;
-    nodesData.forEach((id, data) {
-      _nodes[id] = ResearchNode.fromJson(data);
-    });
-    
-    _researchedIds.addAll(List<String>.from(json['researchedIds'] ?? []));
+    final savedNodes = json['nodes'] as Map? ?? const {};
+    for (final id in List<String>.from(json['researchedIds'] ?? [])) {
+      final node = _nodes[id];
+      if (node == null || node.isResearched) continue;
+      _researchedIds.add(id);
+      node.isUnlocked = true;
+      node.isResearched = true;
+      node.researchedAt = DateTime.tryParse('${(savedNodes[id] as Map?)?['researchedAt']}');
+    }
     
     _updateUnlockedNodes();
     notifyListeners();

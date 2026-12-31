@@ -161,6 +161,7 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
 
   // Ventes du dernier tick (pour l'UI temps réel)
   double _lastTickSalesPerSecond = 0.0;
+  double _lastTickRevenuePerSecond = 0.0;
 
   // Marché actif
   List<dynamic> _activeEvents = [];
@@ -203,6 +204,16 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
   double get marketMetalPrice => _marketMetalPrice;
   double get marketMetalStock => _marketMetalStock;
 
+  /// Part du métal mondial encore disponible, de 0 à 1 (0 quand plus rien ne s'achète).
+  double get remainingMetalRatio => isMetalDepleted
+      ? 0.0
+      : (_marketMetalStock / GameConstants.INITIAL_MARKET_METAL).clamp(0.0, 1.0);
+
+  /// Même part en pourcentage entier : 0 seulement quand le métal est épuisé.
+  int get remainingMetalPercent => isMetalDepleted
+      ? 0
+      : (_marketMetalStock * 100 / GameConstants.INITIAL_MARKET_METAL).floor().clamp(1, 100);
+
   /// Vrai quand il ne reste plus de quoi vendre un seul lot de métal.
   bool get isMetalDepleted => _marketMetalStock < GameConstants.METAL_PACK_AMOUNT;
   DateTime? get lastMetalPriceUpdateTime => _lastMetalPriceUpdateTime;
@@ -219,6 +230,25 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
   /// Ventes réalisées lors du dernier tick (trombones/s affiché dans UI)
   double get lastTickSalesPerSecond => _lastTickSalesPerSecond;
 
+  /// Argent encaissé par seconde lors du dernier tick
+  double get lastTickRevenuePerSecond => _lastTickRevenuePerSecond;
+
+  void _clearLastTickSales() {
+    _lastTickSalesPerSecond = 0.0;
+    _lastTickRevenuePerSecond = 0.0;
+  }
+
+  /// Prix réellement encaissé par trombone, bonus de qualité et plafond compris.
+  double effectiveSellPrice(double sellPrice) {
+    final researchSalePrice = _researchManager?.getResearchBonus('salePrice') ?? 0.0;
+    final qualityUpgradeLevel = _playerManager?.upgrades['quality']?.level ?? 0;
+    final qualityUpgradeBonus = UpgradeEffectsCalculator.qualityMultiplier(level: qualityUpgradeLevel) - 1.0;
+    final qualityBonus = 1.0 + researchSalePrice + qualityUpgradeBonus;
+    final maxPriceBonus = _researchManager?.getResearchBonus('maxSalePrice') ?? 0.0;
+    final effectiveMaxPrice = GameConstants.MAX_PRICE_THRESHOLD * (1.0 + maxPriceBonus);
+    return (sellPrice * qualityBonus).clamp(0.0, effectiveMaxPrice);
+  }
+
   double get totalSalesRevenue => _totalSales;
   int get totalSalesCount => _totalSalesCount;
   double get averageSalePrice => _averageSalePrice;
@@ -227,6 +257,7 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
   set autoSellEnabled(bool value) {
     if (_autoSellEnabled == value) return;
     _autoSellEnabled = value;
+    if (!value) _clearLastTickSales();
     notifyListeners();
   }
 
@@ -377,14 +408,7 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     // Calcul de la demande avec le nouveau système
     final demandPerSecond = calculateDemand(sellPrice, marketingLevel);
 
-    // Bonus qualité : recherche + upgrade
-    final researchSalePrice = _researchManager?.getResearchBonus('salePrice') ?? 0.0;
-    final qualityUpgradeLevel = _playerManager?.upgrades['quality']?.level ?? 0;
-    final qualityUpgradeBonus = UpgradeEffectsCalculator.qualityMultiplier(level: qualityUpgradeLevel) - 1.0;
-    final qualityBonus = 1.0 + researchSalePrice + qualityUpgradeBonus;
-    final maxPriceBonus = _researchManager?.getResearchBonus('maxSalePrice') ?? 0.0;
-    final effectiveMaxPrice = GameConstants.MAX_PRICE_THRESHOLD * (1.0 + maxPriceBonus);
-    final effectiveSellPrice = (sellPrice * qualityBonus).clamp(0.0, effectiveMaxPrice);
+    final unitPrice = effectiveSellPrice(sellPrice);
 
     // Accumulation fractionnaire pour éviter la perte d'unités
     final desiredDouble = (demandPerSecond * elapsed) + _salesRemainder;
@@ -392,22 +416,23 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     _salesRemainder = desiredDouble - demandUnits;
 
     // Ventes réelles limitées par le stock
-    _lastTickSalesPerSecond = 0.0;
+    _clearLastTickSales();
     if (playerPaperclips > 0 && demandUnits > 0) {
       final int sold = min(demandUnits, playerPaperclips.floor());
       if (sold > 0) {
-        final revenue = sold * effectiveSellPrice;
+        final revenue = sold * unitPrice;
 
         updatePaperclips(-sold.toDouble());
         updateMoney(revenue);
-        recordSale(sold, effectiveSellPrice);
+        recordSale(sold, unitPrice);
         _statisticsManager.updateEconomics(moneyEarned: revenue);
 
         _lastTickSalesPerSecond = sold / elapsed;
+        _lastTickRevenuePerSecond = revenue / elapsed;
         _maybeUpdateReputation(sellPrice: sellPrice, elapsedSeconds: elapsed);
 
         if (kDebugMode && verboseLogs) {
-          _logger.debug('[Market] Vendu: $sold × ${effectiveSellPrice.toStringAsFixed(3)}€'
+          _logger.debug('[Market] Vendu: $sold × ${unitPrice.toStringAsFixed(3)}€'
               ' = ${revenue.toStringAsFixed(2)}€'
               ' | Concurrent: ${_competitorPrice.toStringAsFixed(3)}€'
               ' | Part: ${(_playerMarketShare * 100).toStringAsFixed(1)}%'
@@ -416,7 +441,7 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
 
         return MarketSaleResult(
           quantity: sold,
-          unitPrice: effectiveSellPrice,
+          unitPrice: unitPrice,
           revenue: revenue,
         );
       }
@@ -573,7 +598,7 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     _worldDemand = GameConstants.WORLD_BASE_DEMAND;
     _competitorPrice = GameConstants.COMPETITOR_BASE_PRICE;
     _playerMarketShare = GameConstants.MARKET_SHARE_NEUTRAL;
-    _lastTickSalesPerSecond = 0.0;
+    _clearLastTickSales();
     _autoSellEnabled = true;
     reputation = 1.0;
     _lastReputationUpdate = DateTime.fromMillisecondsSinceEpoch(0);

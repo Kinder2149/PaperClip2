@@ -74,7 +74,7 @@ class ResetSuccessDialog extends StatelessWidget {
           ),
           SizedBox(height: 16),
           Text(
-            'Utilisez vos ressources rares pour débloquer des recherches META et des agents IA !',
+            'Utilisez vos ressources rares pour acheter des recherches et activer des agents, dans l\'onglet Améliorations !',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,

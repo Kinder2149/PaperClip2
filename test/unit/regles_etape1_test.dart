@@ -18,6 +18,7 @@ import 'package:paperclip2/screens/panels/market_panel.dart';
 import 'package:paperclip2/screens/panels/production_panel.dart';
 import 'package:paperclip2/services/auto_save_service.dart';
 import 'package:paperclip2/services/background_music.dart';
+import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/services/game_runtime_coordinator.dart';
 import 'package:paperclip2/services/lifecycle/app_lifecycle_handler.dart';
 import 'package:paperclip2/services/navigation_service.dart';
@@ -27,6 +28,7 @@ import 'package:paperclip2/services/persistence/game_snapshot.dart';
 import 'package:paperclip2/services/runtime/runtime_actions.dart';
 import 'package:paperclip2/services/ui/flutter_game_ui_facade.dart';
 import 'package:paperclip2/services/ui/game_ui_event_adapter.dart';
+import 'package:paperclip2/widgets/design_system/game_cards.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -116,17 +118,12 @@ Future<void> attendreAnnonce(WidgetTester tester, String texte) async {
   expect(find.text(texte), findsOneWidget);
 }
 
-/// Texte affiché dans la ligne qui porte ce libellé.
-String valeurAffichee(WidgetTester tester, String libelle) {
-  final ligne = find.ancestor(of: find.text(libelle), matching: find.byType(Row)).first;
-  return tester
-      .widgetList<Text>(find.descendant(of: ligne, matching: find.byType(Text)))
-      .last
-      .data!;
-}
+/// Valeur de la carte qui porte ce libellé.
+String valeurAffichee(WidgetTester tester, String libelle) =>
+    tester.widget<ValueCard>(find.widgetWithText(ValueCard, libelle)).value;
 
 double nombre(String texte) =>
-    double.parse(RegExp(r'[\d.]+').firstMatch(texte)!.group(0)!);
+    double.parse(RegExp(r'[\d,]+').firstMatch(texte)!.group(0)!.replaceAll(',', '.'));
 
 class _SauvegardesComptees implements AutoSaveOrchestratorPort {
   int periodiques = 0;
@@ -186,13 +183,14 @@ void main() {
           Expanded(child: MarketPanel()),
         ]),
       );
-      expect(valeurAffichee(tester, 'Fonds disponibles'), '0.00 €');
+      final argent = find.descendant(of: find.byType(MoneyBadge), matching: find.byType(Text));
+      expect(tester.widget<Text>(argent).data, GameFormat.money(0));
 
       await tester.tap(find.text('Produire'));
       etat.tick(elapsedSeconds: 1);
       await tester.pump();
 
-      expect(valeurAffichee(tester, 'Fonds disponibles'), '0.25 €');
+      expect(tester.widget<Text>(argent).data, GameFormat.money(0.25));
       etat.dispose();
     });
 
@@ -271,16 +269,16 @@ void main() {
       etat.setSellPrice(0.45);
       etat.tick(elapsedSeconds: 1);
       await afficher(tester, etat, const MarketPanel());
-      final ventesCher = nombre(valeurAffichee(tester, 'Ventes réalisées'));
-      final partCher = nombre(valeurAffichee(tester, 'Part de marché'));
+      final ventesCher = nombre(valeurAffichee(tester, 'Ventes'));
+      final partCher = etat.marketManager.playerMarketShare;
 
       await tester.drag(find.byType(Slider), const Offset(-500, 0));
       expect(etat.playerManager.sellPrice, lessThan(0.45));
       etat.tick(elapsedSeconds: 1);
       await tester.pump();
 
-      expect(nombre(valeurAffichee(tester, 'Ventes réalisées')), greaterThan(ventesCher));
-      expect(nombre(valeurAffichee(tester, 'Part de marché')), greaterThan(partCher));
+      expect(nombre(valeurAffichee(tester, 'Ventes')), greaterThan(ventesCher));
+      expect(etat.marketManager.playerMarketShare, greaterThan(partCher));
       etat.dispose();
     });
 
@@ -311,7 +309,7 @@ void main() {
       while (etat.levelSystem.level < 3) {
         etat.levelSystem.addExperience(20);
       }
-      await attendreAnnonce(tester, 'Autoclippeuses disponibles !');
+      await attendreAnnonce(tester, 'Automates disponibles !');
       expect(etat.playerManager.money, GameConstants.BASE_AUTOCLIPPER_COST);
       messages.currentState!.clearSnackBars();
       await tester.pumpAndSettle();

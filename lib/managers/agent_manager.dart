@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 import '../models/agent.dart';
+import '../models/research_node.dart';
 import '../managers/rare_resources_manager.dart';
 import '../managers/research_manager.dart';
 import '../managers/player_manager.dart';
@@ -31,8 +32,9 @@ class AgentManager extends ChangeNotifier {
   // Exécuteurs d'actions agents
   late final Map<String, BaseAgentExecutor> _executors;
   
-  // Nombre maximum de slots actifs (2 de base, extensible à 4)
-  int _maxSlots = 2;
+  // Deux agents en même temps, plus un par recherche « Équipe élargie »
+  static const int _baseSlots = 2;
+  int _maxSlots = _baseSlots;
   
   AgentManager(
     this._rareResourcesManager,
@@ -61,8 +63,8 @@ class AgentManager extends ChangeNotifier {
   void _initializeAgents() {
     _agents['production_optimizer'] = Agent(
       id: 'production_optimizer',
-      name: 'Production Optimizer',
-      description: '+25% vitesse autoclippers pendant 1h',
+      name: 'Agent de production',
+      description: 'Les automates vont 25 % plus vite',
       type: AgentType.PRODUCTION,
       activationCost: 5,
       actionIntervalMinutes: 0, // Bonus passif continu
@@ -70,8 +72,8 @@ class AgentManager extends ChangeNotifier {
     
     _agents['market_analyst'] = Agent(
       id: 'market_analyst',
-      name: 'Market Analyst',
-      description: 'Ajuste prix automatiquement selon demande',
+      name: 'Agent de marché',
+      description: 'Ajuste le prix de vente toutes les 5 minutes',
       type: AgentType.MARKET,
       activationCost: 5,
       actionIntervalMinutes: 5,
@@ -79,8 +81,8 @@ class AgentManager extends ChangeNotifier {
     
     _agents['metal_buyer'] = Agent(
       id: 'metal_buyer',
-      name: 'Metal Buyer',
-      description: 'Achète métal quand stock bas',
+      name: 'Agent acheteur',
+      description: 'Toutes les 10 minutes, achète du métal si le stock est bas',
       type: AgentType.RESOURCE,
       activationCost: 5,
       actionIntervalMinutes: 10,
@@ -88,8 +90,8 @@ class AgentManager extends ChangeNotifier {
     
     _agents['innovation_researcher'] = Agent(
       id: 'innovation_researcher',
-      name: 'Innovation Researcher',
-      description: '+1 PI toutes les 10 min',
+      name: 'Agent d\'innovation',
+      description: '+1 point d\'innovation toutes les 10 minutes',
       type: AgentType.INNOVATION,
       activationCost: 5,
       actionIntervalMinutes: 10,
@@ -97,8 +99,8 @@ class AgentManager extends ChangeNotifier {
     
     _agents['quantum_researcher'] = Agent(
       id: 'quantum_researcher',
-      name: 'Quantum Researcher',
-      description: '+1 Quantum toutes les 15 min',
+      name: 'Agent quantique',
+      description: '+1 quantum toutes les 15 minutes',
       type: AgentType.INNOVATION,
       activationCost: 5,
       actionIntervalMinutes: 15,
@@ -147,28 +149,10 @@ class AgentManager extends ChangeNotifier {
     }
     
     // Débloquer slots selon recherche
-    int newMaxSlots = 2; // Base
-    
-    try {
-      final slot3Node = _researchManager.allNodes.firstWhere(
-        (n) => n.id == 'agent_slot_3',
-      );
-      if (slot3Node.isResearched) {
-        newMaxSlots = 3;
-      }
-      
-      final slot4Node = _researchManager.allNodes.firstWhere(
-        (n) => n.id == 'agent_slot_4',
-      );
-      if (slot4Node.isResearched) {
-        newMaxSlots = 4;
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('[AgentManager] Research nodes not found yet: $e');
-      }
-      // Garder newMaxSlots = 2 par défaut
-    }
+    final newMaxSlots = _baseSlots +
+        _researchManager.researchedNodes
+            .where((n) => n.effect.type == ResearchEffectType.UNLOCK_SLOT)
+            .length;
     
     if (newMaxSlots != _maxSlots) {
       _maxSlots = newMaxSlots;
@@ -376,7 +360,7 @@ class AgentManager extends ChangeNotifier {
   
   /// Restaure l'état depuis JSON
   void fromJson(Map<String, dynamic> json) {
-    _maxSlots = json['maxSlots'] ?? 2;
+    _maxSlots = json['maxSlots'] ?? _baseSlots;
     
     final agentsData = json['agents'] as Map<String, dynamic>?;
     if (agentsData != null) {
@@ -393,7 +377,7 @@ class AgentManager extends ChangeNotifier {
   
   /// Remise à zéro complète, déblocages et compteurs compris (nouvelle entreprise)
   void reset() {
-    _maxSlots = 2;
+    _maxSlots = _baseSlots;
     for (var agent in _agents.values) {
       agent.status = AgentStatus.LOCKED;
       agent.activatedAt = null;

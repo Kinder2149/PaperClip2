@@ -299,7 +299,7 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
         initialExperienceRequirement: 205
     ),
     3: LevelUnlock(
-        description: "Automatisation - Premier autoclippeur",
+        description: "Automatisation - Premier automate",
         unlockedFeatures: ['first_autoclipper'],
         pathOptions: [
           PathOption(ProgressionPath.PRODUCTION, 0.4),
@@ -317,7 +317,7 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
         initialExperienceRequirement: 366
     ),
     7: LevelUnlock(
-        description: "Système d'améliorations débloqué",
+        description: "Améliorations débloquées : recherches et agents",
         unlockedFeatures: ['upgrades'],
         pathOptions: [
           PathOption(ProgressionPath.MARKETING, 0.5),
@@ -370,7 +370,7 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
       case UnlockableFeature.MARKET_SCREEN:
         return "Écran du marché accessible";
       case UnlockableFeature.AUTOCLIPPERS:
-        return "Autoclippeuses disponibles";
+        return "Automates disponibles";
       case UnlockableFeature.UPGRADES:
         return "Système d'améliorations débloqué";
       default:
@@ -465,6 +465,13 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
     return _unlockedMilestones.keys.where((k) => k.startsWith(prefix)).length;
   }
 
+  String _pathLabel(ProgressionPath path) => switch (path) {
+        ProgressionPath.PRODUCTION => 'Production',
+        ProgressionPath.MARKETING => 'Ventes',
+        ProgressionPath.EFFICIENCY => 'Achats',
+        ProgressionPath.INNOVATION => 'Recherches',
+      };
+
   void _checkPathMilestones(ProgressionPath path) {
     const thresholds = <double>[250.0, 1000.0, 3000.0];
     final progress = _pathProgress[path] ?? 0.0;
@@ -477,8 +484,8 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
           DomainEvent(
             type: DomainEventType.milestoneUnlocked,
             data: <String, Object?>{
-              'title': 'Milestone de progression atteint !',
-              'description': 'Chemin ${path.name}: palier ${i + 1} débloqué',
+              'title': 'Palier de progression atteint !',
+              'description': '${_pathLabel(path)} : palier ${i + 1}',
               'path': path.index,
               'tier': i + 1,
             },
@@ -562,7 +569,7 @@ ${details.tips.map((t) => '• $t').join('\n')}
           name: 'Production Manuelle',
           description: 'Démarrez votre empire de trombones en produisant manuellement !',
           howToUse: '''
-1. Cliquez sur le bouton de production dans l'écran principal
+1. Touchez « Produire » dans l'onglet Production
 2. Chaque clic transforme du métal en trombone
 3. Surveillez votre stock de métal pour une production continue''',
           benefits: [
@@ -582,22 +589,16 @@ ${details.tips.map((t) => '• $t').join('\n')}
       case UnlockableFeature.METAL_PURCHASE:
         return UnlockDetails(
           name: 'Achat de Métal',
-          description: 'Accédez au marché des matières premières pour acheter du métal !',
+          description: 'Achetez du métal pour ne jamais arrêter la production !',
           howToUse: '''
-1. Ouvrez l'onglet Marché
-2. Consultez les prix actuels du métal
-3. Achetez quand les prix sont avantageux''',
+1. Ouvrez l'onglet Production
+2. Touchez « Acheter 100 métal »
+3. Le prix monte quand le métal se fait rare sur Terre''',
           benefits: [
-            'Approvisionnement constant en matières premières',
-            'Possibilité de stocker pour les moments opportuns',
-            'Gestion stratégique des ressources',
-            'Optimisation des coûts de production'
+            'La production ne s\'arrête plus faute de métal'
           ],
           tips: [
-            'Achetez en grande quantité quand les prix sont bas',
-            'Surveillez les tendances du marché',
-            'Maintenez une réserve de sécurité',
-            'Calculez votre retour sur investissement'
+            'Gardez une réserve de métal'
           ],
           icon: Icons.shopping_cart,
         );
@@ -607,20 +608,13 @@ ${details.tips.map((t) => '• $t').join('\n')}
           name: 'Ventes sur le Marché',
           description: 'Vendez vos trombones sur le marché mondial !',
           howToUse: '''
-1. Accédez à l'interface de vente dans l'onglet Marché
-2. Définissez votre prix de vente
-3. Suivez vos statistiques de vente''',
+1. Les trombones se vendent tout seuls
+2. Le prix de vente se règle dans l'onglet Marché''',
           benefits: [
-            'Génération de revenus passifs',
-            'Accès aux statistiques de vente',
-            'Influence sur les prix du marché',
-            'Optimisation des profits'
+            'De l\'argent à chaque trombone vendu'
           ],
           tips: [
-            'Adaptez vos prix à la demande',
-            'Surveillez la satisfaction client',
-            'Équilibrez production et ventes',
-            'Analysez les tendances du marché'
+            'Un prix plus bas fait vendre plus'
           ],
           icon: Icons.store,
         );
@@ -628,34 +622,28 @@ ${details.tips.map((t) => '• $t').join('\n')}
       case UnlockableFeature.MARKET_SCREEN:
         return UnlockDetails(
           name: 'Écran de Marché',
-          description: 'Accédez à des outils avancés d\'analyse de marché !',
+          description: 'Réglez votre prix et suivez le métal restant sur Terre !',
           howToUse: '''
-1. Naviguez vers l'onglet Marché
-2. Explorez les différents graphiques et statistiques
-3. Utilisez les données pour optimiser vos stratégies''',
+1. Ouvrez l'onglet Marché
+2. Réglez votre prix de vente
+3. Comparez avec le prix du concurrent''',
           benefits: [
-            'Visualisation détaillée des tendances',
-            'Analyse approfondie du marché',
-            'Prévisions de demande',
-            'Optimisation des stratégies de prix'
+            'Ventes et gains visibles en direct'
           ],
           tips: [
-            'Consultez régulièrement les rapports',
-            'Utilisez les graphiques pour anticiper',
-            'Ajustez votre stratégie selon les données',
-            'Surveillez la concurrence'
+            'Surveillez le prix du concurrent'
           ],
           icon: Icons.analytics,
         );
 
       case UnlockableFeature.AUTOCLIPPERS:
         return UnlockDetails(
-          name: 'Autoclippeuses',
-          description: 'Automatisez votre production avec des machines intelligentes !',
+          name: 'Automates',
+          description: 'Les automates fabriquent des trombones sans vous !',
           howToUse: '''
-1. Achetez des autoclippeuses dans la section Améliorations
-2. Gérez leur maintenance et leur efficacité
-3. Surveillez leur consommation de ressources''',
+1. Ouvrez l'onglet Production
+2. Touchez « Acheter un automate »
+3. Surveillez votre stock de métal''',
           benefits: [
             'Production automatique continue',
             'Augmentation significative de la production',
@@ -663,33 +651,24 @@ ${details.tips.map((t) => '• $t').join('\n')}
             'Production même hors ligne'
           ],
           tips: [
-            'Équilibrez le nombre avec vos ressources',
-            'Maintenez-les régulièrement',
-            'Surveillez leur consommation de métal',
-            'Optimisez leur placement'
+            'Surveillez leur consommation de métal'
           ],
           icon: Icons.precision_manufacturing,
         );
 
       case UnlockableFeature.UPGRADES:
         return UnlockDetails(
-          name: 'Système d\'Améliorations',
-          description: 'Accédez à un vaste système d\'améliorations pour optimiser votre production !',
+          name: 'Améliorations',
+          description: 'Des recherches et des agents pour aller plus loin !',
           howToUse: '''
-1. Explorez l'onglet Améliorations
-2. Choisissez les améliorations stratégiques
-3. Combinez les effets pour maximiser les bénéfices''',
+1. Ouvrez l'onglet Améliorations
+2. Achetez des recherches
+3. Activez les agents débloqués par les recherches''',
           benefits: [
-            'Personnalisation de votre stratégie',
-            'Améliorations permanentes',
-            'Déblocage de nouvelles fonctionnalités',
-            'Optimisation globale de la production'
+            'Production, ventes et stockage améliorés'
           ],
           tips: [
-            'Planifiez vos achats d\'amélioration',
-            'Lisez attentivement les effets',
-            'Privilégiez les synergies',
-            'Gardez des ressources pour les urgences'
+            'Certaines recherches en ferment une autre : lisez avant d\'acheter'
           ],
           icon: Icons.upgrade,
         );
