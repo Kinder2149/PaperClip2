@@ -234,7 +234,7 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
 5. Rafraîchir `graphify-out/` (`graphify .`) — le graphe actuel date du 2026-08-05, avant l'uniformisation des imports du 2026-08-06 ; ses "God Nodes" montrent encore `../../constants/game_config.dart` (32 edges) et `package:paperclip2/constants/game_config.dart` (16 edges) comme deux nœuds séparés, résidu de l'ancien mélange relatif/absolu.
 6. Traiter ou supprimer les fichiers morts hors `lib/` signalés en session du 2026-08-06 : `constants/game_config.dart` et `game_state.dart` dupliqués à la racine du projet (hors scope de cette session-là, jamais rouverts depuis).
 
-### Refonte ClipFactory : plan (PROPOSÉ le 2026-12-31, pas encore validé par Kinder)
+### Refonte ClipFactory : plan (validé par Kinder le 2026-12-31)
 
 > Ne démarre pas tant que « Sécuriser les comptes de test » n'est pas validée. Une étape par session neuve. Rien n'est publié avant la fin des sept étapes.
 
