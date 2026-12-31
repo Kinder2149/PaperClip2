@@ -216,7 +216,7 @@ class StatisticsPanel extends StatelessWidget {
                 const Icon(Icons.history, color: Colors.purple),
                 const SizedBox(width: 8),
                 const Text(
-                  'Historique des Resets',
+                  'Versions précédentes',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -230,7 +230,7 @@ class StatisticsPanel extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'Aucun reset effectué',
+                    'Aucune nouvelle version lancée',
                     style: TextStyle(
                       color: Colors.grey,
                       fontStyle: FontStyle.italic,
@@ -250,7 +250,7 @@ class StatisticsPanel extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        '... et ${history.length - 5} autres resets',
+                        '... et ${history.length - 5} autres versions',
                         style: const TextStyle(
                           fontSize: 12,
                           color: Colors.grey,
@@ -280,7 +280,7 @@ class StatisticsPanel extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            '${history.length} reset${history.length > 1 ? 's' : ''} effectué${history.length > 1 ? 's' : ''}',
+            '${history.length} ${history.length > 1 ? 'nouvelles versions' : 'nouvelle version'}',
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -303,7 +303,7 @@ class StatisticsPanel extends StatelessWidget {
                     ),
                   ),
                   const Text(
-                    'Quantum total',
+                    'Quantum au total',
                     style: TextStyle(fontSize: 10, color: Colors.grey),
                   ),
                 ],
@@ -321,7 +321,7 @@ class StatisticsPanel extends StatelessWidget {
                     ),
                   ),
                   const Text(
-                    'PI total',
+                    'Points d\'innovation',
                     style: TextStyle(fontSize: 10, color: Colors.grey),
                   ),
                 ],

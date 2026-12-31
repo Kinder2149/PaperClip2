@@ -7,8 +7,6 @@ abstract class GameNotificationPort {
 
   void showUnlockNotification(String message);
 
-  void showMetalDepleted(String message);
-
   void showLeaderboardUnavailable(String message);
 }
 

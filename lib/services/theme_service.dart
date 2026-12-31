@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/logger.dart';
+import '../theme/game_tone.dart';
 import '../theme/paperclip_colors.dart';
 import '../theme/paperclip_typography.dart';
 
@@ -166,9 +167,8 @@ class ThemeService extends ChangeNotifier {
     );
   }
   
-  /// Thème de l'écran de jeu (maquette). Les couleurs sombres viendront avec
-  /// l'histoire.
-  ThemeData getGameTheme() {
+  /// Thème de l'écran de jeu (maquette), dans la teinte du moment de l'histoire.
+  ThemeData getGameTheme([GameTone tone = GameTone.bright]) {
     final base = getLightTheme();
     // Textes de boutons et d'onglets sans l'espacement large du reste de l'appli.
     final labels = base.textTheme.copyWith(
@@ -176,18 +176,19 @@ class ThemeService extends ChangeNotifier {
       labelMedium: base.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w500, letterSpacing: 0),
     );
     return base.copyWith(
+      extensions: [tone],
       textTheme: labels,
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(textStyle: labels.labelLarge?.copyWith(inherit: true)),
       ),
       colorScheme: base.colorScheme.copyWith(
         primary: PaperclipColors.gameBar,
-        secondaryContainer: PaperclipColors.navIndicator,
-        onSecondaryContainer: PaperclipColors.gameText,
+        secondaryContainer: tone.navIndicator,
+        onSecondaryContainer: tone.text,
       ),
-      scaffoldBackgroundColor: PaperclipColors.gameBackground,
+      scaffoldBackgroundColor: tone.background,
       appBarTheme: base.appBarTheme.copyWith(
-        backgroundColor: PaperclipColors.gameBar,
+        backgroundColor: tone.bar,
         elevation: 0,
         scrolledUnderElevation: 0,
         titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(
@@ -196,16 +197,18 @@ class ThemeService extends ChangeNotifier {
           fontWeight: FontWeight.w500,
         ),
       ),
-      navigationBarTheme: const NavigationBarThemeData(
+      navigationBarTheme: NavigationBarThemeData(
         height: 74,
-        backgroundColor: PaperclipColors.navBackground,
-        indicatorColor: PaperclipColors.navIndicator,
+        backgroundColor: tone.nav,
+        indicatorColor: tone.navIndicator,
+        iconTheme: WidgetStatePropertyAll(IconThemeData(size: 24, color: tone.text)),
+        labelTextStyle: WidgetStatePropertyAll(labels.labelMedium?.copyWith(color: tone.text)),
         elevation: 0,
       ),
       tabBarTheme: base.tabBarTheme.copyWith(
-        labelColor: PaperclipColors.gameBar,
-        indicatorColor: PaperclipColors.gameBar,
-        unselectedLabelColor: PaperclipColors.gameTextSoft,
+        labelColor: tone.accentText,
+        indicatorColor: tone.accentText,
+        unselectedLabelColor: tone.textSoft,
         dividerColor: Colors.transparent,
       ),
     );

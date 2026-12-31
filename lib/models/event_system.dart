@@ -250,10 +250,10 @@ class EventManager extends ChangeNotifier implements JsonLoadable {
     // Ajoutez les détails de déverrouillage ici
     UnlockableFeature.MANUAL_PRODUCTION: UnlockDetails(
       name: 'Production Manuelle',
-      description: 'Démarrez votre empire de trombones en produisant manuellement !',
-      howToUse: '1. Cliquez sur le bouton de production\n2. Chaque clic transforme du métal en trombone',
+      description: 'Lance ton empire de trombones en produisant à la main !',
+      howToUse: '1. Touche le bouton de production\n2. Chaque clic transforme du métal en trombone',
       benefits: ['Production immédiate', 'Gain d\'expérience'],
-      tips: ['Maintenez un stock de métal'],
+      tips: ['Garde un stock de métal'],
       icon: Icons.touch_app,
     ),
   };
@@ -267,24 +267,6 @@ class EventManager extends ChangeNotifier implements JsonLoadable {
   // Méthode pour définir la référence vers GameState
   void setGameState(GameState gameState) {
     _gameState = gameState;
-  }
-  void addCrisisEvent(String title, String description) {
-    addEvent(
-      EventType.CRISIS_MODE,
-      title,
-      description: description,
-      importance: EventImportance.CRITICAL,
-    );
-  }
-  void addInterfaceTransitionEvent(bool showingCrisisView) {
-    addEvent(
-      EventType.UI_CHANGE,
-      "Changement de vue",
-      description: showingCrisisView
-          ? "Mode Production activé"
-          : "Mode Normal activé",
-      importance: EventImportance.LOW,
-    );
   }
 
 

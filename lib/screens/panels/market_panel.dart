@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/services/format/game_format.dart';
+import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
 import 'package:paperclip2/widgets/resources/resource_widgets.dart';
@@ -48,26 +49,27 @@ class _SellPrice extends StatelessWidget {
       },
     );
     final price = GameFormat.money(view.price);
+    final tone = GameTone.of(context);
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: PaperclipColors.cardMoney,
+        color: tone.card(PaperclipColors.cardMoney),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Ton prix de vente', style: onPastel.copyWith(fontSize: 14)),
+          Text('Ton prix de vente', style: onCard(context).copyWith(fontSize: 14)),
           const SizedBox(height: 4),
-          Text(price, style: onPastel.copyWith(fontSize: 26, fontWeight: FontWeight.bold)),
+          Text(price, style: onCard(context).copyWith(fontSize: 26, fontWeight: FontWeight.bold)),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 6,
               trackShape: const _EvenTrack(),
-              activeTrackColor: PaperclipColors.sliderTrack,
-              inactiveTrackColor: PaperclipColors.sliderTrack,
-              thumbColor: PaperclipColors.actionBuy,
+              activeTrackColor: tone.sliderTrack,
+              inactiveTrackColor: tone.sliderTrack,
+              thumbColor: tone.action(PaperclipColors.actionBuy),
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 11, elevation: 0),
               tickMarkShape: SliderTickMarkShape.noTickMark,
               padding: EdgeInsets.zero,
@@ -86,11 +88,11 @@ class _SellPrice extends StatelessWidget {
               ),
             ),
           ),
-          Text('Concurrent : ${view.competitor}', style: onPastel.copyWith(fontSize: 14)),
+          Text('Concurrent : ${view.competitor}', style: onCard(context).copyWith(fontSize: 14)),
           if (view.cashed != null)
             Text(
               'Encaissé par trombone, qualité comprise : ${view.cashed}',
-              style: onPastelSoft,
+              style: onCardSoft(context),
             ),
         ],
       ),
@@ -165,14 +167,15 @@ class _AutoSell extends StatelessWidget {
     return SwitchListTile(
       value: enabled,
       onChanged: (value) => context.read<GameState>().setAutoSellEnabled(value),
+      activeTrackColor: GameTone.of(context).action(PaperclipColors.gameBar),
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
       title: Text(
         'Vente automatique',
-        style: onPastel.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+        style: onCard(context).copyWith(fontSize: 15, fontWeight: FontWeight.bold),
       ),
       subtitle: Text(
         enabled ? 'Vend selon la demande' : 'Coupée : rien ne se vend',
-        style: onPastelSoft,
+        style: onCardSoft(context),
       ),
     );
   }

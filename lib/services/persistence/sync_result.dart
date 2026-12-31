@@ -128,11 +128,11 @@ extension SyncStatusMessage on SyncStatus {
       case SyncStatus.noUid:
         return '⚠️ Authentification Firebase requise';
       case SyncStatus.networkError:
-        return '❌ Erreur réseau - Vérifiez votre connexion';
+        return '❌ Erreur réseau - Vérifie ta connexion';
       case SyncStatus.partialSuccess:
         return '⚠️ Synchronisation partielle';
       case SyncStatus.authenticationError:
-        return '⚠️ Veuillez vous reconnecter';
+        return '⚠️ Reconnecte-toi';
     }
   }
 }

@@ -396,7 +396,7 @@ class AutoSaveService {
             type: DomainEventType.resourceDepletion,
             data: <String, Object?>{
               'title': 'Erreur critique de sauvegarde',
-              'description': 'Impossible de sauvegarder vos donnÃ©es de jeu',
+              'description': 'Impossible de sauvegarder tes donnÃ©es de jeu',
             },
           ),
         );

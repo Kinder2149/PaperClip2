@@ -90,9 +90,6 @@ class GameUiEventAdapter {
         final message = event.data['message'] as String? ?? '';
         _ui.showUnlockNotification(message);
         break;
-      case 'ui_metal_depleted':
-        _ui.showMetalDepleted(event.data['message'] as String? ?? '');
-        break;
       case 'ui_show_production_leaderboard':
       case 'ui_show_banker_leaderboard':
       case 'ui_show_leaderboard':

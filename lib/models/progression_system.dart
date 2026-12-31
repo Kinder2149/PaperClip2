@@ -566,12 +566,12 @@ ${details.tips.map((t) => '• $t').join('\n')}
     switch (feature) {
       case UnlockableFeature.MANUAL_PRODUCTION:
         return UnlockDetails(
-          name: 'Production Manuelle',
-          description: 'Démarrez votre empire de trombones en produisant manuellement !',
+          name: 'Production manuelle',
+          description: 'Lance ton empire de trombones en produisant à la main !',
           howToUse: '''
-1. Touchez « Produire » dans l'onglet Production
+1. Touche « Produire » dans l'onglet Production
 2. Chaque clic transforme du métal en trombone
-3. Surveillez votre stock de métal pour une production continue''',
+3. Surveille ton stock de métal pour une production continue''',
           benefits: [
             'Production immédiate de trombones',
             'Gain d\'expérience à chaque production',
@@ -579,9 +579,9 @@ ${details.tips.map((t) => '• $t').join('\n')}
             'Apprentissage des mécaniques de base'
           ],
           tips: [
-            'Maintenez un stock de métal suffisant',
-            'Produisez régulièrement pour gagner de l\'expérience',
-            'Observez l\'évolution de votre efficacité'
+            'Garde un stock de métal suffisant',
+            'Produis régulièrement pour gagner de l\'expérience',
+            'Observe l\'évolution de ton efficacité'
           ],
           icon: Icons.touch_app,
         );
@@ -589,16 +589,16 @@ ${details.tips.map((t) => '• $t').join('\n')}
       case UnlockableFeature.METAL_PURCHASE:
         return UnlockDetails(
           name: 'Achat de Métal',
-          description: 'Achetez du métal pour ne jamais arrêter la production !',
+          description: 'Achète du métal pour ne jamais arrêter la production !',
           howToUse: '''
-1. Ouvrez l'onglet Production
-2. Touchez « Acheter 100 métal »
+1. Ouvre l'onglet Production
+2. Touche « Acheter 100 métal »
 3. Le prix monte quand le métal se fait rare sur Terre''',
           benefits: [
             'La production ne s\'arrête plus faute de métal'
           ],
           tips: [
-            'Gardez une réserve de métal'
+            'Garde une réserve de métal'
           ],
           icon: Icons.shopping_cart,
         );
@@ -606,7 +606,7 @@ ${details.tips.map((t) => '• $t').join('\n')}
       case UnlockableFeature.MARKET_SALES:
         return UnlockDetails(
           name: 'Ventes sur le Marché',
-          description: 'Vendez vos trombones sur le marché mondial !',
+          description: 'Vends tes trombones sur le marché mondial !',
           howToUse: '''
 1. Les trombones se vendent tout seuls
 2. Le prix de vente se règle dans l'onglet Marché''',
@@ -622,16 +622,16 @@ ${details.tips.map((t) => '• $t').join('\n')}
       case UnlockableFeature.MARKET_SCREEN:
         return UnlockDetails(
           name: 'Écran de Marché',
-          description: 'Réglez votre prix et suivez le métal restant sur Terre !',
+          description: 'Règle ton prix et suis le métal restant sur Terre !',
           howToUse: '''
-1. Ouvrez l'onglet Marché
-2. Réglez votre prix de vente
-3. Comparez avec le prix du concurrent''',
+1. Ouvre l'onglet Marché
+2. Règle ton prix de vente
+3. Compare avec le prix du concurrent''',
           benefits: [
             'Ventes et gains visibles en direct'
           ],
           tips: [
-            'Surveillez le prix du concurrent'
+            'Surveille le prix du concurrent'
           ],
           icon: Icons.analytics,
         );
@@ -639,11 +639,11 @@ ${details.tips.map((t) => '• $t').join('\n')}
       case UnlockableFeature.AUTOCLIPPERS:
         return UnlockDetails(
           name: 'Automates',
-          description: 'Les automates fabriquent des trombones sans vous !',
+          description: 'Les automates fabriquent des trombones sans toi !',
           howToUse: '''
-1. Ouvrez l'onglet Production
-2. Touchez « Acheter un automate »
-3. Surveillez votre stock de métal''',
+1. Ouvre l'onglet Production
+2. Touche « Acheter un automate »
+3. Surveille ton stock de métal''',
           benefits: [
             'Production automatique continue',
             'Augmentation significative de la production',
@@ -651,7 +651,7 @@ ${details.tips.map((t) => '• $t').join('\n')}
             'Production même hors ligne'
           ],
           tips: [
-            'Surveillez leur consommation de métal'
+            'Surveille leur consommation de métal'
           ],
           icon: Icons.precision_manufacturing,
         );
@@ -661,14 +661,14 @@ ${details.tips.map((t) => '• $t').join('\n')}
           name: 'Améliorations',
           description: 'Des recherches et des agents pour aller plus loin !',
           howToUse: '''
-1. Ouvrez l'onglet Améliorations
-2. Achetez des recherches
-3. Activez les agents débloqués par les recherches''',
+1. Ouvre l'onglet Améliorations
+2. Achète des recherches
+3. Active les agents débloqués par les recherches''',
           benefits: [
             'Production, ventes et stockage améliorés'
           ],
           tips: [
-            'Certaines recherches en ferment une autre : lisez avant d\'acheter'
+            'Certaines recherches en ferment une autre : lis avant d\'acheter'
           ],
           icon: Icons.upgrade,
         );
@@ -711,7 +711,7 @@ ${details.tips.map((t) => '• $t').join('\n')}
     // Réinitialisation des systèmes
     comboSystem.setComboCount(0);
     dailyBonus.setClaimed(false);
-    _featureUnlocker.reset();  // Utilisez _featureUnlocker au lieu de featureUnlocker
+    _featureUnlocker.reset();  // Utiliser _featureUnlocker au lieu de featureUnlocker
 
     dailyBonus.lastClaimDate = null;
     dailyBonus.streakDays = 0;
@@ -836,13 +836,17 @@ ${details.tips.map((t) => '• $t').join('\n')}
           type: DomainEventType.levelUp,
           data: <String, Object?>{
             'title': 'Niveau $newLevel atteint !',
-            'description': 'Continuez votre progression !',
+            'description': 'Continue comme ça !',
             'level': newLevel,
           },
         ),
       );
     } else {
       for (var feature in newFeatures) {
+        // Ces deux onglets sont annoncés par le message de leur chapitre.
+        if (feature == UnlockableFeature.MARKET_SCREEN || feature == UnlockableFeature.UPGRADES) {
+          continue;
+        }
         final details = LevelSystem.getUnlockDetails(feature);
         _eventSink.publish(
           DomainEvent(

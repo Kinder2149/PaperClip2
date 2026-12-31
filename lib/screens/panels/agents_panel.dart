@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:paperclip2/models/agent.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/screens/panels/research_panel.dart' show QuantumCard;
+import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
 
@@ -29,10 +30,10 @@ class _AgentsPanelState extends State<AgentsPanel> with AutomaticKeepAliveClient
         children: [
           const CardRow(QuantumCard(), _Slots()),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Un agent travaille seul pendant une heure, contre du quantum. '
-            'Le quantum se gagne en recommençant une partie, une fois le métal de la Terre épuisé.',
-            style: onPastelSoft,
+            'Le quantum se gagne en recommençant une partie.',
+            style: onCardSoft(context),
           ),
           for (final agent in agents)
             Padding(
@@ -93,10 +94,11 @@ class _AgentCard extends StatelessWidget {
       action = OutlinedButton(
         onPressed: () => context.read<GameState>().deactivateAgent(id),
         style: OutlinedButton.styleFrom(
-          foregroundColor: PaperclipColors.gameText,
-          side: const BorderSide(color: PaperclipColors.gameTextSoft),
+          foregroundColor: GameTone.of(context).text,
+          side: BorderSide(color: GameTone.of(context).textSoft),
           minimumSize: const Size.fromHeight(48),
           shape: const StadiumBorder(),
+          textStyle: Theme.of(context).textTheme.labelLarge,
         ),
         child: const Text('Arrêter, sans remboursement', textAlign: TextAlign.center),
       );

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
-import 'package:paperclip2/dialogs/reset_progression_dialog.dart';
+import 'package:paperclip2/screens/ending_screen.dart';
 import 'package:paperclip2/widgets/design_system/design_system.dart';
 
 /// Panel progression - Système de reset et méta-progression
@@ -35,7 +35,7 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
               // Le prestige n'est proposé qu'à la fin : métal mondial épuisé.
               if (gameState.marketManager.isMetalDepleted) ...[
                 DesignTokens.sectionGap,
-                _buildResetSection(gameState),
+                _buildResetSection(),
               ],
             ],
           ),
@@ -55,7 +55,7 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
           color: Colors.cyan,
         ),
         MetricData(
-          label: 'Points Innovation',
+          label: 'Points d\'innovation',
           value: '${gameState.rareResources.pointsInnovation}',
           color: Colors.purple,
         ),
@@ -96,27 +96,27 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
           children: [
             const SectionTitle(
               emoji: '📊',
-              title: 'Statistiques Lifetime',
+              title: 'Depuis le début',
             ),
             DesignTokens.sectionGap,
             _buildStatRow(
-              'Resets effectués',
+              'Nouvelles versions',
               '${gameState.rareResources.totalResets}',
               Icons.refresh,
             ),
             _buildStatRow(
-              'Quantum total',
+              'Quantum au total',
               gameState.rareResources.quantumLifetime.toString(),
               Icons.flash_on,
             ),
             _buildStatRow(
-              'PI total',
+              'Points d\'innovation au total',
               gameState.rareResources.innovationPointsLifetime.toString(),
               Icons.lightbulb,
             ),
             const Divider(height: 24),
             _buildStatRow(
-              'Trombones (total)',
+              'Trombones de cette partie',
               _formatNumber(gameState.statistics.totalPaperclipsProduced.toDouble()),
               Icons.attach_file,
             ),
@@ -153,123 +153,32 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
     );
   }
 
-  Widget _buildResetSection(GameState gameState) {
-    final canReset = gameState.resetManager.canReset();
-    final rewards = gameState.resetManager.calculatePotentialRewards();
-    final quantumReward = rewards.quantum;
-    final piReward = rewards.innovationPoints;
-    
+  Widget _buildResetSection() {
     return Card(
-      color: Colors.orange.shade50,
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: DesignTokens.cardPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                const Icon(Icons.warning_amber, color: Colors.orange),
-                const SizedBox(width: 8),
-                Text(
-                  'Reset Progression',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: Colors.orange.shade900,
-                  ),
-                ),
-              ],
+            const SectionTitle(emoji: '🔁', title: 'Nouvelle version'),
+            DesignTokens.smallGap,
+            const Text('Il n\'y a plus de métal sur Terre. '
+                'Une nouvelle version peut prendre la suite, avec tes bonus.'),
+            DesignTokens.sectionGap,
+            FilledButton(
+              onPressed: _openEnding,
+              child: const Text('Voir la nouvelle version', textAlign: TextAlign.center),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Réinitialisez votre progression pour obtenir des ressources rares permanentes.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.orange.shade200),
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    'Récompenses du prochain reset',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      Column(
-                        children: [
-                          Icon(Icons.flash_on, color: Colors.cyan, size: 32),
-                          const SizedBox(height: 4),
-                          Text(
-                            '+$quantumReward',
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.cyan,
-                            ),
-                          ),
-                          const Text('Quantum'),
-                        ],
-                      ),
-                      Column(
-                        children: [
-                          Icon(Icons.lightbulb, color: Colors.purple, size: 32),
-                          const SizedBox(height: 4),
-                          Text(
-                            '+$piReward',
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.purple,
-                            ),
-                          ),
-                          const Text('Points Innovation'),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: canReset
-                  ? () => _showResetDialog(context, gameState)
-                  : null,
-              icon: const Icon(Icons.refresh),
-              label: const Text('RESET PROGRESSION'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                padding: const EdgeInsets.all(20),
-              ),
-            ),
-            if (!canReset) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Conditions non remplies pour effectuer un reset',
-                style: TextStyle(
-                  color: Colors.grey[600],
-                  fontStyle: FontStyle.italic,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
           ],
         ),
       ),
     );
   }
 
-  void _showResetDialog(BuildContext context, GameState gameState) {
-    showDialog(
-      context: context,
-      builder: (context) => const ResetProgressionDialog(),
-    );
+  Future<void> _openEnding() async {
+    final started = await EndingScreen.open(context);
+    // Nouvelle partie lancée : retour à l'écran de jeu.
+    if (started && mounted) Navigator.of(context).pop();
   }
 
   String _formatDuration(Duration duration) {

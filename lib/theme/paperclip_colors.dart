@@ -109,7 +109,7 @@ class PaperclipColors {
   static const Color gameRing = Color(0xFF66BB6A);
   static const Color gameBackground = Color(0xFFFAFAFA);
   static const Color gameText = Color(0xFF1C1B1F);
-  static const Color gameTextSoft = Color(0xFF5F5B66);
+  static const Color gameTextSoft = Color(0xFF544F5C);
   static const Color cardTotal = Color(0xFFE1BEE7);
   static const Color cardStock = Color(0xFFBBDEFB);
   static const Color cardMetal = Color(0xFFECECEC);
@@ -117,11 +117,14 @@ class PaperclipColors {
   static const Color cardAutomates = Color(0xFFFFE0B2);
   static const Color sliderTrack = Color(0xFFA9C7AA);
   static const Color gaugeTrack = Color(0xFFCFCFCF);
+  static const Color gaugeEmpty = Color(0xFFE5736E);
   static const Color actionProduce = Color(0xFF1976D2);
   static const Color actionBuy = Color(0xFF2E7D32);
   static const Color navBackground = Color(0xFFF1ECF4);
   static const Color navIndicator = Color(0xFFD9C8F5);
   static const Color alertText = Color(0xFFC62828);
+  static const Color storyCard = Color(0xFFEDE7F6);
+  static const Color storyText = Color(0xFF38266B);
 
   // ==================== HELPERS ====================
   

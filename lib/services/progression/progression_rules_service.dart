@@ -226,10 +226,8 @@ class ProgressionRulesService {
           notifyUnlock?.call('Achat de métal débloqué !');
           break;
         case UnlockableFeature.MARKET_SCREEN:
-          notifyUnlock?.call('Écran de marché débloqué !');
-          break;
         case UnlockableFeature.UPGRADES:
-          notifyUnlock?.call('Améliorations disponibles !');
+          // Annoncés par le message du chapitre.
           break;
       }
     }

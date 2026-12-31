@@ -91,7 +91,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final name = _enterpriseNameController.text.trim();
 
     if (name.isEmpty) {
-      setState(() => _enterpriseNameError = "Veuillez entrer un nom pour votre entreprise");
+      setState(() => _enterpriseNameError = "Donne un nom à ton entreprise");
       return;
     }
     if (name.length < 3) {
@@ -230,7 +230,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       return Column(
                         children: [
                           Text(
-                            "Votre empire vous attend",
+                            "Ton empire t'attend",
                             style: TextStyle(
                               fontSize: 18,
                               color: Colors.white.withOpacity(0.9),
@@ -294,7 +294,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           const SizedBox(height: 20),
 
                           Text(
-                            "Accédez à votre profil pour gérer votre compte",
+                            "Ouvre ton profil pour gérer ton compte",
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.white.withOpacity(0.6),
@@ -309,7 +309,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       return Column(
                         children: [
                           Text(
-                            "Créez votre empire de trombones",
+                            "Crée ton empire de trombones",
                             style: TextStyle(
                               fontSize: 18,
                               color: Colors.white.withOpacity(0.9),
@@ -331,7 +331,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               controller: _enterpriseNameController,
                               enabled: !_isCreating,
                               decoration: InputDecoration(
-                                hintText: "Nom de votre entreprise",
+                                hintText: "Nom de ton entreprise",
                                 border: InputBorder.none,
                                 errorText: _enterpriseNameError,
                                 prefixIcon:
@@ -434,7 +434,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
                           Text(
                             isConnected
-                                ? "Accédez à votre profil pour gérer votre compte"
+                                ? "Ouvre ton profil pour gérer ton compte"
                                 : "La connexion Google n'est pas obligatoire\npour commencer à jouer",
                             style: TextStyle(
                               fontSize: 12,

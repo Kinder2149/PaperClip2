@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../../models/progression_system.dart';
+import '../../theme/game_tone.dart';
 import '../../theme/paperclip_colors.dart';
 
 /// Niveau entouré de son anneau de progression.
@@ -17,6 +18,7 @@ class LevelBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = GameTone.of(context);
     return ListenableBuilder(
       listenable: levelSystem,
       builder: (context, _) => Tooltip(
@@ -32,14 +34,14 @@ class LevelBadge extends StatelessWidget {
                 CircularProgressIndicator(
                   value: levelSystem.experienceProgress.clamp(0.0, 1.0),
                   strokeWidth: 4,
-                  backgroundColor: PaperclipColors.gameRingTrack,
+                  backgroundColor: tone.ringTrack,
                   color: PaperclipColors.gameRing,
                 ),
                 Padding(
                   padding: const EdgeInsets.all(4),
                   child: DecoratedBox(
-                    decoration: const BoxDecoration(
-                      color: PaperclipColors.gameBadge,
+                    decoration: BoxDecoration(
+                      color: tone.badge,
                       shape: BoxShape.circle,
                     ),
                     child: Center(

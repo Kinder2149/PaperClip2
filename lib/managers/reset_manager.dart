@@ -22,6 +22,10 @@ class ResetManager extends ChangeNotifier {
            _gameState.statistics.totalPaperclipsProduced >= MIN_PAPERCLIPS_FOR_RESET;
   }
   
+  /// Ce qu'il faut avoir atteint, à afficher tant que [canReset] est faux.
+  String get missingForReset =>
+      'Il faut le niveau $MIN_LEVEL_FOR_RESET et 100 000 trombones fabriqués.';
+
   /// Calculer récompenses potentielles (synchrone, testable)
   ResetRewards calculatePotentialRewards() {
     return ResetRewardsCalculator.calculateRewards(
@@ -87,6 +91,7 @@ class ResetManager extends ChangeNotifier {
       );
       
       // 5. Ajouter à l'historique
+      _gameState.restartStory();
       _gameState.addResetEntry(resetEntry);
       
       // 6. Sauvegarder
@@ -120,23 +125,6 @@ class ResetManager extends ChangeNotifier {
     _gameState.statistics.resetCurrentRun();
     _gameState.researchManager.resetForProgression();
     _gameState.agents.deactivateAll();
-  }
-  
-  /// Obtenir recommandation pour le joueur
-  String getResetRecommendation(int currentLevel, ResetRewards currentRewards) {
-    if (!canReset()) {
-      return 'Niveau $MIN_LEVEL_FOR_RESET minimum requis';
-    }
-    
-    if (currentLevel < 25) {
-      return 'Recommandé : Attendre niveau 25-30 pour plus de gains';
-    } else if (currentLevel >= 30 && currentRewards.quantum < 100) {
-      return 'Bon moment pour reset';
-    } else if (currentRewards.quantum >= 150) {
-      return 'Excellent moment pour reset !';
-    } else {
-      return 'Reset disponible';
-    }
   }
 }
 

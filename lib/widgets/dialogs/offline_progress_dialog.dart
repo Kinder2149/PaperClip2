@@ -73,7 +73,7 @@ class OfflineProgressDialog extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Vous étiez absent pendant',
+              'Tu es parti pendant',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.grey[600],
               ),

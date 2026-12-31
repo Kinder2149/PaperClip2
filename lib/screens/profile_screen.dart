@@ -314,7 +314,7 @@ class ProfileScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),
                   child: Text(
-                    'Créez votre entreprise pour voir vos statistiques',
+                    'Crée ton entreprise pour voir tes statistiques',
                     style: TextStyle(
                       fontSize: 14,
                       color: Colors.grey[600],
@@ -564,7 +564,7 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Déconnexion'),
-        content: const Text('Êtes-vous sûr de vouloir vous déconnecter ?'),
+        content: const Text('Veux-tu vraiment te déconnecter ?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -631,7 +631,7 @@ class ProfileScreen extends StatelessWidget {
         title: const Text('Supprimer l\'entreprise'),
         content: const Text(
           'Cette action est irréversible.\n\n'
-          'Toutes vos données de jeu (local et cloud) seront supprimées définitivement.',
+          'Toutes tes données de jeu (local et cloud) seront supprimées définitivement.',
         ),
         actions: [
           TextButton(
@@ -657,7 +657,7 @@ class ProfileScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Dernière confirmation'),
         content: const Text(
-          'Confirmez-vous la suppression définitive de votre entreprise et de toutes vos sauvegardes ?\n\n'
+          'Confirmes-tu la suppression définitive de ton entreprise et de toutes tes sauvegardes ?\n\n'
           'Cette action ne peut pas être annulée.',
         ),
         actions: [
@@ -725,8 +725,8 @@ class ProfileScreen extends StatelessWidget {
         final msg = e.toString().toLowerCase();
         if (msg.contains('recent-login') || msg.contains('requires-recent')) {
           accountDeleteNote =
-              'Données supprimées. Pour supprimer votre compte Google/Firebase, '
-              'rendez-vous dans Firebase Console > Authentication > Users.';
+              'Données supprimées. Pour supprimer ton compte Google/Firebase, '
+              'va dans Firebase Console > Authentication > Users.';
         }
         // Si autre erreur, on continue quand même (données déjà supprimées)
       }

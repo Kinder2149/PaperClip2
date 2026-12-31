@@ -36,6 +36,9 @@ import '../gameplay/events/bus/game_event_bus.dart';
 import '../gameplay/events/game_event.dart';
 import '../services/runtime/clock.dart';
 import '../core/constants/constantes.dart';
+import 'package:paperclip2/constants/story_texts.dart';
+import 'story.dart';
+import 'research_node.dart';
 
 class GameState extends ChangeNotifier implements DomainPorts {
   // Managers coeur de jeu
@@ -63,11 +66,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
   // Ports UI/Navigation retirés du domaine (découplage via GameEventBus)
 
   // État global
-  bool _isInCrisisMode = false;
-  bool _crisisTransitionComplete = false;
-  bool _showingCrisisView = false;
-  DateTime? _crisisStartTime;
-  bool _metalDepletionAnnounced = false;
+  final Story _story = Story();
+  bool _backFromAbsence = false;
 
   bool _isInitialized = false;
   Object? _initializationError;
@@ -140,10 +140,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
 
   // Getters publics
   StatisticsManager get statistics => _statistics;
-  bool get isInCrisisMode => _isInCrisisMode;
-  bool get crisisTransitionComplete => _crisisTransitionComplete;
-  bool get showingCrisisView => _showingCrisisView;
-  DateTime? get crisisStartTime => _crisisStartTime;
   bool get isInitialized => _isInitialized;
   Object? get initializationError => _initializationError;
   StackTrace? get initializationStackTrace => _initializationStackTrace;
@@ -230,7 +226,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
 
   // Alias de compatibilité
   int get totalTimePlayedInSeconds => _statistics.totalGameTimeSec;
-  bool get isCrisisTransitionComplete => _crisisTransitionComplete;
   double get autocliperCost => effectiveAutoclipperCost;
 
   double get effectiveMetalUnitPrice {
@@ -286,6 +281,73 @@ class GameState extends ChangeNotifier implements DomainPorts {
       _playerManager.autoClipperCount > 0 ||
       _playerManager.money >= effectiveAutoclipperCost;
 
+  // ============================================================================
+  // Histoire
+  // ============================================================================
+
+  int get storyChapter {
+    if (_marketManager.isMetalDepleted) return 5;
+    if (isUpgradesUnlocked) return 4;
+    if (_levelSystem.level >= GameConstants.MARKET_UNLOCK_LEVEL) return 3;
+    return _playerManager.autoClipperCount > 0 ? 2 : 1;
+  }
+
+  /// Dernier message de l'IA. Une nouvelle version a quelques textes différents.
+  String get storyMessage => _story.text(again: _resetCount > 0);
+
+  /// Couleurs de l'écran : 0 claires, 1 à 4 de plus en plus froides, 5 sombres.
+  int get storyMood {
+    final chapter = storyChapter;
+    if (chapter == 5) return 5;
+    if (chapter < 4) return 0;
+    final metal = _marketManager.remainingMetalRatio;
+    if (metal <= 0.10) return 4;
+    if (metal <= 0.25) return 3;
+    return metal <= 0.50 ? 2 : 1;
+  }
+
+  /// Plus de métal sur Terre, ni dans le stock du joueur.
+  bool get isStoryOver => _marketManager.isMetalDepleted && !_productionManager.canProducePaperclip;
+
+  /// La scène de fin doit s'ouvrir d'elle-même (une seule fois).
+  bool get isEndingDue => isStoryOver && !_story.endingSeen;
+
+  void markEndingSeen() {
+    if (_story.endingSeen) return;
+    _story.endingSeen = true;
+    notifyListeners();
+    saveOnImportantEvent();
+  }
+
+  /// Nouvelle version de l'IA : l'histoire repart du début.
+  void restartStory() {
+    _story.restart();
+    _backFromAbsence = false;
+  }
+
+  StoryFacts get _storyFacts => (
+        chapter: storyChapter,
+        clips: _statistics.totalPaperclipsProduced,
+        sold: _statistics.totalMoneyEarned > 0,
+        metalBought: _statistics.totalMetalPurchased > 0,
+        automates: _playerManager.autoClipperCount,
+        // Les recherches gardées d'une version à l'autre ne comptent pas.
+        researches: _researchManager.researchedNodes
+            .where((n) =>
+                n.id != 'root' &&
+                n.category != ResearchCategory.META &&
+                n.effect.type != ResearchEffectType.UNLOCK_AGENT)
+            .length,
+        agentAtWork: _agentManager.activeCount > 0,
+        backFromAbsence: _backFromAbsence,
+        metalPercent: _marketManager.remainingMetalRatio * 100,
+      );
+
+  /// À appeler après ce qui fait avancer la partie.
+  void _advanceStory([double elapsedSeconds = 0]) {
+    if (_story.advance(_storyFacts, elapsedSeconds)) saveOnImportantEvent();
+  }
+
   void setAutoSellEnabled(bool value) {
     _marketManager.autoSellEnabled = value;
     notifyListeners();
@@ -333,31 +395,10 @@ class GameState extends ChangeNotifier implements DomainPorts {
         ),
       );
 
-      _announceMetalDepletionIfNeeded();
+      _advanceStory();
       notifyListeners();
     }
     return success;
-  }
-
-  /// Annonce une fois par partie ouverte que le métal mondial est épuisé.
-  void _announceMetalDepletionIfNeeded() {
-    if (!_marketManager.isMetalDepleted) {
-      _metalDepletionAnnounced = false;
-      return;
-    }
-    if (_metalDepletionAnnounced) return;
-    _metalDepletionAnnounced = true;
-    _eventBus.emit(
-      GameEvent(
-        type: GameEventType.importantEventOccurred,
-        source: 'GameState',
-        severity: GameEventSeverity.warning,
-        data: {
-          'reason': 'ui_metal_depleted',
-          'message': 'Il n\'y a plus de métal sur Terre : plus aucun achat de métal n\'est possible.',
-        },
-      ),
-    );
   }
 
   final Clock _clock;
@@ -522,7 +563,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
         }
       }
 
-      _announceMetalDepletionIfNeeded();
+      _advanceStory(elapsedSeconds);
     } catch (e) {
       if (kDebugMode) {
         print('GameState: erreur lors du tick unifié: $e');
@@ -542,7 +583,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
     DateTime? lastActiveAt,
     DateTime? lastOfflineAppliedAt,
   }) {
-    return OfflineProgressService.apply(
+    final result = OfflineProgressService.apply(
       engine: _engine,
       autoSellEnabled: autoSellEnabled,
       lastActiveAt: lastActiveAt,
@@ -550,6 +591,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
       nowOverride: now,
       researchManager: _researchManager,
     );
+    if (result.didSimulate && result.absenceDuration.inHours >= 1) _backFromAbsence = true;
+    return result;
   }
 
   // tickMarket() supprimé — chemin unique : GameSessionController → tick(realElapsed)
@@ -589,11 +632,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
     _resetHistory = [];
     _resetCount = 0;
 
-    _metalDepletionAnnounced = false;
-    _isInCrisisMode = false;
-    _crisisTransitionComplete = false;
-    _showingCrisisView = false;
-    _crisisStartTime = null;
+    restartStory();
   }
   
   // ============================================================================
@@ -622,6 +661,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
   void buyAutoclipper() {
     // GameEngine émet l'événement d'achat, qui déclenche l'autosave côté runtime.
     if (_engine.buyAutoclipper()) {
+      _advanceStory();
       notifyListeners();
     }
   }
@@ -630,6 +670,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
 
   bool purchaseResearch(String nodeId) {
     if (!_researchManager.research(nodeId)) return false;
+    _advanceStory();
     notifyListeners();
     saveOnImportantEvent();
     return true;
@@ -637,6 +678,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
 
   bool activateAgent(String agentId) {
     if (!_agentManager.activateAgent(agentId)) return false;
+    _advanceStory();
     notifyListeners();
     saveOnImportantEvent();
     return true;
@@ -659,8 +701,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
   void producePaperclip() {
     // Flux officiel : délègue à ProductionManager.
     // La mise à jour des stats/XP/leaderboard est centralisée côté ProductionManager.
-    final before = _statistics.totalPaperclipsProduced;
     _engine.producePaperclip();
+    _advanceStory();
 
     // Les compteurs sont maintenant lus depuis StatisticsManager.
     notifyListeners();
@@ -760,8 +802,9 @@ class GameState extends ChangeNotifier implements DomainPorts {
       levelSystem: _levelSystem,
       statistics: _statistics,
       gameData: gameData,
-      onCrisisMode: (crisisData) => _handleCrisisModeData(crisisData),
     );
+    // Ancien format, sans instantané : l'histoire n'y était pas enregistrée.
+    if (gameData.isNotEmpty) _story.placeAt(_storyFacts);
 
     _applyUpgradeEffects();
 
@@ -769,20 +812,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
     // - Les hooks runtime (audio) et l'orchestration autosave sont hors de GameState.
     // - GameState termine ici uniquement l'application des données.
     notifyListeners();
-  }
-
-  void _handleCrisisModeData(Map<String, dynamic> gameData) {
-    if (gameData['crisisMode'] != null) {
-      final crisisData = gameData['crisisMode'] as Map<String, dynamic>;
-      _isInCrisisMode = crisisData['isInCrisisMode'] as bool? ?? false;
-      _showingCrisisView = crisisData['showingCrisisView'] as bool? ?? false;
-      if (_isInCrisisMode) {
-        _crisisTransitionComplete = crisisData['crisisTransitionComplete'] as bool? ?? true;
-        if (crisisData.containsKey('crisisStartTime')) {
-          _crisisStartTime = DateTime.parse(crisisData['crisisStartTime'] as String);
-        }
-      }
-    }
   }
 
   void updateLeaderboard() async {
@@ -893,6 +922,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
       'researchManager': _researchManager.toJson(),
       'resetHistory': _resetHistory.map((e) => e.toJson()).toList(),
       'resetCount': _resetCount,
+      'story': _story.toJson(),
       'game': {
         'enterpriseName': _enterpriseName,
       },
@@ -983,6 +1013,13 @@ class GameState extends ChangeNotifier implements DomainPorts {
       _statistics.loadFromJson(statsCore);
     }
 
+    final story = core['story'];
+    if (story is Map) {
+      _story.fromJson(Map<String, dynamic>.from(story));
+    } else {
+      _story.placeAt(_storyFacts);
+    }
+
     notifyListeners();
   }
 
@@ -1060,13 +1097,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
         },
       ),
     );
-  }
-
-  void toggleCrisisInterface() {
-    if (!_isInCrisisMode || !_crisisTransitionComplete) return;
-
-    _showingCrisisView = !_showingCrisisView;
-    notifyListeners();
   }
 
   // Contrôle explicite de la pause par le runtime

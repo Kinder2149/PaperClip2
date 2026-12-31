@@ -235,7 +235,7 @@ class _AnimatedNotificationOverlayState extends State<AnimatedNotificationOverla
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
-                                  'Appuyez pour voir le guide',
+                                  'Touche pour voir le guide',
                                   style: TextStyle(
                                     color: Colors.white.withOpacity(0.8),
                                     fontSize: 12,
@@ -330,80 +330,3 @@ class _AnimatedNotificationOverlayState extends State<AnimatedNotificationOverla
         return Colors.red[700]!;
     }
   }
-
-
-class MarketCrisisWidget extends StatefulWidget {
-  final MarketEvent event;
-  final Widget child;
-
-  const MarketCrisisWidget({
-    Key? key,
-    required this.event,
-    required this.child,
-  }) : super(key: key);
-
-  @override
-  _MarketCrisisWidgetState createState() => _MarketCrisisWidgetState();
-}
-
-class _MarketCrisisWidgetState extends State<MarketCrisisWidget> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<Color?> _colorAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 500),
-      vsync: this,
-    )..repeat(reverse: true);
-
-    _colorAnimation = _getColorAnimation();
-  }
-
-  Animation<Color?> _getColorAnimation() {
-    switch (widget.event) {
-      case MarketEvent.MARKET_CRASH:
-        return ColorTween(
-          begin: Colors.red.withOpacity(0.2),
-          end: Colors.red.withOpacity(0.6),
-        ).animate(_controller);
-      case MarketEvent.PRICE_WAR:
-        return ColorTween(
-          begin: Colors.orange.withOpacity(0.2),
-          end: Colors.orange.withOpacity(0.6),
-        ).animate(_controller);
-      case MarketEvent.DEMAND_SPIKE:
-        return ColorTween(
-          begin: Colors.green.withOpacity(0.2),
-          end: Colors.green.withOpacity(0.6),
-        ).animate(_controller);
-      case MarketEvent.QUALITY_CONCERNS:
-        return ColorTween(
-          begin: Colors.purple.withOpacity(0.2),
-          end: Colors.purple.withOpacity(0.6),
-        ).animate(_controller);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Container(
-          decoration: BoxDecoration(
-            color: _colorAnimation.value,
-          ),
-          child: widget.child,
-        );
-      },
-    );
-  }
-}

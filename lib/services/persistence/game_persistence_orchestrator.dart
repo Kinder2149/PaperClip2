@@ -768,7 +768,7 @@ class GamePersistenceOrchestrator {
                   // P0-1: Notification utilisateur (uid Firebase requis)
                   NotificationManager.instance.showNotification(
                     message: '💾 Entreprise sauvegardée localement\n'
-                             '🔐 Connectez-vous avec Google pour synchroniser',
+                             '🔐 Connecte-toi avec Google pour synchroniser',
                     level: NotificationLevel.WARNING,
                     duration: const Duration(seconds: 7),
                   );
@@ -813,9 +813,9 @@ class GamePersistenceOrchestrator {
               if (errorMsg.contains('network') || errorMsg.contains('socket')) {
                 userMessage = '📡 Erreur réseau - Retry automatique au prochain login';
               } else if (errorMsg.contains('auth') || errorMsg.contains('token') || errorMsg.contains('unauthorized')) {
-                userMessage = '🔐 Reconnectez-vous pour synchroniser';
+                userMessage = '🔐 Reconnecte-toi pour synchroniser';
               } else if (errorMsg.contains('cloud_disabled') || errorMsg.contains('noop')) {
-                userMessage = '☁️ Cloud désactivé - Activez-le dans les paramètres';
+                userMessage = '☁️ Cloud désactivé - Active-le dans les paramètres';
               }
               
               NotificationManager.instance.showNotification(
@@ -1378,7 +1378,7 @@ class GamePersistenceOrchestrator {
               'enterpriseId': id,
               'timeout': kCloudMaterializeTimeout.inSeconds,
             });
-            throw TimeoutException('Téléchargement trop long (${kCloudMaterializeTimeout.inSeconds}s) - vérifiez votre connexion');
+            throw TimeoutException('Téléchargement trop long (${kCloudMaterializeTimeout.inSeconds}s) - vérifie ta connexion');
           },
         );
         
@@ -1409,7 +1409,7 @@ class GamePersistenceOrchestrator {
         
         // Notification erreur timeout
         NotificationManager.instance.showNotification(
-          message: '⏱️ Téléchargement trop long - vérifiez votre connexion',
+          message: '⏱️ Téléchargement trop long - vérifie ta connexion',
           level: NotificationLevel.ERROR,
           duration: const Duration(seconds: 5),
         );
@@ -1431,9 +1431,9 @@ class GamePersistenceOrchestrator {
         String userMessage = '❌ Échec téléchargement de la partie';
         
         if (errorStr.contains('network') || errorStr.contains('connection')) {
-          userMessage = '📡 Erreur réseau - vérifiez votre connexion';
+          userMessage = '📡 Erreur réseau - vérifie ta connexion';
         } else if (errorStr.contains('cloud_disabled')) {
-          userMessage = '☁️ Cloud désactivé - activez-le dans les paramètres';
+          userMessage = '☁️ Cloud désactivé - active-le dans les paramètres';
         } else if (errorStr.contains('not_found')) {
           userMessage = '🔍 Partie introuvable dans le cloud';
         }
@@ -1471,7 +1471,7 @@ class GamePersistenceOrchestrator {
             });
           throw StateError(
             'CLOUD_DISABLED: Cette partie existe uniquement dans le cloud. '
-            'Activez la synchronisation cloud dans les paramètres pour y accéder.'
+            'Active la synchronisation cloud dans les paramètres pour y accéder.'
           );
         }
         
@@ -1508,7 +1508,7 @@ class GamePersistenceOrchestrator {
               });
             throw StateError(
               'NETWORK_ERROR: Impossible de télécharger cette partie depuis le cloud. '
-              'Vérifiez votre connexion internet et réessayez.'
+              'Vérifie ta connexion internet et réessaie.'
             );
           } else if (errorStr.contains('not_authenticated') || 
                      errorStr.contains('token_unavailable') ||
@@ -1519,8 +1519,8 @@ class GamePersistenceOrchestrator {
                 'error': e.toString(),
               });
             throw StateError(
-              'AUTH_ERROR: Votre session a expiré. '
-              'Reconnectez-vous pour accéder à vos parties cloud.'
+              'AUTH_ERROR: Ta session a expiré. '
+              'Reconnecte-toi pour accéder à tes parties cloud.'
             );
           } else {
             _logger.error('[LOAD] Erreur inconnue lors matérialisation', 
@@ -1530,7 +1530,7 @@ class GamePersistenceOrchestrator {
               });
             throw StateError(
               'SYNC_ERROR: Impossible de charger cette partie (${e.toString().split(':').first}). '
-              'Réessayez ou contactez le support si le problème persiste.'
+              'Réessaie ou contacte le support si le problème persiste.'
             );
           }
         }
@@ -1541,7 +1541,7 @@ class GamePersistenceOrchestrator {
           code: 'load_still_null', ctx: {'enterpriseId': id});
         throw StateError(
           'LOAD_ERROR: Échec du chargement de la partie après téléchargement. '
-          'Réessayez ou vérifiez l\'espace de stockage disponible.'
+          'Réessaie ou vérifie l\'espace de stockage disponible.'
         );
       }
       final String name = save.name;
@@ -1699,7 +1699,7 @@ class GamePersistenceOrchestrator {
         
         NotificationManager.instance.showNotification(
           message: '⚠️ Limite de ${GameConstants.MAX_WORLDS} entreprises atteinte\n'
-                   'Supprimez une entreprise existante pour en créer une nouvelle',
+                   'Supprime une entreprise existante pour en créer une nouvelle',
           level: NotificationLevel.ERROR,
           duration: const Duration(seconds: 7),
         );
@@ -2509,7 +2509,7 @@ class GamePersistenceOrchestrator {
       
       if (failureCount > 0 && successCount == 0) {
         NotificationManager.instance.showNotification(
-          message: '⚠️ Échec synchronisation de $failureCount entreprise(s) - Réessayez plus tard',
+          message: '⚠️ Échec synchronisation de $failureCount entreprise(s) - Réessaie plus tard',
           level: NotificationLevel.WARNING,
           duration: const Duration(seconds: 5),
         );

@@ -13,6 +13,9 @@ import 'package:paperclip2/services/runtime/runtime_actions.dart';
 import '../widgets/indicators/notification_widgets.dart';
 import '../widgets/dialogs/offline_progress_dialog.dart';
 import '../services/game_runtime_coordinator.dart';
+import '../theme/game_tone.dart';
+import '../widgets/story/story_card.dart';
+import 'ending_screen.dart';
 
 import 'panels/production_panel.dart';
 import 'panels/market_panel.dart';
@@ -31,6 +34,7 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   BackgroundMusicService? _backgroundMusicService;
+  bool _endingOpen = false;
 
   @override
   void initState() {
@@ -88,6 +92,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// Ouvre la scène de fin d'elle-même, une fois, quand rien d'autre n'est ouvert.
+  void _openEndingWhenDue() {
+    if (_endingOpen) return;
+    _endingOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) await EndingScreen.open(context);
+      _endingOpen = false;
+    });
+  }
+
   void _openTab(int index, _Locks locks) {
     if (index == 1 && !locks.market) {
       _announceLock('Le Marché s\'ouvre au niveau ${GameConstants.MARKET_UNLOCK_LEVEL}.');
@@ -122,29 +136,43 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       (g) => (market: g.isMarketUnlocked, upgrades: g.isUpgradesUnlocked),
     );
     final open = [true, locks.market, locks.upgrades];
-    final index = open[_selectedIndex] ? _selectedIndex : 0;
+    // Onglet refermé par un recommencement : on reste sur Production ensuite.
+    if (!open[_selectedIndex]) _selectedIndex = 0;
+    final index = _selectedIndex;
+    final mood = context.select<GameState, int>((g) => g.storyMood);
+    final endingDue = context.select<GameState, bool>((g) => g.isEndingDue);
+    if (endingDue && (ModalRoute.isCurrentOf(context) ?? true)) _openEndingWhenDue();
 
-    return Theme(
-      data: ThemeService().getGameTheme(),
+    return AnimatedTheme(
+      duration: const Duration(seconds: 2),
+      data: ThemeService().getGameTheme(GameTone.forMood(mood)),
       // Builder : les réglages ouverts depuis la barre héritent du thème.
       child: Builder(
         builder: (context) {
           return AppScaffold(
             onBadgePressed: _openProgression,
-            body: Stack(
+            body: Column(
               children: [
-                _buildTab(index),
-                Consumer<EventManager>(
-                  builder: (context, eventManager, _) {
-                    final notification = eventManager.notificationStream.value;
-                    if (notification == null) return const SizedBox.shrink();
-                    return AnimatedNotificationOverlay(
-                      event: notification,
-                      onDismiss: () {
-                        eventManager.notificationStream.value = null;
-                      },
-                    );
-                  },
+                const StoryCard(),
+                Expanded(
+                  // Les annonces passent sous le message de l'IA, sans le couvrir.
+                  child: Stack(
+                    children: [
+                      _buildTab(index),
+                      Consumer<EventManager>(
+                        builder: (context, eventManager, _) {
+                          final notification = eventManager.notificationStream.value;
+                          if (notification == null) return const SizedBox.shrink();
+                          return AnimatedNotificationOverlay(
+                            event: notification,
+                            onDismiss: () {
+                              eventManager.notificationStream.value = null;
+                            },
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -203,8 +231,12 @@ class _ProgressionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mood = context.select<GameState, int>((g) => g.storyMood);
     return Theme(
-      data: ThemeService().getGameTheme(),
+      // La barre suit l'histoire ; les pages de chiffres restent claires.
+      data: ThemeService().getGameTheme(GameTone.forMood(mood)).copyWith(
+            scaffoldBackgroundColor: GameTone.bright.background,
+          ),
       child: DefaultTabController(
         length: 2,
         child: Scaffold(

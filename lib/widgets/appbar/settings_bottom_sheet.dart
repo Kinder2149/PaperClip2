@@ -251,10 +251,10 @@ void _showNewGameConfirmation(BuildContext context) {
       content: const Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Êtes-vous sûr de vouloir créer une nouvelle partie ?'),
+          Text('Veux-tu vraiment créer une nouvelle partie ?'),
           SizedBox(height: 8),
           Text(
-            'La progression actuelle sera perdue s\'il n\'est pas sauvegardé.',
+            'La progression actuelle sera perdue si elle n\'est pas sauvegardée.',
             style: TextStyle(fontStyle: FontStyle.italic, color: Colors.red),
           ),
         ],

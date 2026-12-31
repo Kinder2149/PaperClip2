@@ -73,8 +73,8 @@ class ConflictResolutionScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Deux versions différentes de votre entreprise ont été trouvées.\n'
-                          'Veuillez choisir quelle version conserver.',
+                          'Deux versions différentes de ton entreprise ont été trouvées.\n'
+                          'Choisis la version à conserver.',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),

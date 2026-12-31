@@ -501,15 +501,6 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
         "Prix concurrent actuel : ${_competitorPrice.toStringAsFixed(2)}€.";
   }
 
-  bool isInCrisisMode() => _marketMetalStock <= GameConstants.METAL_CRISIS_THRESHOLD_25;
-
-  MarketEvent getCurrentMarketEvent() {
-    if (_marketMetalStock <= GameConstants.METAL_CRISIS_THRESHOLD_0) return MarketEvent.MARKET_CRASH;
-    if (_marketMetalStock <= GameConstants.METAL_CRISIS_THRESHOLD_25) return MarketEvent.PRICE_WAR;
-    if (_marketMetalStock <= GameConstants.METAL_CRISIS_THRESHOLD_50) return MarketEvent.QUALITY_CONCERNS;
-    return MarketEvent.DEMAND_SPIKE;
-  }
-
   // ---------------------------------------------------------------------------
   // Réputation
   // ---------------------------------------------------------------------------

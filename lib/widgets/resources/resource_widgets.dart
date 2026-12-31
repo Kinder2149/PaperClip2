@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
+import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
 import '../../services/format/game_format.dart';
 
@@ -79,12 +80,14 @@ class ResourceStatusWidget extends StatelessWidget {
         percent: g.marketManager.remainingMetalPercent,
       ),
     );
-    const bold = TextStyle(color: PaperclipColors.gameText, fontWeight: FontWeight.bold);
+    final tone = GameTone.of(context);
+    final bold = TextStyle(color: tone.text, fontWeight: FontWeight.bold);
+    final empty = view.percent == 0;
     return MergeSemantics(
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: PaperclipColors.cardMetal,
+          color: tone.card(PaperclipColors.cardMetal),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
@@ -101,12 +104,21 @@ class ResourceStatusWidget extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             ExcludeSemantics(
-              child: LinearProgressIndicator(
-                value: view.ratio,
-                minHeight: 10,
-                borderRadius: BorderRadius.circular(5),
-                color: PaperclipColors.gameBar,
-                backgroundColor: PaperclipColors.gaugeTrack,
+              child: Container(
+                // Jauge vide : cernée de rouge, à la même taille.
+                foregroundDecoration: empty
+                    ? BoxDecoration(
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: PaperclipColors.gaugeEmpty, width: 1.5),
+                      )
+                    : null,
+                child: LinearProgressIndicator(
+                  value: view.ratio,
+                  minHeight: 10,
+                  borderRadius: BorderRadius.circular(5),
+                  color: PaperclipColors.gameBar,
+                  backgroundColor: tone.gaugeTrack,
+                ),
               ),
             ),
           ],

@@ -56,7 +56,6 @@ class GamePersistenceMapper {
     required LevelSystem levelSystem,
     required StatisticsManager statistics,
     required Map<String, dynamic> gameData,
-    void Function(Map<String, dynamic> crisisMode)? onCrisisMode,
   }) async {
     if (gameData.containsKey('progression')) {
       final progressionData = gameData['progression'] as Map<String, dynamic>;
@@ -92,11 +91,6 @@ class GamePersistenceMapper {
       } else {
         statistics.setTotalGameTimeSec(statistics.totalGameTimeSec);
       }
-    }
-
-    if (gameData.containsKey('crisisMode') && onCrisisMode != null) {
-      final crisisModeData = gameData['crisisMode'] as Map<String, dynamic>;
-      onCrisisMode(crisisModeData);
     }
   }
 

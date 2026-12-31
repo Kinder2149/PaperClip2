@@ -589,13 +589,17 @@ void main() {
 
       await tester.tap(find.textContaining('Acheter 100 métal'));
       await tester.pump();
-      expect(find.textContaining('métal sur Terre'), findsNWidgets(2));
+      // Depuis l'étape 4, l'annonce est le message de l'IA, sans bandeau en double.
+      expect(etat.storyMessage, 'Gisements épuisés. Consigne inchangée.');
+      expect(find.textContaining('métal sur Terre'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
 
-      // L'annonce n'est pas répétée à chaque tour de jeu.
+      // Ni l'une ni l'autre ne change ou ne se répète à chaque tour de jeu.
       messages.currentState!.clearSnackBars();
       await tester.pumpAndSettle();
       etat.tick(elapsedSeconds: 1);
       await tester.pumpAndSettle();
+      expect(etat.storyMessage, 'Gisements épuisés. Consigne inchangée.');
       expect(find.textContaining('métal sur Terre'), findsOneWidget);
       etat.dispose();
     });
@@ -605,12 +609,15 @@ void main() {
       etat.marketManager.updateMarketStock(0);
       final json = etat.toSnapshot().toJson();
       final relance = GameState();
-      final annonces = <Object?>[];
-      relance.addEventListener((e) => annonces.add(e.data['reason']));
       await charger(relance, json);
-      relance.tick(elapsedSeconds: 1);
-      relance.tick(elapsedSeconds: 1);
-      expect(annonces.where((r) => r == 'ui_metal_depleted'), hasLength(1));
+      // Une seule annonce, quel que soit le nombre de tours : le message de l'IA.
+      final annonces = <String>[relance.storyMessage];
+      for (var i = 0; i < 60; i++) {
+        relance.tick(elapsedSeconds: 1);
+        if (relance.storyMessage != annonces.last) annonces.add(relance.storyMessage);
+      }
+      expect(annonces.where((m) => m == 'Gisements épuisés. Consigne inchangée.'), hasLength(1));
+      expect(annonces.last, 'Gisements épuisés. Consigne inchangée.');
       relance.dispose();
       etat.dispose();
     });

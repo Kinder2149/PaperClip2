@@ -294,12 +294,12 @@ void main() {
       final jeu = await ouvrirEcranPrincipal(tester);
       await tester.tap(find.byTooltip('Progression et statistiques'));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('RESET PROGRESSION'), findsNothing);
+      expect(find.text('Voir la nouvelle version'), findsNothing);
 
       jeu.etat.marketManager.updateMarketStock(0);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
-      expect(find.text('RESET PROGRESSION', skipOffstage: false), findsOneWidget);
+      expect(find.text('Voir la nouvelle version', skipOffstage: false), findsOneWidget);
       await jeu.fermer(tester);
     });
 

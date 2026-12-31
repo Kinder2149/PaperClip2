@@ -1,5 +1,4 @@
 // lib/models/game_config.dart
-import 'package:flutter/material.dart';
 import 'package:paperclip2/constants/storage_keys.dart';
 
 /// Classe centrale pour toutes les constantes du jeu
@@ -52,7 +51,6 @@ class GameConstants {
   static const Duration AUTO_SAVE_INTERVAL = Duration(minutes: 5);    // Unifié depuis AutoSaveService
   static const Duration MAINTENANCE_INTERVAL = Duration(minutes: 5);  // Unifié depuis GameState
   static const Duration MARKET_UPDATE_INTERVAL = Duration(seconds: 10); // Unifié depuis GameState
-  static const Duration CRISIS_TRANSITION_DELAY = Duration(milliseconds: 300);
   
   //======================================================================
   // SECTION: MARCHÉ ET VENTE
@@ -112,13 +110,9 @@ class GameConstants {
   static const double EFFICIENCY_UPGRADE_MULTIPLIER = 0.1;
 
   //======================================================================
-  // SECTION: MODE CRISE
+  // SECTION: MÉTAL DE LA TERRE
   //======================================================================
-  static const int CRISIS_MODE_UNLOCK_LEVEL = 5;
   static const double INITIAL_MARKET_METAL = 80000.0;
-  static const double METAL_CRISIS_THRESHOLD_50 = INITIAL_MARKET_METAL * 0.50;  // 50%
-  static const double METAL_CRISIS_THRESHOLD_25 = INITIAL_MARKET_METAL * 0.25;  // 25%
-  static const double METAL_CRISIS_THRESHOLD_0 = 0.0;  // 0%
   //======================================================================
   // SECTION: COÛTS ET LIMITES DU JEU
   //======================================================================
@@ -226,19 +220,6 @@ class GameConstants {
   // SECTION: MÉTHODES D'UTILITAIRES
   //======================================================================
   
-  //Crise passagère
-  static Color getCrisisColor(MarketEvent event) {
-    switch (event) {
-      case MarketEvent.MARKET_CRASH:
-        return Colors.red.shade700;
-      case MarketEvent.PRICE_WAR:
-        return Colors.orange.shade800;
-      case MarketEvent.DEMAND_SPIKE:
-        return Colors.green.shade700;
-      case MarketEvent.QUALITY_CONCERNS:
-        return Colors.purple.shade700;
-    }
-  }
 }
 
 /// Énumérations de jeu

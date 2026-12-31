@@ -31,10 +31,9 @@ class _ResearchPanelState extends State<ResearchPanel> with AutomaticKeepAliveCl
           const SizedBox(height: 12),
           const CardRow(_InnovationPoints(), QuantumCard()),
           const SizedBox(height: 8),
-          const Text(
-            'Points d\'innovation et quantum se gagnent en recommençant une partie, '
-            'une fois le métal de la Terre épuisé.',
-            style: onPastelSoft,
+          Text(
+            'Points d\'innovation et quantum se gagnent en recommençant une partie.',
+            style: onCardSoft(context),
           ),
           for (final section in _sections) ..._buildSection(section, nodes),
         ],
@@ -61,11 +60,11 @@ class _ResearchPanelState extends State<ResearchPanel> with AutomaticKeepAliveCl
           header: true,
           child: Text(
             section.title,
-            style: onPastel.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
+            style: onCard(context).copyWith(fontSize: 18, fontWeight: FontWeight.bold),
           ),
         ),
       ),
-      if (section.detail != null) Text(section.detail!, style: onPastelSoft),
+      if (section.detail != null) Text(section.detail!, style: onCardSoft(context)),
       for (final ids in ordered)
         Padding(
           padding: const EdgeInsets.only(top: 10),

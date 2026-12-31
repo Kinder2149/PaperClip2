@@ -496,7 +496,7 @@ class AppBootstrapController extends ChangeNotifier {
             code: 'sync_cloudport_failed');
           
           NotificationManager.instance.showNotification(
-            message: '⚠️ Erreur configuration cloud - Réessayez',
+            message: '⚠️ Erreur configuration cloud - Réessaie',
             level: NotificationLevel.ERROR,
             duration: const Duration(seconds: 5),
           );
