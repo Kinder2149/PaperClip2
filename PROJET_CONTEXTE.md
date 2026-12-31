@@ -13,12 +13,12 @@
 
 ```
 STATUT DU PROJET : En production
-MISSION : Sécuriser les comptes de test — En attente de ton test
+MISSION : Refonte ClipFactory — En cours
 REPRISE
-  Fait : 2.3.0 en production sur le Play Store (dit par Kinder le 2026-12-31) ; branche Android 16 fusionnée dans main
-  Reste : Kinder change les mots de passe de test exposés, puis valide la mission. Non vérifiés : succès et classements Play Games. À savoir : le paquet construit le 2026-12-30 embarquait un .env en mode développement
-  Prochaine action : Kinder change les mots de passe de test exposés
-  Branche : main (Kinder2149/PaperClip2)
+  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9)
+  Reste : les sept étapes. À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
+  Prochaine action : étape 1, « Réparer les règles »
+  Branche : claude/gracious-hopper-87kqvv (Kinder2149/PaperClip2)
   Date : 2026-12-31
 SERVICES : section 2
 IDÉES PARQUÉES :
@@ -236,7 +236,7 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
 
 ### Refonte ClipFactory : plan (validé par Kinder le 2026-12-31)
 
-> Ne démarre pas tant que « Sécuriser les comptes de test » n'est pas validée. Une étape par session neuve. Rien n'est publié avant la fin des sept étapes.
+> Lancé le 2026-12-31 à la demande de Kinder, sans attendre « Sécuriser les comptes de test », qui reste ouverte. Une étape par session neuve. Rien n'est publié avant la fin des sept étapes.
 
 | N° | Étape | Niveau de modèle | Critères visibles |
 |---|---|---|---|
