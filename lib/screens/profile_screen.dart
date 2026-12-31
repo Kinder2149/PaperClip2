@@ -351,7 +351,7 @@ class ProfileScreen extends StatelessWidget {
                     icon: Icons.trending_up,
                     emoji: '📈',
                     label: 'Niveau',
-                    value: gameState.level.toString(),
+                    value: '${gameState.levelSystem.level}',
                     color: Colors.purple,
                   ),
                   _buildStatItem(
@@ -687,25 +687,25 @@ class ProfileScreen extends StatelessWidget {
         context.read<RuntimeActions>().stopSession();
       } catch (_) {}
 
-      // 2. Supprimer toutes les sauvegardes locales
-      // (inclut les résidus d'anciens formats avec des UUID différents)
-      try {
-        await GamePersistenceOrchestrator.instance.deleteAllLocalSaves();
-      } catch (_) {}
-      // Garder le deleteSaveById pour compatibilité si deleteAllLocalSaves échoue
-      if (enterpriseId != null && enterpriseId.isNotEmpty) {
-        try {
-          await GamePersistenceOrchestrator.instance.deleteSaveById(enterpriseId);
-        } catch (_) {}
-      }
-
-      // 3. Supprimer la sauvegarde cloud
-      if (enterpriseId != null && enterpriseId.isNotEmpty) {
+      // 2. En ligne d'abord : en cas de refus, rien n'est encore effacé ici.
+      while (true) {
         try {
           await GamePersistenceOrchestrator.instance
-              .deleteCloudById(partieId: enterpriseId);
-        } catch (_) {}
+              .deleteCloudById(partieId: enterpriseId ?? '');
+          break;
+        } catch (_) {
+          if (!context.mounted) return;
+          if (await _askRetryDeletion(context)) continue;
+          if (context.mounted && (enterpriseId ?? '').isNotEmpty) {
+            context.read<RuntimeActions>().startSession();
+          }
+          return;
+        }
       }
+
+      // 3. Supprimer toutes les sauvegardes locales
+      // (inclut les résidus d'anciens formats avec des UUID différents)
+      await GamePersistenceOrchestrator.instance.deleteAllLocalSaves();
 
       // 4. Réinitialiser le GameState en mémoire
       gameState.deleteEnterprise();
@@ -722,13 +722,8 @@ class ProfileScreen extends StatelessWidget {
         await FirebaseAuthService.instance.deleteAccount();
         // Compte Firebase Auth supprimé avec succès
       } catch (e) {
-        final msg = e.toString().toLowerCase();
-        if (msg.contains('recent-login') || msg.contains('requires-recent')) {
-          accountDeleteNote =
-              'Données supprimées. Pour supprimer ton compte Google/Firebase, '
-              'va dans Firebase Console > Authentication > Users.';
-        }
-        // Si autre erreur, on continue quand même (données déjà supprimées)
+        accountDeleteNote = 'Tes données sont supprimées, mais pas encore ton compte. '
+            'Reconnecte-toi, puis recommence la suppression.';
       }
 
       if (!context.mounted) return;
@@ -756,4 +751,30 @@ class ProfileScreen extends StatelessWidget {
       );
     }
   }
+
+  /// Le service en ligne n'a pas répondu ou a refusé. Vrai pour réessayer.
+  Future<bool> _askRetryDeletion(BuildContext context) async =>
+      await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Suppression impossible pour l\'instant'),
+          content: const Text(
+            'Le service en ligne n\'a pas accepté la suppression. '
+            'Rien n\'a été effacé : ton entreprise est toujours là.\n\n'
+            'Vérifie ta connexion, puis réessaie.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Fermer'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Réessayer'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 }

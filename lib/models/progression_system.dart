@@ -648,6 +648,8 @@ class LevelSystem with ChangeNotifier {
   }
 
   void _triggerLevelUpEvent(int newLevel, List<UnlockableFeature> newFeatures) {
+    // Déjà annoncé par [_handleLevelUp] : une seconde annonce prendrait sa place.
+    if (_levelUnlocks.containsKey(newLevel)) return;
     if (newFeatures.isEmpty) {
       _eventSink.publish(
         DomainEvent(

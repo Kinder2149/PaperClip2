@@ -11,12 +11,13 @@ import 'package:paperclip2/screens/main_screen.dart';
 import 'package:paperclip2/services/background_music.dart';
 import 'package:paperclip2/services/game_runtime_coordinator.dart';
 import 'package:paperclip2/services/lifecycle/app_lifecycle_handler.dart';
+import 'package:paperclip2/services/notification_manager.dart';
 import 'package:paperclip2/services/runtime/runtime_actions.dart';
 import 'package:provider/provider.dart';
 
 /// Polices fournies avec Flutter : la police factice des tests est bien plus
 /// large que celle d'Android.
-Future<void> _chargerPolices() async {
+Future<void> chargerPolices() async {
   final dossier = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
   Future<void> charger(String famille, List<String> fichiers) async {
     final chargeur = FontLoader(famille);
@@ -78,15 +79,19 @@ Future<JeuAffiche> ouvrirEcranPrincipal(
   GameState? partie,
   Size taille = const Size(412, 915),
   GlobalKey? capture,
+  BackgroundMusicService? musique,
 }) async {
   Provider.debugCheckInvalidValueType = null;
-  await tester.runAsync(_chargerPolices);
+  await tester.runAsync(chargerPolices);
   tester.view.physicalSize = taille;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
   final etat = partie ?? GameState();
   if (partie == null) await etat.createNewEnterprise('Usine Test');
+  // Les messages du jeu arrivent à l'écran comme dans `main.dart`.
+  final messages = GlobalKey<ScaffoldMessengerState>();
+  NotificationManager.instance.setScaffoldMessengerKey(messages);
   final session = GameSessionController(etat);
   final runtime = GameRuntimeCoordinator(
     gameState: etat,
@@ -101,10 +106,14 @@ Future<JeuAffiche> ouvrirEcranPrincipal(
         ChangeNotifierProvider<GameState>.value(value: etat),
         Provider<GameRuntimeCoordinator>.value(value: runtime),
         Provider<RuntimeActions>(create: (_) => RuntimeActions(runtimeCoordinator: runtime)),
-        Provider<BackgroundMusicService>.value(value: _MusiqueMuette()),
+        Provider<BackgroundMusicService>.value(value: musique ?? _MusiqueMuette()),
         ChangeNotifierProvider<EventManager>.value(value: EventManager.instance),
       ],
-      child: const MaterialApp(debugShowCheckedModeBanner: false, home: MainScreen()),
+      child: MaterialApp(
+        scaffoldMessengerKey: messages,
+        debugShowCheckedModeBanner: false,
+        home: const MainScreen(),
+      ),
     ),
   ));
   await tester.pump(const Duration(seconds: 1));

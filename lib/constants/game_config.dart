@@ -10,12 +10,17 @@ class GameConstants {
   static const String VERSION = '1.0.3';
   /// Version affichée au joueur, identique à celle de pubspec.yaml.
   // ignore: constant_identifier_names
-  static const String APP_VERSION = '2.3.0';
+  static const String APP_VERSION = '3.0.0';
+
+  /// Lettres accentuées comprises, chiffres, espaces, tirets, points, apostrophes.
+  // ignore: non_constant_identifier_names
+  static final RegExp ENTERPRISE_NAME_PATTERN =
+      RegExp(r"^[\p{L}\p{M}\p{N}\s\-_.'’]+$", unicode: true);
 
   static const String CURRENT_SAVE_FORMAT_VERSION = '2.0';  // Depuis StorageConstants
   static const String BACKUP_DELIMITER = StorageKeys.backupDelimiter;        // Depuis StorageConstants
   // Rétention backups (Phase 4)
-  static const int BACKUP_RETENTION_MAX = 10;              // N = 10 backups par enterpriseId
+  static const int BACKUP_RETENTION_MAX = 5;               // N = 5 backups par enterpriseId
   static const Duration BACKUP_RETENTION_TTL = Duration(days: 30); // TTL = 30 jours
   static const int MAX_STORAGE_SIZE = 50 * 1024 * 1024;    // Depuis AutoSaveService
   static const int MAX_FAILED_ATTEMPTS = 3;                // Depuis AutoSaveService
@@ -59,6 +64,10 @@ class GameConstants {
   static const double INITIAL_PRICE = 0.25;
   static const double METAL_PER_PAPERCLIP = 0.1;
   static const double METAL_PACK_AMOUNT = 100.0; // Plus petit lot de métal
+  // Secours gratuit quand plus rien n'est possible : 200 trombones, de quoi
+  // racheter un lot même au prix du métal le plus haut.
+  // ignore: constant_identifier_names
+  static const double RESCUE_METAL = 20.0;
   // ignore: constant_identifier_names
   static const double METAL_PACK_STORAGE_SHARE = 0.10; // Un lot suit la place : dix achats la remplissent
   // ignore: constant_identifier_names
@@ -68,7 +77,10 @@ class GameConstants {
   //======================================================================
   // SECTION: MÉTAL DE LA TERRE
   //======================================================================
-  static const double INITIAL_MARKET_METAL = 10000000.0;
+  // Avec les recherches d'économie de métal (research_manager.dart), c'est ce qui
+  // règle la durée d'une partie : passé le premier jour, la production ne monte
+  // presque plus et la Terre se vide à vitesse constante.
+  static const double INITIAL_MARKET_METAL = 16500000.0;
   //======================================================================
   // SECTION: COÛTS ET LIMITES DU JEU
   //======================================================================
@@ -155,8 +167,8 @@ class GameConstants {
   static const double RESET_INNOVATION_MAX = 100.0;
 
   // Joueurs d'avant la refonte : leur ancienne partie est comptée comme un
-  // recommencement. L'ancien monde avait 125 fois moins de métal et ses niveaux
-  // montaient 5 fois plus vite ; ramenée à l'échelle du nouveau jeu, une ancienne
+  // recommencement. L'ancien monde donnait 125 fois moins de trombones et ses
+  // niveaux montaient 5 fois plus vite ; ramenée à l'échelle du nouveau jeu, une ancienne
   // partie complète vaut une nouvelle partie complète.
   // ignore: constant_identifier_names
   static const double OLD_GAME_SCALE = 125.0;

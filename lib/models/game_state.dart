@@ -155,7 +155,7 @@ class GameState extends ChangeNotifier {
     if (trimmed.length > 30) {
       throw ArgumentError('Enterprise name cannot exceed 30 characters');
     }
-    final validChars = RegExp(r"^[a-zA-Z0-9\s\-_.\']+$");
+    final validChars = GameConstants.ENTERPRISE_NAME_PATTERN;
     if (!validChars.hasMatch(trimmed)) {
       throw ArgumentError('Enterprise name contains invalid characters');
     }
@@ -226,7 +226,27 @@ class GameState extends ChangeNotifier {
   }
 
   /// Dernier message de l'IA. Une nouvelle version a quelques textes différents.
-  String get storyMessage => _story.text(again: _resetCount > 0);
+  String get storyMessage =>
+      needsRescueMetal ? RescueTexts.story : _story.text(again: _resetCount > 0);
+
+  /// Plus ni métal, ni trombone, ni de quoi acheter un lot : sans aide, la partie
+  /// s'arrêterait là. Jamais quand la Terre est vide, où c'est la fin qui s'ouvre.
+  bool get needsRescueMetal =>
+      !_marketManager.isMetalDepleted &&
+      !_productionManager.canProducePaperclip &&
+      _playerManager.paperclips < 1 &&
+      _playerManager.money < GameConstants.METAL_PACK_AMOUNT * effectiveMetalUnitPrice;
+
+  /// Donne un peu de métal, pris sur ce qui reste sur Terre.
+  bool takeRescueMetal() {
+    if (!needsRescueMetal) return false;
+    const amount = GameConstants.RESCUE_METAL;
+    _playerManager.updateMetal(_playerManager.metal + amount);
+    _marketManager.updateMarketStock(_marketManager.marketMetalStock - amount);
+    notifyListeners();
+    saveOnImportantEvent();
+    return true;
+  }
 
   // ============================================================================
   // Joueurs d'avant la refonte
@@ -279,7 +299,7 @@ class GameState extends ChangeNotifier {
   bool get isStoryOver => _marketManager.isMetalDepleted && !_productionManager.canProducePaperclip;
 
   /// La scène de fin doit s'ouvrir d'elle-même (une seule fois).
-  bool get isEndingDue => isStoryOver && !_story.endingSeen;
+  bool get isEndingDue => isStoryOver && !_story.endingSeen && !_story.isCatchingUp;
 
   void markEndingSeen() {
     if (_story.endingSeen) return;
@@ -312,8 +332,14 @@ class GameState extends ChangeNotifier {
         metalPercent: _marketManager.remainingMetalRatio * 100,
       );
 
+  /// Le bilan d'absence est ouvert par-dessus les messages de l'IA.
+  bool isStoryHidden = false;
+  bool _isAbsent = false;
+
   /// À appeler après ce qui fait avancer la partie.
   void _advanceStory([double elapsedSeconds = 0]) {
+    // Un message qu'on ne peut pas lire attend.
+    if (_isAbsent || isStoryHidden || needsRescueMetal) return;
     if (_story.advance(_storyFacts, elapsedSeconds)) saveOnImportantEvent();
   }
 
@@ -536,6 +562,8 @@ class GameState extends ChangeNotifier {
     DateTime? lastActiveAt,
     DateTime? lastOfflineAppliedAt,
   }) {
+    // Personne ne lit pendant l'absence : l'histoire reprend au retour.
+    _isAbsent = true;
     final result = OfflineProgressService.apply(
       playStep: (seconds, at) => _playStep(seconds, at: at),
       statistics: _statistics,
@@ -544,8 +572,10 @@ class GameState extends ChangeNotifier {
       nowOverride: now,
       researchManager: _researchManager,
     );
+    _isAbsent = false;
     if (result.didSimulate) {
       if (result.absenceDuration.inHours >= 1) _backFromAbsence = true;
+      _story.catchUp(_storyFacts);
       _advanceStory();
       notifyListeners();
     }
@@ -902,6 +932,7 @@ class GameState extends ChangeNotifier {
     if (metaEnterpriseId != null && metaEnterpriseId.isNotEmpty) {
       _enterpriseId = metaEnterpriseId;
     }
+    _enterpriseCreatedAt = DateTime.tryParse('${metadata['createdAt']}')?.toLocal();
 
     // gameMode supprimé dans CHANTIER-01
 
@@ -963,7 +994,8 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> saveOnImportantEvent() async {
+  /// [always] : même si une autre sauvegarde vient d'avoir lieu.
+  Future<void> saveOnImportantEvent({bool always = false}) async {
     try {
       // Émission d'un événement pour orchestration externe (autosave, télémétrie, etc.)
       _eventBus.emit(
@@ -973,6 +1005,7 @@ class GameState extends ChangeNotifier {
           severity: GameEventSeverity.info,
           data: {
             'reason': 'game_state_saveOnImportantEvent',
+            'always': always,
           },
         ),
       );

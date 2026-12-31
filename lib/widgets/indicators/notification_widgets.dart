@@ -8,10 +8,18 @@ class AnimatedNotificationOverlay extends StatefulWidget {
   final NotificationEvent event;
   final VoidCallback onDismiss;
 
+  /// Temps d'affichage ; à défaut, celui du type d'événement.
+  final Duration? duration;
+
+  /// Distance au haut de la zone de jeu.
+  final double top;
+
   const AnimatedNotificationOverlay({
     Key? key,
     required this.event,
     required this.onDismiss,
+    this.duration,
+    this.top = 10,
   }) : super(key: key);
 
   @override
@@ -59,7 +67,7 @@ class _AnimatedNotificationOverlayState extends State<AnimatedNotificationOverla
 
   void _setupAutoHide() {
     _autoHideTimer = Timer(
-      Duration(seconds: widget.event.type == EventType.LEVEL_UP ? 5 : 3),
+      widget.duration ?? Duration(seconds: widget.event.type == EventType.LEVEL_UP ? 5 : 3),
       _hideNotification,
     );
   }
@@ -86,7 +94,7 @@ class _AnimatedNotificationOverlayState extends State<AnimatedNotificationOverla
       animation: _controller,
       builder: (context, child) {
         return Positioned(
-          top: MediaQuery.of(context).padding.top + 10 + _slideAnimation.value,
+          top: MediaQuery.of(context).padding.top + widget.top + _slideAnimation.value,
           right: 10,
           child: FadeTransition(
             opacity: _fadeAnimation,
@@ -132,17 +140,21 @@ class _AnimatedNotificationOverlayState extends State<AnimatedNotificationOverla
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              widget.event.description,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 14,
-                              ),
-                              maxLines: 2,
+                              maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            if (widget.event.description.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                widget.event.description,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                             if (widget.event.occurrences > 1)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),

@@ -119,6 +119,7 @@ class GamePersistenceOrchestrator {
 
   final List<SaveRequest> _queue = <SaveRequest>[];
   bool _isPumping = false;
+  bool _signInSuggested = false;
   // ZONE D'OMBRE #4: Backup cooldown par enterpriseId au lieu de global
   final Map<String, DateTime> _lastBackupAtByPartie = <String, DateTime>{};
   DateTime? _lastImportantEventEnqueuedAt;
@@ -129,6 +130,7 @@ class GamePersistenceOrchestrator {
   final ValueNotifier<SyncState> syncState = ValueNotifier<SyncState>(SyncState.ready);
 
   void resetForTesting() {
+    _signInSuggested = false;
     _queue.clear();
     _isPumping = false;
     _lastBackupAtByPartie.clear();
@@ -440,7 +442,11 @@ class GamePersistenceOrchestrator {
     );
   }
 
-  Future<void> requestImportantSave(GameState state, {String? reason}) async {
+  Future<void> requestImportantSave(
+    GameState state, {
+    String? reason,
+    bool always = false,
+  }) async {
     if (!state.isInitialized) return;
     final pid = state.enterpriseId;
     if (pid == null || pid.isEmpty) return;
@@ -449,7 +455,9 @@ class GamePersistenceOrchestrator {
     _lastImportantEventEnqueuedAt ??= now;
     // Anti-rafale: limiter les événements importants par slot sur une fenêtre courte
     final lastImp = _lastImportantEventAtBySlot[pid];
-    if (lastImp != null && now.difference(lastImp) < _importantEventCoalesceWindow) {
+    if (!always &&
+        lastImp != null &&
+        now.difference(lastImp) < _importantEventCoalesceWindow) {
       return;
     }
     _lastImportantEventAtBySlot[pid] = now;
@@ -737,12 +745,15 @@ class GamePersistenceOrchestrator {
                   } catch (_) {}
                   
                   // P0-1: Notification utilisateur (uid Firebase requis)
-                  NotificationManager.instance.showNotification(
-                    message: '💾 Entreprise sauvegardée localement\n'
-                             '🔐 Connecte-toi avec Google pour synchroniser',
-                    level: NotificationLevel.WARNING,
-                    duration: const Duration(seconds: 7),
-                  );
+                  // Une seule fois par ouverture : la partie est déjà en sécurité ici.
+                  if (!_signInSuggested) {
+                    _signInSuggested = true;
+                    NotificationManager.instance.showNotification(
+                      message: 'Partie enregistrée sur ce téléphone\n'
+                               'Pour la retrouver ailleurs : connexion Google, dans les réglages.',
+                      level: NotificationLevel.INFO,
+                    );
+                  }
                 }
               }
             } on TimeoutException catch (e) {
@@ -888,6 +899,7 @@ class GamePersistenceOrchestrator {
 
       final mgr = await LocalSaveGameManager.getInstance();
       await mgr.saveGame(saveData);
+      if (isBackupName) await _pruneBackups({name.split(GameConstants.BACKUP_DELIMITER).first});
       // CORRECTION: Push cloud supprimé ici - géré uniquement par la queue via _pump()
       // pour éviter les cascades de requêtes simultanées
     } catch (e) {
@@ -895,6 +907,31 @@ class GamePersistenceOrchestrator {
         _logger.warn('saveGame: ERREUR: $e', code: 'save_error');
       }
       rethrow;
+    }
+  }
+
+  /// Ne garde que les dernières copies de secours. Les archives d'avant la
+  /// refonte ne font pas partie de cette liste.
+  Future<void> _pruneBackups(Set<String> keys) async {
+    try {
+      final mgr = await LocalSaveGameManager.getInstance();
+      for (final key in keys) {
+        await mgr.applyBackupRetention(enterpriseId: key);
+      }
+    } catch (_) {}
+  }
+
+  /// Une seule entreprise par joueur : retire celles que [keepId] remplace, et
+  /// leurs copies de secours. L'archive d'avant la refonte reste.
+  Future<void> deleteOtherEnterprises(String keepId) async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final save in await _listSavesViaLocalManager()) {
+      if (save.id == keepId || save.name.startsWith('$keepId${GameConstants.BACKUP_DELIMITER}')) {
+        continue;
+      }
+      await _deleteSaveByIdViaLocalManager(save.id);
+      await prefs.remove('pending_identity_${save.id}');
+      await prefs.remove('pending_cloud_push_${save.id}');
     }
   }
 
@@ -951,8 +988,8 @@ class GamePersistenceOrchestrator {
   }
 
   /// Sauvegarde automatique déclenchée lors d'événements importants.
-  Future<void> saveOnImportantEvent(GameState state) async {
-    await requestImportantSave(state, reason: 'legacy_saveOnImportantEvent');
+  Future<void> saveOnImportantEvent(GameState state, {bool always = false}) async {
+    await requestImportantSave(state, reason: 'legacy_saveOnImportantEvent', always: always);
   }
 
   // Chargement par nom supprimé: utiliser loadGameById(state, id)
@@ -987,7 +1024,9 @@ class GamePersistenceOrchestrator {
 
       try {
         final now = DateTime.now();
-        final baseKey = state.enterpriseId ?? name;
+        // L'identifiant écrit dans la partie : c'est lui que la restauration cherche.
+        final savedId = snapshot.metadata['enterpriseId'];
+        final baseKey = savedId is String && savedId.isNotEmpty ? savedId : (state.enterpriseId ?? name);
         final backupName = '$baseKey${GameConstants.BACKUP_DELIMITER}${now.millisecondsSinceEpoch}';
         final backupData = <String, dynamic>{
           LocalGamePersistenceService.snapshotKey: rawSnapshot,
@@ -1003,6 +1042,9 @@ class GamePersistenceOrchestrator {
       } catch (_) {}
 
       final migrated = await _persistence.migrateSnapshot(snapshot);
+      // Partie lisible : les copies en trop peuvent partir, y compris celles
+      // rangées sous le nom de l'entreprise par les versions précédentes.
+      await _pruneBackups({'${snapshot.metadata['enterpriseId']}', name});
       if (_isDebug) {
         _logger.debug('loadGame: GameSnapshot appliqué avec succès', code: 'load_ok', ctx: {'name': name});
       }

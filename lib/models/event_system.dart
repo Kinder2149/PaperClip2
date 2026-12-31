@@ -151,8 +151,8 @@ class EventManager extends ChangeNotifier {
       // Afficher la notification
       notificationStream.value = newNotification;
 
-      // Programmer la disparition de la notification
-      Future.delayed(const Duration(seconds: 3), () {
+      // Le bandeau se referme seul ; ceci sert quand il n'y a pas d'écran de jeu.
+      Future.delayed(const Duration(seconds: 6), () {
         if (notificationStream.value?.id == newNotification.id) {
           notificationStream.value = null;
         }

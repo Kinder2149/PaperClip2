@@ -34,6 +34,13 @@ enum Achats {
 
   /// Ne touche jamais au prix et n'utilise aucun agent.
   distrait,
+
+  /// Au moins cher aussi, mais avec « Production de masse », et tous ses agents
+  /// au travail en permanence.
+  gourmand,
+
+  /// Comme le gourmand, mais refuse toute recherche d'économie de métal.
+  sansEconomie,
 }
 
 /// Emploi du temps : (heure, minute, durée en minutes) de chaque passage.
@@ -68,6 +75,22 @@ class Joueur {
     [(8, 0, 120), (12, 0, 120), (16, 0, 120), (21, 0, 120)],
     clicsParSeconde: 3,
   );
+
+  /// Six passages répartis sur la journée, [heures] de jeu au total. L'écran
+  /// reste allumé, avec des clics un quart du temps.
+  static Joueur tresActif(int heures, {int passages = 6}) => Joueur(
+        '$heures h en $passages passages',
+        [
+          for (var i = 0; i < passages; i++)
+            (
+              (7 * 60 + i * (17 * 60 ~/ passages)) ~/ 60,
+              (7 * 60 + i * (17 * 60 ~/ passages)) % 60,
+              heures * 60 ~/ passages,
+            ),
+        ],
+        clicsParSeconde: 4,
+        partDeClics: 0.25,
+      );
 }
 
 class Resultat {
@@ -191,6 +214,7 @@ class Simulateur {
       horloge.avancer(const Duration(seconds: 1));
       etat.tick(elapsedSeconds: 1);
       if (s % 30 == 0) _reglerPrix();
+      if (s % 60 == 0 && _agentsEnPermanence) _activerAgents();
       // Un achat toutes les deux secondes au plus : le temps de lire et de toucher.
       if (s.isEven) _acheter();
       _noter();
@@ -274,9 +298,23 @@ class Simulateur {
   }
 
   /// Choix définitifs : production précise et domination du marché.
-  static const _refusees = {'prod_mass', 'market_niche'};
+  Set<String> get _refusees => switch (achats) {
+        Achats.gourmand => const {'prod_precise', 'market_niche'},
+        Achats.sansEconomie => const {
+            'prod_precise',
+            'prod_efficiency_1',
+            'prod_efficiency_2',
+            'market_niche',
+          },
+        _ => const {'prod_mass', 'market_niche'},
+      };
+
+  /// Remet ses agents au travail dès qu'ils ont fini.
+  bool get _agentsEnPermanence =>
+      achats == Achats.gourmand || achats == Achats.sansEconomie;
 
   void _acheter() {
+    etat.takeRescueMetal(); // Sans effet si la partie n'est pas bloquée.
     // Le métal d'abord : sans lui, tout s'arrête.
     if (etat.playerManager.metal < etat.playerManager.maxMetalStorage * 0.3) {
       if (etat.purchaseMetal()) return;
@@ -300,7 +338,11 @@ class Simulateur {
       if (recherches.isNotEmpty) {
         final ResearchNode choix = recherches.first;
         final accepte = switch (achats) {
-          Achats.auMoinsCher || Achats.distrait => choix.moneyCost <= prixAutomate,
+          Achats.auMoinsCher ||
+          Achats.distrait ||
+          Achats.gourmand ||
+          Achats.sansEconomie =>
+            choix.moneyCost <= prixAutomate,
           Achats.automatesDAbord => choix.moneyCost <= prixAutomate / 3,
           Achats.recherchesDAbord => choix.moneyCost <= prixAutomate * 5,
         };
@@ -336,6 +378,10 @@ class Simulateur {
   void _avantDePartir() {
     _reglerPrix();
     for (var i = 0; i < 10 && etat.purchaseMetal(); i++) {}
+    _activerAgents();
+  }
+
+  void _activerAgents() {
     if (achats == Achats.distrait) return;
     for (final id in [
       if (!etat.playerManager.autoMetalBuyerEnabled) 'metal_buyer',

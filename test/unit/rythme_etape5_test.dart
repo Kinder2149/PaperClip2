@@ -278,7 +278,13 @@ void main() {
       expect(etat.isEndingDue, isFalse);
       final relance = await fermerEtRouvrir(etat, horloge, const Duration(hours: 11));
       expect(relance.marketManager.isMetalDepleted, isTrue);
+      // Les derniers messages, sautés pendant l'absence, sont lus avant la fin.
+      expect(relance.isEndingDue, isFalse);
+      for (var s = 0; s < 60 && !relance.isEndingDue; s++) {
+        relance.tick(elapsedSeconds: 1);
+      }
       expect(relance.isEndingDue, isTrue);
+      expect(relance.storyMessage, storyMessages.last.text);
       etat.dispose();
       relance.dispose();
     });

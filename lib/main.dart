@@ -10,6 +10,7 @@ import './screens/bootstrap_screen.dart';
 // Imports des modèles et services
 import './models/game_state.dart';
 import './models/event_system.dart';
+import 'package:paperclip2/constants/game_config.dart';
 import './services/background_music.dart';
 import './services/audio/flutter_game_audio_facade.dart';
 import './services/theme_service.dart';
@@ -125,7 +126,7 @@ void main() async {
     
     // Log de démarrage propre
     appLogger.info('Application démarrée', code: 'app_start', ctx: {
-      'version': '2.3.0',
+      'version': GameConstants.APP_VERSION,
       'environment': kReleaseMode ? 'production' : 'debug',
     });
     final _functionsApiBase = dotenv.env['FUNCTIONS_API_BASE'] ?? '';

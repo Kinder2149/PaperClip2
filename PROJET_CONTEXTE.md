@@ -15,9 +15,9 @@
 STATUT DU PROJET : En production
 MISSION : Refonte ClipFactory — En cours
 REPRISE
-  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites (tests automatiques, captures et parties simulées, non essayées sur téléphone)
-  Reste : la vérification finale, puis la documentation, la fusion et la publication (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
-  Prochaine action : vérification finale de la refonte par une session neuve
+  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites ; première vérification finale passée, ses défauts corrigés (2 bloquants, 7 gênants, 8 mineurs ; version 3.0.0, code 20) ; tout est vérifié par tests automatiques, captures et parties simulées, non essayé sur téléphone
+  Reste : la seconde vérification finale, puis la documentation, la fusion et la publication (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
+  Prochaine action : seconde vérification finale de la refonte par une session neuve
   Branche : claude/gracious-hopper-87kqvv (Kinder2149/PaperClip2)
   Date : 2026-12-31
 SERVICES : section 2
@@ -99,7 +99,7 @@ PaperClip2/
 │   └── domain/, presentation/, core/, utils/
 ├── functions/             # Backend Firebase Functions (TypeScript) : src/index.ts, GET/PUT/DELETE /enterprise/:uid
 ├── test/
-│   ├── unit/              # Un fichier par étape de la refonte, parcours_complet_test.dart, simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
+│   ├── unit/              # Un fichier par étape de la refonte, parcours_complet_test.dart, corrections_test.dart (un groupe par défaut de la vérification), simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
 │   └── persistence/       # Tests HTTP multi-appareils
 └── PROJET_CONTEXTE.md     # Ce fichier
 ```

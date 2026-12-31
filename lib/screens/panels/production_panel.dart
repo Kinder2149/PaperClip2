@@ -4,6 +4,7 @@ import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
+import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/constants/story_texts.dart';
 import 'package:paperclip2/screens/ending_screen.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
@@ -151,6 +152,16 @@ class _MetalPurchase extends StatelessWidget {
         price: GameFormat.money(g.metalLotPrice),
       ),
     );
+    if (context.select<GameState, bool>((g) => g.needsRescueMetal)) {
+      return Padding(
+        padding: EdgeInsets.only(top: gap),
+        child: BuyButton(
+          icon: Icons.recycling,
+          label: RescueTexts.button(GameFormat.upToOneDecimal(GameConstants.RESCUE_METAL)),
+          onPressed: () => context.read<GameState>().takeRescueMetal(),
+        ),
+      );
+    }
     if (view.over || (!view.visible && !view.depleted)) return const SizedBox.shrink();
     return Padding(
       padding: EdgeInsets.only(top: gap),

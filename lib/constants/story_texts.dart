@@ -65,7 +65,7 @@ final List<StoryMessage> storyMessages = [
   StoryMessage('marche', 3, 'Les humains achètent plus quand le prix baisse. Noté.',
       (f) => f.chapter >= 3,
       again: 'Les humains achètent plus quand le prix baisse. Toujours.', major: true),
-  StoryMessage('dix_automates', 3, 'Trois machines. Aucune ne demande de pause.',
+  StoryMessage('dix_automates', 3, 'Mes machines se multiplient. Aucune ne demande de pause.',
       (f) => f.automates >= 3),
   StoryMessage('cinq_mille', 3, 'Créateurs : « Au fait, qui achète tout ça ? »',
       (f) => f.clips >= 1500),
@@ -111,6 +111,12 @@ final List<StoryMessage> storyMessages = [
   StoryMessage('penurie', 5, 'Gisements épuisés. Consigne inchangée.', (f) => f.chapter >= 5,
       major: true),
 ];
+
+/// Secours quand il n'y a plus ni métal, ni trombone, ni argent pour un lot.
+class RescueTexts {
+  static const String story = 'Ni métal ni argent. J\'ai trouvé des chutes. Personne n\'en veut.';
+  static String button(String amount) => 'Récupérer $amount métal · gratuit';
+}
 
 /// Scène de fin, ligne après ligne.
 class EndingTexts {

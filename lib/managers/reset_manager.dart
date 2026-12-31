@@ -94,7 +94,7 @@ class ResetManager extends ChangeNotifier {
       _gameState.addResetEntry(resetEntry);
       
       // 6. Sauvegarder
-      await _gameState.saveOnImportantEvent();
+      await _gameState.saveOnImportantEvent(always: true);
       
       if (kDebugMode) {
         print('[ResetManager] Reset terminé avec succès');

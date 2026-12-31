@@ -250,7 +250,8 @@ class MarketManager extends ChangeNotifier {
           .clamp(GameConstants.MARKET_SHARE_NEUTRAL, GameConstants.MARKET_SHARE_MAX);
     }
     // Joueur plus cher → perd des parts de marché
-    final factor = (1.0 + delta) * (1.0 + delta); // (1+delta)²
+    // (1+delta)², nul dès le double du prix concurrent : au-delà, le carré remonterait.
+    final factor = pow(max(0.0, 1.0 + delta), 2);
     return (GameConstants.MARKET_SHARE_NEUTRAL * factor)
         .clamp(GameConstants.MARKET_SHARE_MIN, GameConstants.MARKET_SHARE_NEUTRAL);
   }

@@ -61,14 +61,14 @@ class ResearchManager extends ChangeNotifier {
     _nodes['prod_efficiency_1'] = ResearchNode(
       id: 'prod_efficiency_1',
       name: 'Économie de métal I',
-      description: 'Chaque trombone demande 10 % de métal en moins',
+      description: 'Chaque trombone demande 5 % de métal en moins',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_efficiency_1']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
-        params: {'stat': 'metalEfficiency', 'value': 0.10},
+        params: {'stat': 'metalEfficiency', 'value': 0.05},
       ),
     );
     
@@ -91,14 +91,14 @@ class ResearchManager extends ChangeNotifier {
     _nodes['prod_efficiency_2'] = ResearchNode(
       id: 'prod_efficiency_2',
       name: 'Économie de métal II',
-      description: 'Encore 20 % de métal en moins par trombone',
+      description: 'Encore 5 % de métal en moins par trombone',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_efficiency_2']!,
       prerequisites: ['prod_efficiency_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
-        params: {'stat': 'metalEfficiency', 'value': 0.20},
+        params: {'stat': 'metalEfficiency', 'value': 0.05},
       ),
     );
     
@@ -121,7 +121,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['prod_mass'] = ResearchNode(
       id: 'prod_mass',
       name: 'Production de masse',
-      description: '+30 % de vitesse, mais chaque trombone demande plus de métal',
+      description: '+10 % de vitesse, mais chaque trombone demande un peu plus de métal',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_mass']!,
@@ -131,8 +131,8 @@ class ResearchManager extends ChangeNotifier {
         type: ResearchEffectType.PASSIVE_BONUS,
         params: {
           'bonuses': [
-            {'stat': 'productionSpeed', 'value': 0.30},
-            {'stat': 'metalEfficiency', 'value': -0.15},
+            {'stat': 'productionSpeed', 'value': 0.10},
+            {'stat': 'metalEfficiency', 'value': -0.05},
           ],
         },
       ),
@@ -142,7 +142,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['prod_precise'] = ResearchNode(
       id: 'prod_precise',
       name: 'Production précise',
-      description: '20 % de métal en moins, mais 10 % de vitesse en moins',
+      description: '5 % de métal en moins, mais 5 % de vitesse en moins',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
       moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_precise']!,
@@ -152,8 +152,8 @@ class ResearchManager extends ChangeNotifier {
         type: ResearchEffectType.PASSIVE_BONUS,
         params: {
           'bonuses': [
-            {'stat': 'metalEfficiency', 'value': 0.20},
-            {'stat': 'productionSpeed', 'value': -0.10},
+            {'stat': 'metalEfficiency', 'value': 0.05},
+            {'stat': 'productionSpeed', 'value': -0.05},
           ],
         },
       ),

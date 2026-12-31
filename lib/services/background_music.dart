@@ -1,75 +1,65 @@
+import 'dart:async';
+
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Service de musique de fond avec logs complètement mutés
 class BackgroundMusicService {
-  late final AudioPlayer _audioPlayer;
-  bool _isPlaying = false;
-  bool _initOk = false;
+  AudioPlayer? _audioPlayer;
+  Future<void>? _preparation;
   
   // Clé pour stocker l'état du son par partie dans les préférences
   static const String _gameMusicStatePrefix = 'game_music_state_';
 
-  Future<void> initialize() async {
+  /// Une seule préparation, même demandée par plusieurs écrans.
+  Future<void> initialize() => _preparation ??= _prepare();
+
+  Future<void> _prepare() async {
+    final player = AudioPlayer(
+      // Désactiver tous les logs internes de just_audio
+      audioPipeline: AudioPipeline(
+        androidAudioEffects: [],
+      ),
+    );
     try {
-      // Créer AudioPlayer avec logs mutés
-      _audioPlayer = AudioPlayer(
-        // Désactiver tous les logs internes de just_audio
-        audioPipeline: AudioPipeline(
-          androidAudioEffects: [],
-        ),
-      );
-      
-      await _audioPlayer.setAsset('assets/audio/screenmusic.wav');
-      await _audioPlayer.setLoopMode(LoopMode.one);
-      _initOk = true;
+      await player.setAsset('assets/audio/screenmusic.wav');
+      await player.setLoopMode(LoopMode.one);
+      _audioPlayer = player;
     } catch (e) {
-      // Silencieux - pas de log pour les erreurs audio
-      _initOk = false;
+      // Silencieux - pas de log pour les erreurs audio ; un autre essai reste possible.
+      _preparation = null;
     }
   }
 
   Future<void> play() async {
-    if (!_isPlaying) {
-      if (!_initOk) {
-        return;
-      }
-      try {
-        await _audioPlayer.play();
-        _isPlaying = true;
-      } catch (e) {
-        // Silencieux - pas de log
-        _isPlaying = false;
-      }
-    }
+    final player = _audioPlayer;
+    if (player == null || player.playing) return;
+    // En boucle, la lecture ne « finit » jamais : ne pas l'attendre.
+    unawaited(player.play().catchError((_) {}));
   }
 
   Future<void> pause() async {
-    if (_isPlaying) {
-      try {
-        await _audioPlayer.pause();
-        _isPlaying = false;
-      } catch (e) {
-        // Silencieux
-      }
-    }
-  }
-
-  bool get isPlaying => _isPlaying;
-
-  void dispose() {
     try {
-      _audioPlayer.dispose();
+      await _audioPlayer?.pause();
     } catch (e) {
       // Silencieux
     }
   }
+
+  /// Ce que fait vraiment le lecteur.
+  bool get isPlaying => _audioPlayer?.playing ?? false;
+
+  void dispose() {
+    _audioPlayer?.dispose();
+    _audioPlayer = null;
+    _preparation = null;
+  }
   
   // Méthode pour définir directement l'état de lecture
   Future<void> setPlayingState(bool playing) async {
-    if (playing && !_isPlaying) {
+    if (playing && !isPlaying) {
       await play();
-    } else if (!playing && _isPlaying) {
+    } else if (!playing && isPlaying) {
       await pause();
     }
     // Si l'état actuel correspond déjà à l'état demandé, ne rien faire

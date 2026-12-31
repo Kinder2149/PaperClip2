@@ -164,17 +164,9 @@ class LocalSaveGameManager {
       // Filtrer les clés avec le préfixe de métadonnées
       final metadataKeys = allKeys.where((key) => key.startsWith(_metadataPrefix)).toList();
       
-      // (logs verbeux supprimés)
-      
-      // Limiter le nombre de clés à traiter si trop nombreuses (protection contre les bugs mémoire)
-      final keysToProcess = metadataKeys.length > 50 ? metadataKeys.sublist(0, 50) : metadataKeys;
-      
-      if (keysToProcess.length < metadataKeys.length) {
-        _logger.warn('Trop de sauvegardes, traitement limité à ${keysToProcess.length} sauvegardes sur ${metadataKeys.length}');
-      }
-      
-      // Traiter chaque clé de métadonnées
-      for (final key in keysToProcess) {
+      // Toutes, sans limite : une clé ignorée ne serait jamais nettoyée, et ce
+      // pourrait être la partie elle-même.
+      for (final key in metadataKeys) {
         try {
           final String? jsonData = _prefs.getString(key);
           if (jsonData != null) {

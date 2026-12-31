@@ -1,13 +1,18 @@
 // Téléphone et service en ligne de remplacement, pour les essais de sauvegarde.
+// ignore_for_file: depend_on_referenced_packages
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:firebase_auth_platform_interface/firebase_auth_platform_interface.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_core_platform_interface/test.dart';
+import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 import 'package:paperclip2/services/cloud/cloud_persistence_port.dart';
 import 'package:paperclip2/services/cloud/models/cloud_world_detail.dart';
 import 'package:paperclip2/services/persistence/game_persistence_orchestrator.dart';
 import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-// ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 class Coupure implements Exception {}
@@ -188,4 +193,170 @@ class FauxServiceEnLigne implements CloudPersistencePort {
     _reseau();
     emplacement = null;
   }
+}
+
+/// Compte de connexion de remplacement : aucun vrai service n'est joint.
+class FauxCompte extends FirebaseAuthPlatform {
+  final _changements = StreamController<UserPlatform?>.broadcast();
+  UserPlatform? _utilisateur;
+  int suppressions = 0;
+
+  /// Vrai : Google demande de se reconnecter avant de supprimer le compte.
+  bool refuseSuppression = false;
+
+  FauxCompte._();
+
+  static FauxCompte? _seul;
+
+  /// À appeler au début du test. Personne n'est connecté.
+  static Future<FauxCompte> installer({bool connecte = false}) async {
+    if (_seul == null) {
+      setupFirebaseCoreMocks();
+      await Firebase.initializeApp();
+      FirebaseAuthPlatform.instance = _seul = FauxCompte._();
+    }
+    _seul!
+      ..suppressions = 0
+      ..refuseSuppression = false
+      .._utilisateur = connecte ? _FauxUtilisateur(_seul!) : null;
+    return _seul!;
+  }
+
+  void connecter() {
+    _utilisateur = _FauxUtilisateur(this);
+    _changements.add(_utilisateur);
+  }
+
+  @override
+  FirebaseAuthPlatform delegateFor({required FirebaseApp app}) => this;
+
+  @override
+  FirebaseAuthPlatform setInitialValues({PigeonUserDetails? currentUser, String? languageCode}) => this;
+
+  @override
+  UserPlatform? get currentUser => _utilisateur;
+
+  @override
+  Stream<UserPlatform?> authStateChanges() => _changements.stream;
+
+  @override
+  Future<void> signOut() async {
+    _utilisateur = null;
+    _changements.add(null);
+  }
+}
+
+class _FauxMultiFactor extends MultiFactorPlatform {
+  _FauxMultiFactor(super.auth);
+}
+
+class _FauxUtilisateur extends UserPlatform {
+  final FauxCompte _compte;
+
+  _FauxUtilisateur(this._compte)
+      : super(
+          _compte,
+          _FauxMultiFactor(_compte),
+          PigeonUserDetails(
+            userInfo: PigeonUserInfo(uid: 'compte-test', isAnonymous: false, isEmailVerified: true),
+            providerData: [],
+          ),
+        );
+
+  @override
+  Future<void> delete() async {
+    if (_compte.refuseSuppression) throw StateError('requires-recent-login');
+    _compte
+      ..suppressions += 1
+      .._utilisateur = null;
+  }
+}
+
+/// Lecteur audio de remplacement : comme le vrai, une lecture en boucle ne
+/// « finit » jamais.
+class FauxLecteurs extends JustAudioPlatform {
+  final List<FauxLecteur> crees = [];
+
+  @override
+  Future<AudioPlayerPlatform> init(InitRequest request) async {
+    final lecteur = FauxLecteur(request.id);
+    crees.add(lecteur);
+    return lecteur;
+  }
+
+  @override
+  Future<DisposePlayerResponse> disposePlayer(DisposePlayerRequest request) async =>
+      DisposePlayerResponse();
+
+  bool get onEntendLaMusique => crees.any((l) => l.joue);
+}
+
+class FauxLecteur extends AudioPlayerPlatform {
+  bool joue = false;
+  Completer<PlayResponse>? _lecture;
+  final _evenements = StreamController<PlaybackEventMessage>.broadcast();
+
+  FauxLecteur(super.id);
+
+  @override
+  Stream<PlaybackEventMessage> get playbackEventMessageStream => _evenements.stream;
+
+  @override
+  Future<LoadResponse> load(LoadRequest request) async {
+    const duree = Duration(minutes: 1);
+    _evenements.add(PlaybackEventMessage(
+      processingState: ProcessingStateMessage.ready,
+      updateTime: DateTime.now(),
+      updatePosition: Duration.zero,
+      bufferedPosition: duree,
+      duration: duree,
+      icyMetadata: null,
+      currentIndex: 0,
+      androidAudioSessionId: null,
+    ));
+    return LoadResponse(duration: duree);
+  }
+
+  @override
+  Future<PlayResponse> play(PlayRequest request) {
+    joue = true;
+    return (_lecture = Completer<PlayResponse>()).future;
+  }
+
+  @override
+  Future<PauseResponse> pause(PauseRequest request) async {
+    joue = false;
+    _lecture?.complete(PlayResponse());
+    _lecture = null;
+    return PauseResponse();
+  }
+
+  @override
+  Future<DisposeResponse> dispose(DisposeRequest request) async {
+    joue = false;
+    return DisposeResponse();
+  }
+
+  @override
+  Future<SetVolumeResponse> setVolume(SetVolumeRequest request) async => SetVolumeResponse();
+  @override
+  Future<SetSpeedResponse> setSpeed(SetSpeedRequest request) async => SetSpeedResponse();
+  @override
+  Future<SetPitchResponse> setPitch(SetPitchRequest request) async => SetPitchResponse();
+  @override
+  Future<SetSkipSilenceResponse> setSkipSilence(SetSkipSilenceRequest request) async =>
+      SetSkipSilenceResponse();
+  @override
+  Future<SetLoopModeResponse> setLoopMode(SetLoopModeRequest request) async => SetLoopModeResponse();
+  @override
+  Future<SetShuffleModeResponse> setShuffleMode(SetShuffleModeRequest request) async =>
+      SetShuffleModeResponse();
+  @override
+  Future<SetAndroidAudioAttributesResponse> setAndroidAudioAttributes(
+          SetAndroidAudioAttributesRequest request) async =>
+      SetAndroidAudioAttributesResponse();
+  @override
+  Future<SetPreferredPeakBitRateResponse> setPreferredPeakBitRate(
+          SetPreferredPeakBitRateRequest request) async =>
+      SetPreferredPeakBitRateResponse();
 }

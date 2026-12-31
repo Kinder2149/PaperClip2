@@ -263,7 +263,9 @@ class GameRuntimeCoordinator {
           final sw = Stopwatch()..start();
           RuntimeMetrics.recordAutosaveTriggered();
           unawaited(
-            GamePersistenceOrchestrator.instance.saveOnImportantEvent(_gameState).then((_) {
+            GamePersistenceOrchestrator.instance
+                .saveOnImportantEvent(_gameState, always: event.data['always'] == true)
+                .then((_) {
               sw.stop();
               final dur = sw.elapsedMilliseconds;
               RuntimeMetrics.recordAutosaveCompleted(durationMs: dur, success: true);

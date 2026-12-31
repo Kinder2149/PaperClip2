@@ -9,6 +9,8 @@ import 'package:paperclip2/widgets/layout/app_scaffold.dart';
 import '../models/event_system.dart';
 import '../services/theme_service.dart';
 import '../services/background_music.dart';
+import '../services/notification_manager.dart';
+import '../services/offline_progress_service.dart' show OfflineProgressResult;
 import 'package:paperclip2/services/runtime/runtime_actions.dart';
 import '../widgets/indicators/notification_widgets.dart';
 import '../widgets/dialogs/offline_progress_dialog.dart';
@@ -35,6 +37,8 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   BackgroundMusicService? _backgroundMusicService;
+  /// Messages à montrer, l'un après l'autre.
+  final ValueNotifier<List<GameNotification>> _messages = ValueNotifier(const []);
   bool _endingOpen = false;
   bool _oldGameOpen = false;
 
@@ -42,6 +46,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    NotificationManager.instance.gameScreen = _showMessage;
     
     // Configurer le callback pour afficher la notification offline
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -53,7 +58,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           // Seuil minimum: 60 secondes d'absence
           if (result.absenceDuration.inSeconds >= 60) {
             if (!mounted) return;
-            OfflineProgressDialog.show(context, result);
+            _showAbsence(result);
           }
         });
       } catch (_) {}
@@ -69,10 +74,33 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _backgroundMusicService ??= context.read<BackgroundMusicService>();
   }
 
+  /// Les messages de l'IA attendent que le bilan d'absence soit fermé.
+  Future<void> _showAbsence(OfflineProgressResult result) async {
+    final game = context.read<GameState>()..isStoryHidden = true;
+    try {
+      await OfflineProgressDialog.show(context, result);
+    } finally {
+      game.isStoryHidden = false;
+    }
+  }
+
+  bool _showMessage(GameNotification message) {
+    // Une autre page est ouverte par-dessus : le message s'affiche là-bas.
+    if (!mounted || !(ModalRoute.of(context)?.secondaryAnimation?.isDismissed ?? true)) {
+      return false;
+    }
+    if (_messages.value.every((m) => m.message != message.message)) {
+      _messages.value = [..._messages.value, message];
+    }
+    return true;
+  }
+
   Future<void> _playBackgroundMusic() async {
     final backgroundMusicService = context.read<BackgroundMusicService>();
+    final enterpriseName = context.read<GameState>().enterpriseName;
     await backgroundMusicService.initialize();
-    await backgroundMusicService.play();
+    // Coupée par le joueur, elle le reste.
+    if (mounted) await backgroundMusicService.loadGameMusicState(enterpriseName);
   }
 
   @override
@@ -84,7 +112,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _backgroundMusicService?.dispose();
+    final manager = NotificationManager.instance;
+    if (manager.gameScreen == _showMessage) manager.gameScreen = null;
+    _messages.dispose();
+    // Mise en pause seulement : le lecteur resservira en revenant dans le jeu.
+    _backgroundMusicService?.pause();
     super.dispose();
   }
 
@@ -125,9 +157,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _announceLock(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    // Réponse à un appui : devant les messages en attente, à la place de la précédente.
+    _messages.value = [
+      GameNotification(
+        message: message,
+        level: NotificationLevel.INFO,
+        duration: const Duration(seconds: 3),
+      ),
+      ..._messages.value.where((m) => m.message != message),
+    ];
   }
 
   Widget _buildTab(int index) {
@@ -161,8 +199,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       duration: const Duration(seconds: 2),
       data: ThemeService().getGameTheme(GameTone.forMood(mood)),
       // Builder : les réglages ouverts depuis la barre héritent du thème.
-      child: Builder(
-        builder: (context) {
+      // Messager à part : un message resté d'un autre écran ne couvre pas le jeu.
+      child: ScaffoldMessenger(
+        child: Builder(builder: (context) {
           return AppScaffold(
             onBadgePressed: _openProgression,
             body: Column(
@@ -173,18 +212,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   child: Stack(
                     children: [
                       _buildTab(index),
-                      Consumer<EventManager>(
-                        builder: (context, eventManager, _) {
-                          final notification = eventManager.notificationStream.value;
-                          if (notification == null) return const SizedBox.shrink();
-                          return AnimatedNotificationOverlay(
-                            event: notification,
-                            onDismiss: () {
-                              eventManager.notificationStream.value = null;
-                            },
-                          );
-                        },
-                      ),
+                      // Sous les sous-onglets des Améliorations.
+                      _Announcements(_messages, top: index == 2 ? 58 : 10),
                     ],
                   ),
                 ),
@@ -205,7 +234,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               ],
             ),
           );
-        },
+        }),
       ),
     );
   }
@@ -220,6 +249,71 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 }
 
 typedef _Locks = ({bool market, bool upgrades});
+
+/// Annonces du jeu, une seule à la fois : les événements, puis les messages.
+class _Announcements extends StatelessWidget {
+  final ValueNotifier<List<GameNotification>> messages;
+  final double top;
+
+  const _Announcements(this.messages, {required this.top});
+
+  @override
+  Widget build(BuildContext context) {
+    final events = context.read<EventManager>().notificationStream;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([events, messages]),
+        builder: (context, _) {
+          final event = events.value;
+          final message = messages.value.firstOrNull;
+          if (event == null && message == null) return const SizedBox.shrink();
+          // La clé donne à chaque annonce son propre bandeau, ouvert de zéro.
+          return Stack(
+            children: [
+              if (event != null)
+                AnimatedNotificationOverlay(
+                  key: ValueKey(event.id),
+                  event: event,
+                  top: top,
+                  onDismiss: () {
+                    if (events.value == event) events.value = null;
+                  },
+                )
+              else
+                AnimatedNotificationOverlay(
+                  key: ObjectKey(message),
+                  event: _asEvent(message!),
+                  top: top,
+                  duration: message.duration,
+                  onDismiss: () =>
+                      messages.value = messages.value.where((m) => m != message).toList(),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Première ligne en titre, le reste en dessous.
+  static NotificationEvent _asEvent(GameNotification message) {
+    final lines = message.message.split('\n');
+    final (priority, icon) = switch (message.level) {
+      NotificationLevel.ERROR => (NotificationPriority.CRITICAL, Icons.error_outline),
+      NotificationLevel.WARNING => (NotificationPriority.HIGH, Icons.warning_amber),
+      NotificationLevel.SUCCESS => (NotificationPriority.MEDIUM, Icons.check_circle_outline),
+      NotificationLevel.INFO => (NotificationPriority.MEDIUM, Icons.info_outline),
+    };
+    return NotificationEvent(
+      title: lines.first,
+      description: lines.skip(1).join(' '),
+      icon: icon,
+      priority: priority,
+      type: EventType.INFO,
+    );
+  }
+}
 
 /// Recherches et agents.
 class _UpgradesTab extends StatelessWidget {

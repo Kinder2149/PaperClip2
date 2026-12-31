@@ -9,6 +9,9 @@ import 'package:paperclip2/screens/profile_screen.dart';
 import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
 import 'package:paperclip2/services/auth/firebase_auth_service.dart';
 import 'package:paperclip2/widgets/save_button.dart';
+import 'package:paperclip2/services/app_bootstrap_controller.dart';
+import 'package:paperclip2/services/google/google_bootstrap.dart';
+import 'package:paperclip2/services/notification_manager.dart';
 
 // Bottom sheet Paramètres réutilisable pour l'interface principale
 Future<void> showSettingsBottomSheet(BuildContext context) async {
@@ -136,7 +139,21 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
                     builder: (context, snapshot) {
                       final isConnected = FirebaseAuthService.instance.currentUser != null;
                       
-                      if (!isConnected) return const SizedBox.shrink();
+                      if (!isConnected) {
+                        return Card(
+                          elevation: 0,
+                          color: Colors.deepPurple[50],
+                          child: ListTile(
+                            leading: const Icon(Icons.login, color: Colors.deepPurple),
+                            title: const Text(
+                              'Se connecter avec Google',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: const Text('Pour retrouver ton entreprise sur un autre téléphone'),
+                            onTap: () => _signInWithGoogle(context),
+                          ),
+                        );
+                      }
                       
                       return Column(
                         children: [
@@ -211,6 +228,28 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
   );
 }
 
+Future<void> _signInWithGoogle(BuildContext context) async {
+  final bootstrap = context.read<AppBootstrapController>();
+  final google = context.read<GoogleServicesBundle>();
+  Navigator.pop(context);
+  try {
+    await bootstrap.requestGoogleSignIn();
+  } catch (_) {
+    NotificationManager.instance.showNotification(
+      message: 'La connexion à Google n\'a pas abouti. Réessaie.',
+      level: NotificationLevel.WARNING,
+    );
+    return;
+  }
+  try {
+    await google.identity.signIn();
+  } catch (_) {} // Facultatif : ne sert qu'à l'affichage du profil.
+  NotificationManager.instance.showNotification(
+    message: 'Connecté avec Google',
+    level: NotificationLevel.SUCCESS,
+  );
+}
+
 class _MusicSwitch extends StatefulWidget {
   final String enterpriseName;
 
@@ -238,6 +277,7 @@ class _MusicSwitchState extends State<_MusicSwitch> {
 }
 
 void _showNewGameConfirmation(BuildContext context) {
+  final enterpriseName = context.read<GameState>().enterpriseName;
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
@@ -248,14 +288,15 @@ void _showNewGameConfirmation(BuildContext context) {
           Text('Nouvelle partie'),
         ],
       ),
-      content: const Column(
+      content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Veux-tu vraiment créer une nouvelle partie ?'),
-          SizedBox(height: 8),
+          const Text('Veux-tu vraiment créer une nouvelle partie ?'),
+          const SizedBox(height: 8),
           Text(
-            'La progression actuelle sera perdue si elle n\'est pas sauvegardée.',
-            style: TextStyle(fontStyle: FontStyle.italic, color: Colors.red),
+            'Ta nouvelle entreprise remplacera « $enterpriseName ». '
+            'Rien n\'est effacé avant ta confirmation à l\'écran suivant.',
+            style: const TextStyle(fontStyle: FontStyle.italic, color: Colors.red),
           ),
         ],
       ),
@@ -269,7 +310,7 @@ void _showNewGameConfirmation(BuildContext context) {
             Navigator.pop(context); // ferme le dialogue
             Navigator.pop(context); // ferme la bottom sheet
             Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (context) => const WelcomeScreen()),
+              MaterialPageRoute(builder: (context) => const WelcomeScreen(startOver: true)),
               (route) => false,
             );
           },
