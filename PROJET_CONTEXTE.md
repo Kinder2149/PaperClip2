@@ -5,7 +5,7 @@
 > Toute décision technique qui contredit ce fichier est interdite.
 
 **Famille** : Perso
-**Dernière mise à jour** : 2026-12-30
+**Dernière mise à jour** : 2026-12-31
 
 ---
 
@@ -179,6 +179,18 @@ Démarrage → BootstrapScreen → AppBootstrapController
 | 2026-04 | loadGameByIdAndStartAutoSave(id) vs loadEnterpriseAndStartAutoSave() | Évite le deadlock enterpriseId==null |
 | 2026-08-06 | Imports internes en style absolu (`package:paperclip2/...`) | Convention Dart/Flutter officielle, cohérence du projet (52 fichiers absolus vs 96 relatifs avant uniformisation) |
 | 2026-08-06 | Interrupteurs Sons et Notifications retirés du panel Paramètres | Aucun service réel activable derrière (`playSfx()` stub no-op, `NotificationManager` sans notion ON/OFF) — à réintroduire si ces services sont construits un jour |
+| 2026-12-31 | Le joueur est l'IA ; sa seule consigne est de fabriquer des trombones | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | Histoire en cinq chapitres (consigne, autonomie, marché, optimisation, pénurie), en messages courts en haut de l'écran | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | Fin provisoire à la pénurie : « Métal détecté : partout », puis « La suite dans les prochaines versions » | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | Prestige à la fin seulement : une nouvelle version de l'IA repart avec des bonus | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | Première partie de 3 à 5 jours ; les absences comptent plus de 2 heures (limite fixée par simulation) | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | « Métal restant sur Terre » visible dès l'ouverture du Marché | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | Trois onglets : Production au départ, Marché au chapitre 3, Améliorations (recherches et agents) au chapitre 4. Statistiques et progression derrière le badge de niveau, paramètres derrière la roue dentée | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | Design de la maquette : barre violette, cartes pastel, « Produire » en bleu et toujours visible sur Production, achats en vert ; couleurs qui s'éteignent jusqu'à un écran sombre à la pénurie | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | Joueurs actuels : nouvelle partie, bonus calculé comme un prestige avec un minimum pour tous, bonus déjà gagnés conservés, ancienne partie archivée (pas effacée, plus jouable), message au premier lancement | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | Un seul système d'améliorations : l'arbre de recherche, avec la Réputation en plus | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | Les huit problèmes graves de l'audit et la latence à l'achat d'un automate sont corrigés ; code inutile retiré en dernier | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2026-12-31 | Hors de cette version : récupération du métal déjà transformé, succès et classements Google Play, tout nouveau paquet | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
 
 ---
 
@@ -221,6 +233,22 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
 4. Onboarding utilisateur — tutoriel première utilisation
 5. Rafraîchir `graphify-out/` (`graphify .`) — le graphe actuel date du 2026-08-05, avant l'uniformisation des imports du 2026-08-06 ; ses "God Nodes" montrent encore `../../constants/game_config.dart` (32 edges) et `package:paperclip2/constants/game_config.dart` (16 edges) comme deux nœuds séparés, résidu de l'ancien mélange relatif/absolu.
 6. Traiter ou supprimer les fichiers morts hors `lib/` signalés en session du 2026-08-06 : `constants/game_config.dart` et `game_state.dart` dupliqués à la racine du projet (hors scope de cette session-là, jamais rouverts depuis).
+
+### Refonte ClipFactory : plan (PROPOSÉ le 2026-12-31, pas encore validé par Kinder)
+
+> Ne démarre pas tant que « Sécuriser les comptes de test » n'est pas validée. Une étape par session neuve. Rien n'est publié avant la fin des sept étapes.
+
+| N° | Étape | Niveau de modèle | Critères visibles |
+|---|---|---|---|
+| 1 | Réparer les règles | fort | un nouveau joueur gagne de l'argent dès ses premiers trombones ; l'achat d'un automate s'affiche aussitôt ; baisser le prix fait vendre plus ; les annonces de niveau apparaissent ; un achat ne perd jamais de métal ; une nouvelle entreprise repart de zéro ; la sauvegarde périodique reprend après un rechargement |
+| 2 | Écran Production et trois onglets | moyen | le jeu s'ouvre sur Production ; « Produire » reste visible ; métal et automates s'achètent sur le même écran ; Marché et Améliorations montrent un cadenas et leur condition ; l'écran correspond à la maquette |
+| 3 | Marché et Améliorations | fort | la jauge de métal et le prix sont dans Marché ; recherches, Réputation et agents sont dans Améliorations ; aucun bouton ne mène à un écran absent |
+| 4 | Histoire | fort | l'IA parle au début ; chaque chapitre a son message et ouvre son contenu ; elle réagit à 50 %, 25 % et 10 % de métal ; les couleurs s'éteignent ; la scène de fin s'affiche, puis propose la nouvelle version |
+| 5 | Rythme | fort | la simulation de parties complètes donne 3 à 5 jours ; premier automate en une à deux minutes ; Marché ouvert dans le premier quart d'heure ; une nuit d'absence rapporte ; la partie suivante est plus rapide |
+| 6 | Joueurs actuels | fort | une ancienne partie ouvre le nouveau jeu avec le message et le bonus, donné une seule fois ; l'ancienne partie est archivée ; elle ne revient pas par la sauvegarde en ligne |
+| 7 | Ménage | moyen | le code jamais utilisé est retiré ; tous les parcours des étapes 1 à 6 marchent encore ; le nombre de services restants est annoncé |
+
+Ensuite : vérification finale par une session neuve, documentation, fusion sur accord écrit de Kinder, paquet construit sur le PC fixe sans réglages de développement, test interne Play Store par Kinder, puis sa validation écrite.
 
 ### Publication de ClipFactory : marche à suivre (écrite le 2026-12-29)
 
