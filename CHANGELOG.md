@@ -6,6 +6,7 @@
 
 | Date | Type | Description |
 | --- | --- | --- |
+| 2026-12-31 | 2.3.0 en production | Dit par Kinder ; branche Android 16 fusionnée dans main. Reste : changer les mots de passe de test exposés (geste de Kinder) |
 | 2026-12-30 | Version 2.3.0, paquet signé produit | Paquet 2.3.0 (19), cible Android 16, signature identique à `paperclip2-upload.pem` (Flutter 3.41.4) ; version de livraison ouverte sur émulateur et partie lancée ; non envoyé à Google |
 | 2026-12-30 | Version 2.3.0, paquet signé non produit | Construction avec le Flutter 3.41.4 (le 3.50.1 refuse Gradle 8.7) jusqu'à la signature, refusée : le nom de clé saisi n'existe pas dans le fichier de clés |
 | 2026-12-29 | Version 2.3.0 (code 19) | Numéro monté pour publier les changements d'avril à août ; construction réparée (Java imposé retiré) ; cible Android 16 vérifiée sur un paquet d'essai ; non publiée |

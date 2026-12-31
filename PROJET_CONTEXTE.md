@@ -15,11 +15,11 @@
 STATUT DU PROJET : En production
 MISSION : Sécuriser les comptes de test — En attente de ton test
 REPRISE
-  Fait : paquet 2.3.0 (19) signé avec la clé d'envoi, Android 16, produit et vérifié sur le PC fixe le 2026-12-30 (mission « Mise à jour Play Store », V:\DEV\PROJETS\Methode\MISSION_MAJ_PLAY_STORE.md). Sur émulateur, le jeu s'ouvre et une partie locale se lance, sans plantage.
-  Reste : Kinder envoie en test interne puis en production (section 9, F6 et F7). Non testés : reprise d'une partie 2.2.0, connexion Google, sauvegarde en ligne. Le paquet embarque un .env en APP_ENV=development et DEBUG_MODE=true. Toujours ouvert : mots de passe de test exposés à changer puis validation par Kinder ; succès et classements Play Games à tester.
-  Prochaine action : test interne par Kinder (F6)
-  Branche : claude/mise-a-niveau-android-16 (à fusionner dans main après accord de Kinder), dépôt Kinder2149/PaperClip2
-  Date : 2026-12-30
+  Fait : 2.3.0 en production sur le Play Store (dit par Kinder le 2026-12-31) ; branche Android 16 fusionnée dans main
+  Reste : Kinder change les mots de passe de test exposés, puis valide la mission. Non vérifiés : succès et classements Play Games. À savoir : le paquet construit le 2026-12-30 embarquait un .env en mode développement
+  Prochaine action : Kinder change les mots de passe de test exposés
+  Branche : main (Kinder2149/PaperClip2)
+  Date : 2026-12-31
 SERVICES : section 2
 IDÉES PARQUÉES :
   - Google Play Games (achievements, leaderboards) à tester en production
@@ -214,7 +214,7 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
 
 > Missions à venir, numérotées dans l'ordre où elles passeront.
 
-1. Cibler Android 16 (API 36) pour pouvoir publier à nouveau (problème de règles Google Play) — Paquet prêt le 2026-12-30, envoi à faire par Kinder. 
+1. Cibler Android 16 (API 36) pour pouvoir publier à nouveau (problème de règles Google Play) — Fait : 2.3.0 en production (dit par Kinder le 2026-12-31). 
    Détail : Play Console, constat du 2026-11-28 : « L'appli doit cibler Android 16 (niveau d'API 36) ou une version ultérieure » ; avertissement du 21/07/2026, appliqué le 31/08/2026 ; les mises à jour avec ce problème sont refusées ; publication par Kinder ; constat du 2026-11-30 : aucun code dans cette branche, le code suit la version de Flutter qui vise déjà l'API 36 sur le PC fixe (recompilation non essayée)
 2. Google Play Games achievements/leaderboards — tester en production
 3. Build release (APK signé) — préparation Google Play Store
