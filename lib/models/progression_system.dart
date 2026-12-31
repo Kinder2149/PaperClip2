@@ -1001,14 +1001,12 @@ class GameFeatureUnlocker {
   final Map<UnlockableFeature, int> _featureLevelRequirements = {
     // Phase d'Introduction (1-5)
     UnlockableFeature.MANUAL_PRODUCTION: 1,    // Production de base
-    UnlockableFeature.METAL_PURCHASE: 2,       // Achat de métal au niveau 2
-    UnlockableFeature.AUTOCLIPPERS: 3,         // Autoclippers au niveau 3
+    UnlockableFeature.METAL_PURCHASE: GameConstants.METAL_PURCHASE_UNLOCK_LEVEL,
+    UnlockableFeature.AUTOCLIPPERS: GameConstants.AUTOCLIPPERS_UNLOCK_LEVEL,
     // Les ventes sont actives dès le niveau 1 (désactivables via l'UI).
     UnlockableFeature.MARKET_SALES: 1,
-    // L'accès à l'onglet Marché (analyses) est un déblocage UX au niveau 5.
-    UnlockableFeature.MARKET_SCREEN: 5,
-    // Les améliorations sont débloquées au niveau 7.
-    UnlockableFeature.UPGRADES: 7,
+    UnlockableFeature.MARKET_SCREEN: GameConstants.MARKET_UNLOCK_LEVEL,
+    UnlockableFeature.UPGRADES: GameConstants.UPGRADES_UNLOCK_LEVEL,
 
     // Phase de Développement (6-15)
   };

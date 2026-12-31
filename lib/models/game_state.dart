@@ -266,6 +266,26 @@ class GameState extends ChangeNotifier implements DomainPorts {
 
   bool get autoSellEnabled => _marketManager.autoSellEnabled;
 
+  // Ouverture des onglets et des achats. Les niveaux sont dans GameConstants.
+
+  /// La vente automatique coupée ne se réactive que dans le Marché : il reste
+  /// ouvert dans ce cas, pour ne jamais bloquer une partie.
+  bool get isMarketUnlocked =>
+      _levelSystem.level >= GameConstants.MARKET_UNLOCK_LEVEL || !autoSellEnabled;
+
+  bool get isUpgradesUnlocked => _levelSystem.level >= GameConstants.UPGRADES_UNLOCK_LEVEL;
+
+  /// Dès le niveau prévu, ou plus tôt si le joueur peut payer ou manque de métal.
+  bool get isMetalPurchaseVisible =>
+      _levelSystem.level >= GameConstants.METAL_PURCHASE_UNLOCK_LEVEL ||
+      _playerManager.money >= GameConstants.METAL_PACK_AMOUNT * effectiveMetalUnitPrice ||
+      _playerManager.metal < GameConstants.METAL_PACK_AMOUNT / 5;
+
+  bool get areAutoclippersVisible =>
+      _levelSystem.level >= GameConstants.AUTOCLIPPERS_UNLOCK_LEVEL ||
+      _playerManager.autoClipperCount > 0 ||
+      _playerManager.money >= effectiveAutoclipperCost;
+
   void setAutoSellEnabled(bool value) {
     _marketManager.autoSellEnabled = value;
     notifyListeners();

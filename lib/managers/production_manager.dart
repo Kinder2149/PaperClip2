@@ -116,6 +116,9 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
     _lastUpdateTime = _clock.now();
   }
 
+  /// Métal consommé par un trombone, bonus compris.
+  double get metalPerPaperclip => _metalPerPaperclip();
+
   double _metalPerPaperclip() {
     // Bonus efficacité : recherche + upgrade (combinaison multiplicative)
     final researchEfficiency = _researchManager.getResearchBonus('metalEfficiency');

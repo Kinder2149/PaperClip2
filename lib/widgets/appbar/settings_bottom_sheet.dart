@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
+import 'package:paperclip2/constants/game_config.dart';
+import 'package:paperclip2/services/background_music.dart';
 import 'package:paperclip2/screens/welcome_screen.dart';
 import 'package:paperclip2/screens/profile_screen.dart';
 import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
@@ -56,6 +58,8 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
                     ),
                   ),
                   const Divider(),
+                  _MusicSwitch(enterpriseName: gameState.enterpriseName),
+                  const SizedBox(height: 8),
                   Card(
                     elevation: 0,
                     color: Colors.grey[50],
@@ -171,6 +175,16 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
                       title: const Text('Informations'),
                       children: [
                         ListTile(
+                          leading: const Icon(Icons.business_outlined),
+                          title: const Text('Entreprise'),
+                          subtitle: Text([
+                            gameState.enterpriseName,
+                            if (gameState.enterpriseCreatedAt != null)
+                              'créée le ${gameState.enterpriseCreatedAt!.toString().split(' ')[0]}',
+                            if (gameState.enterpriseId != null) 'ID ${gameState.enterpriseId}',
+                          ].join('\n')),
+                        ),
+                        ListTile(
                           leading: const Icon(Icons.timer_outlined),
                           title: const Text('Temps de jeu'),
                           subtitle: Text(gameState.formattedPlayTime),
@@ -179,6 +193,10 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
                           leading: const Icon(Icons.stars_outlined),
                           title: const Text('Niveau'),
                           subtitle: Text('${gameState.level.level}'),
+                        ),
+                        const ListTile(
+                          leading: Icon(Icons.info),
+                          title: Text('Version ${GameConstants.APP_VERSION}'),
                         ),
                       ],
                     ),
@@ -191,6 +209,32 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
       ),
     ),
   );
+}
+
+class _MusicSwitch extends StatefulWidget {
+  final String enterpriseName;
+
+  const _MusicSwitch({required this.enterpriseName});
+
+  @override
+  State<_MusicSwitch> createState() => _MusicSwitchState();
+}
+
+class _MusicSwitchState extends State<_MusicSwitch> {
+  @override
+  Widget build(BuildContext context) {
+    final music = context.read<BackgroundMusicService>();
+    return SwitchListTile(
+      secondary: Icon(music.isPlaying ? Icons.volume_up : Icons.volume_off),
+      title: const Text('Musique'),
+      value: music.isPlaying,
+      onChanged: (value) async {
+        await music.setPlayingState(value);
+        await music.saveGameMusicState(widget.enterpriseName, value);
+        if (mounted) setState(() {});
+      },
+    );
+  }
 }
 
 void _showNewGameConfirmation(BuildContext context) {

@@ -188,7 +188,7 @@ void main() {
       );
       expect(valeurAffichee(tester, 'Fonds disponibles'), '0.00 €');
 
-      await tester.tap(find.text('Créer un trombone'));
+      await tester.tap(find.text('Produire'));
       etat.tick(elapsedSeconds: 1);
       await tester.pump();
 
@@ -218,13 +218,13 @@ void main() {
         if (e.type == GameEventType.autoclipperPurchased) achats.add(e);
       });
       await afficher(tester, etat, const ProductionPanel());
-      expect(valeurAffichee(tester, 'Autoclippers'), '0');
+      expect(find.text('Automates : 0'), findsOneWidget);
 
-      await tester.tap(find.text('Acheter Autoclipper (15 €)'));
+      await tester.tap(find.textContaining('Acheter un automate · 15,00'));
       await tester.pump();
 
-      expect(valeurAffichee(tester, 'Autoclippers'), '1');
-      expect(find.text('Acheter Autoclipper (17 €)'), findsOneWidget);
+      expect(find.text('Automates : 1'), findsOneWidget);
+      expect(find.textContaining('Acheter un automate · 17,25'), findsOneWidget);
       // C'est cet événement qui déclenche la sauvegarde : une fois par achat.
       expect(achats, hasLength(1));
       etat.dispose();
@@ -589,7 +589,7 @@ void main() {
       await afficher(tester, etat, const ProductionPanel(), messages: messages);
       expect(find.textContaining('métal sur Terre'), findsNothing);
 
-      await tester.tap(find.textContaining('Acheter Métal'));
+      await tester.tap(find.textContaining('Acheter 100 métal'));
       await tester.pump();
       expect(find.textContaining('métal sur Terre'), findsNWidgets(2));
 

@@ -6,6 +6,7 @@
 
 | Date | Type | Description |
 | --- | --- | --- |
+| 2026-12-31 | Refonte ClipFactory, étape 2 | Écran Production conforme à la maquette et trois onglets (Production, Marché au niveau 5, Améliorations au niveau 7, recherches et agents) ; « Produire » toujours visible ; tableau de bord retiré ; progression et statistiques derrière le badge de niveau, réglages derrière la roue dentée ; prestige proposé seulement quand le métal mondial est épuisé ; tests dans test/unit/ecran_etape2_test.dart ; non publiée |
 | 2026-12-31 | Refonte ClipFactory, étape 1 | Règles réparées : vente automatique active dès le départ, achat d'automate affiché aussitôt, prix qui agit sur les ventes, annonces de niveau rétablies, métal acheté jamais perdu, nouvelle entreprise vraiment à zéro (le prestige garde ses bonus), sauvegarde périodique relancée après un rechargement, épuisement du métal mondial annoncé ; tests dans test/unit/regles_etape1_test.dart ; non publiée |
 | 2026-12-31 | 2.3.0 en production | Dit par Kinder ; branche Android 16 fusionnée dans main. Reste : changer les mots de passe de test exposés (geste de Kinder) |
 | 2026-12-30 | Version 2.3.0, paquet signé produit | Paquet 2.3.0 (19), cible Android 16, signature identique à `paperclip2-upload.pem` (Flutter 3.41.4) ; version de livraison ouverte sur émulateur et partie lancée ; non envoyé à Google |

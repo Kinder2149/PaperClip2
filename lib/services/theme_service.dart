@@ -166,6 +166,51 @@ class ThemeService extends ChangeNotifier {
     );
   }
   
+  /// Thème de l'écran de jeu (maquette). Les couleurs sombres viendront avec
+  /// l'histoire.
+  ThemeData getGameTheme() {
+    final base = getLightTheme();
+    // Textes de boutons et d'onglets sans l'espacement large du reste de l'appli.
+    final labels = base.textTheme.copyWith(
+      labelLarge: base.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500, letterSpacing: 0),
+      labelMedium: base.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w500, letterSpacing: 0),
+    );
+    return base.copyWith(
+      textTheme: labels,
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(textStyle: labels.labelLarge?.copyWith(inherit: true)),
+      ),
+      colorScheme: base.colorScheme.copyWith(
+        primary: PaperclipColors.gameBar,
+        secondaryContainer: PaperclipColors.navIndicator,
+        onSecondaryContainer: PaperclipColors.gameText,
+      ),
+      scaffoldBackgroundColor: PaperclipColors.gameBackground,
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: PaperclipColors.gameBar,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(
+          fontFamily: PaperclipTypography.fontFamily,
+          fontSize: 18,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        height: 74,
+        backgroundColor: PaperclipColors.navBackground,
+        indicatorColor: PaperclipColors.navIndicator,
+        elevation: 0,
+      ),
+      tabBarTheme: base.tabBarTheme.copyWith(
+        labelColor: PaperclipColors.gameBar,
+        indicatorColor: PaperclipColors.gameBar,
+        unselectedLabelColor: PaperclipColors.gameTextSoft,
+        dividerColor: Colors.transparent,
+      ),
+    );
+  }
+
   ThemeData getDarkTheme() {
     final colorScheme = ColorScheme.dark(
       primary: PaperclipColors.electricCyan,

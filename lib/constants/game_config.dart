@@ -9,6 +9,9 @@ class GameConstants {
   // SECTION: VERSION ET MÉTADONNÉES
   //======================================================================
   static const String VERSION = '1.0.3';
+  /// Version affichée au joueur, identique à celle de pubspec.yaml.
+  // ignore: constant_identifier_names
+  static const String APP_VERSION = '2.3.0';
   static const String AUTHOR = 'Kinder2149';
   static const String LAST_UPDATE = '25/02/2025';
   static const String APP_NAME = 'PaperClip2';
@@ -152,8 +155,14 @@ class GameConstants {
   static const double METAL_AUTO_BUY_PRICE_MAX = 0.40;
 
   // Niveaux de déblocage
-  static const int MARKET_UNLOCK_LEVEL = 3; // Niveau requis pour débloquer le marché
-  static const int UPGRADES_UNLOCK_LEVEL = 5; // Niveau requis pour débloquer les améliorations
+  // Niveaux d'ouverture : source unique, à régler ici (LevelSystem, annonces,
+  // écran Production et onglets lisent ces valeurs).
+  // ignore: constant_identifier_names
+  static const int METAL_PURCHASE_UNLOCK_LEVEL = 2;
+  // ignore: constant_identifier_names
+  static const int AUTOCLIPPERS_UNLOCK_LEVEL = 3;
+  static const int MARKET_UNLOCK_LEVEL = 5; // Onglet Marché
+  static const int UPGRADES_UNLOCK_LEVEL = 7; // Onglet Améliorations
   
   // Marché et progression (DEFAULT_MARKET_SATURATION défini dans la section MARCHÉ ET VENTE)
   static const double BASE_DIFFICULTY = 1.0; // Difficulté de base

@@ -29,9 +29,14 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
             children: [
               _buildHeader(gameState),
               DesignTokens.sectionGap,
-              _buildLifetimeStats(gameState),
+              _buildLevel(gameState),
               DesignTokens.sectionGap,
-              _buildResetSection(gameState),
+              _buildLifetimeStats(gameState),
+              // Le prestige n'est proposé qu'à la fin : métal mondial épuisé.
+              if (gameState.marketManager.isMetalDepleted) ...[
+                DesignTokens.sectionGap,
+                _buildResetSection(gameState),
+              ],
             ],
           ),
         );
@@ -55,6 +60,30 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
           color: Colors.purple,
         ),
       ],
+    );
+  }
+
+  Widget _buildLevel(GameState gameState) {
+    final level = gameState.levelSystem;
+    return Card(
+      child: Padding(
+        padding: DesignTokens.cardPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionTitle(emoji: '⭐', title: 'Niveau ${level.level}'),
+            DesignTokens.sectionGap,
+            LinearProgressIndicator(
+              value: level.experienceProgress.clamp(0.0, 1.0),
+              minHeight: 10,
+              borderRadius: BorderRadius.circular(5),
+            ),
+            DesignTokens.smallGap,
+            Text('Expérience : ${level.experience.toStringAsFixed(0)} / '
+                '${level.experienceForNextLevel.toStringAsFixed(0)}'),
+          ],
+        ),
+      ),
     );
   }
 

@@ -101,6 +101,26 @@ class PaperclipColors {
   static const Color shadow = Color(0x1A000000); // 10% noir
   static const Color shadowDark = Color(0x33000000); // 20% noir
   
+  // ==================== ÉCRAN DE JEU (maquette 2026-12-31) ====================
+
+  static const Color gameBar = Color(0xFF673AB7);
+  static const Color gameBadge = Color(0xFF4527A0);
+  static const Color gameRingTrack = Color(0xFF8E6AC8);
+  static const Color gameRing = Color(0xFF66BB6A);
+  static const Color gameBackground = Color(0xFFFAFAFA);
+  static const Color gameText = Color(0xFF1C1B1F);
+  static const Color gameTextSoft = Color(0xFF5F5B66);
+  static const Color cardTotal = Color(0xFFE1BEE7);
+  static const Color cardStock = Color(0xFFBBDEFB);
+  static const Color cardMetal = Color(0xFFECECEC);
+  static const Color cardMoney = Color(0xFFC8E6C9);
+  static const Color cardAutomates = Color(0xFFFFE0B2);
+  static const Color actionProduce = Color(0xFF1976D2);
+  static const Color actionBuy = Color(0xFF2E7D32);
+  static const Color navBackground = Color(0xFFF1ECF4);
+  static const Color navIndicator = Color(0xFFD9C8F5);
+  static const Color alertText = Color(0xFFC62828);
+
   // ==================== HELPERS ====================
   
   /// Retourne la couleur pour une ressource donnée

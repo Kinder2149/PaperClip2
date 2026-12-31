@@ -132,10 +132,10 @@ class ProgressionRulesService {
       UiElement.priceChart: level >= GameConstants.MARKET_UNLOCK_LEVEL,
       UiElement.marketInfo: level >= GameConstants.MARKET_UNLOCK_LEVEL,
 
-      UiElement.metalPurchaseButton: level >= 2,
+      UiElement.metalPurchaseButton: level >= GameConstants.METAL_PURCHASE_UNLOCK_LEVEL,
 
-      UiElement.autoclippersSection: level >= 3,
-      UiElement.autoClipperCountSection: level >= 3,
+      UiElement.autoclippersSection: level >= GameConstants.AUTOCLIPPERS_UNLOCK_LEVEL,
+      UiElement.autoClipperCountSection: level >= GameConstants.AUTOCLIPPERS_UNLOCK_LEVEL,
 
       UiElement.productionStats: level >= 2,
       UiElement.efficiencyDisplay: level >= 3,

@@ -1,0 +1,112 @@
+// Montage du vrai écran principal pour les tests, avec la police d'Android.
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperclip2/controllers/game_session_controller.dart';
+import 'package:paperclip2/models/event_system.dart' show EventManager;
+import 'package:paperclip2/models/game_state.dart';
+import 'package:paperclip2/screens/main_screen.dart';
+import 'package:paperclip2/services/background_music.dart';
+import 'package:paperclip2/services/game_runtime_coordinator.dart';
+import 'package:paperclip2/services/lifecycle/app_lifecycle_handler.dart';
+import 'package:paperclip2/services/runtime/runtime_actions.dart';
+import 'package:provider/provider.dart';
+
+/// Polices fournies avec Flutter : la police factice des tests est bien plus
+/// large que celle d'Android.
+Future<void> _chargerPolices() async {
+  final dossier = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
+  Future<void> charger(String famille, List<String> fichiers) async {
+    final chargeur = FontLoader(famille);
+    for (final fichier in fichiers) {
+      final octets = File('$dossier/$fichier').readAsBytesSync();
+      chargeur.addFont(Future.value(ByteData.sublistView(octets)));
+    }
+    await chargeur.load();
+  }
+
+  await charger('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']);
+  await charger('MaterialIcons', ['MaterialIcons-Regular.otf']);
+}
+
+/// Redessine après une modification faite directement dans le jeu.
+Future<void> rafraichir(WidgetTester tester, GameState etat) async {
+  etat.tick(elapsedSeconds: 0);
+  await tester.pump();
+}
+
+void monterAuNiveau(GameState etat, int niveau) {
+  while (etat.levelSystem.level < niveau) {
+    etat.levelSystem.addExperience(20);
+  }
+}
+
+/// Pas de lecteur audio dans les tests.
+class _MusiqueMuette extends BackgroundMusicService {
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> play() async {}
+
+  @override
+  void dispose() {}
+}
+
+class JeuAffiche {
+  final GameState etat;
+  final GameSessionController session;
+
+  JeuAffiche(this.etat, this.session);
+
+  Future<void> fermer(WidgetTester tester) async {
+    session.stopSession();
+    await tester.pumpWidget(const SizedBox());
+    // Le bonus d'expérience des niveaux multiples de 5 dure cinq minutes : on le
+    // laisse finir avant de détruire la partie.
+    await tester.pump(const Duration(minutes: 10));
+    session.dispose();
+    etat.dispose();
+    await tester.pump(const Duration(minutes: 1));
+  }
+}
+
+Future<JeuAffiche> ouvrirEcranPrincipal(
+  WidgetTester tester, {
+  GameState? partie,
+  Size taille = const Size(412, 915),
+  GlobalKey? capture,
+}) async {
+  Provider.debugCheckInvalidValueType = null;
+  await tester.runAsync(_chargerPolices);
+  tester.view.physicalSize = taille;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+
+  final etat = partie ?? GameState();
+  if (partie == null) await etat.createNewEnterprise('Usine Test');
+  final session = GameSessionController(etat);
+  final runtime = GameRuntimeCoordinator(
+    gameState: etat,
+    lifecycleHandler: AppLifecycleHandler(onLifecycleSave: ({required String reason}) async {}),
+    autoSaveService: etat.autoSaveService,
+    gameSessionController: session,
+  );
+  await tester.pumpWidget(RepaintBoundary(
+    key: capture,
+    child: MultiProvider(
+      providers: [
+        ChangeNotifierProvider<GameState>.value(value: etat),
+        Provider<GameRuntimeCoordinator>.value(value: runtime),
+        Provider<RuntimeActions>(create: (_) => RuntimeActions(runtimeCoordinator: runtime)),
+        Provider<BackgroundMusicService>.value(value: _MusiqueMuette()),
+        ChangeNotifierProvider<EventManager>.value(value: EventManager.instance),
+      ],
+      child: const MaterialApp(debugShowCheckedModeBanner: false, home: MainScreen()),
+    ),
+  ));
+  await tester.pump(const Duration(seconds: 1));
+  return JeuAffiche(etat, session);
+}
