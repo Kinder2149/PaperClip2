@@ -72,37 +72,6 @@ class NotificationEvent {
 
 }
 
-/// Classe représentant un événement du jeu
-class GameEvent {
-  final EventType type;
-  final String title;
-  final String description;
-  final EventImportance importance;
-  final DateTime timestamp;
-  final Map<String, dynamic> data;
-
-  GameEvent({
-    required this.type,
-    required this.title,
-    required this.description,
-    this.importance = EventImportance.LOW,
-    Map<String, dynamic>? data,
-  })
-      : timestamp = DateTime.now(),
-        this.data = data ?? {};
-
-  Map<String, dynamic> toJson() =>
-      {
-        'type': type.index,
-        'title': title,
-        'description': description,
-        'importance': importance.index,
-        'timestamp': timestamp.toIso8601String(),
-        'data': data,
-      };
-
-}
-
 /// Gestionnaire principal des événements
 class EventManager extends ChangeNotifier {
   static final EventManager _instance = EventManager._internal();

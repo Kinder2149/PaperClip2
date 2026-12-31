@@ -137,41 +137,6 @@ class DailyXPBonus {
   }
 }
 
-/// Système de missions (OFFICIELLEMENT EN PAUSE — Option A)
-///
-/// Contexte : ce système existe dans le codebase mais n'est pas actif au runtime.
-/// - `MissionSystem.initialize()` n'est pas appelé.
-/// - Aucun callback n'est branché.
-/// - Aucun flux gameplay n'envoie d'événements vers `updateMissions`.
-/// - Le timer de refresh n'est donc pas démarré.
-///
-/// Objectif : conserver cette implémentation comme "future feature" sans l'intégrer.
-class Mission {
-  final String id;
-  final String title;
-  final String description;
-  final MissionType type;
-  final double target;
-  final double experienceReward;
-  double progress = 0;
-
-  Mission({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.type,
-    required this.target,
-    required this.experienceReward,
-  });
-
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'progress': progress,
-  };
-
-}
-
 /// Système de niveaux
 class LevelSystem with ChangeNotifier {
   double _experience = 0;

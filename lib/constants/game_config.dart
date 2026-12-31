@@ -11,46 +11,16 @@ class GameConstants {
   /// Version affichée au joueur, identique à celle de pubspec.yaml.
   // ignore: constant_identifier_names
   static const String APP_VERSION = '2.3.0';
-  static const String AUTHOR = 'Kinder2149';
-  static const String LAST_UPDATE = '25/02/2025';
-  static const String APP_NAME = 'PaperClip2';
-  static const String APP_TITLE = 'ClipFactory Empire';
-  static const int CURRENT_BUILD_NUMBER = 3;  // Ajouté depuis UpdateManager
 
-  //======================================================================
-  // SECTION: TEXTE D'INTERFACE
-  //======================================================================
-  static const String DEFAULT_GAME_NAME_PREFIX = 'Partie';
-  static const String INTRO_TITLE_1 = "INITIALISATION";
-  static const String INTRO_TITLE_2 = "PRODUCTION";
-  static const String INTRO_TITLE_3 = "OPTIMISATION";
-  static const String INTRO_AUDIO_PATH = "assets/audio/screenmusic.wav";
-
-  //======================================================================
-  // SECTION: SAUVEGARDE ET STOCKAGE
-  //======================================================================
-  // Clés de sauvegarde
-  static const String SAVE_KEY = 'paperclip_game_save';
-  static const String SAVE_DIR_KEY = 'paperclip_save_directory';
-  static const String SAVE_PREFIX = StorageKeys.legacySavePrefix;      // Depuis StorageConstants
-  static const String BACKUP_PREFIX = StorageKeys.legacyBackupPrefix;   // Depuis StorageConstants
   static const String CURRENT_SAVE_FORMAT_VERSION = '2.0';  // Depuis StorageConstants
-  static const int MAX_BACKUPS = 3;                        // Depuis StorageConstants
   static const String BACKUP_DELIMITER = StorageKeys.backupDelimiter;        // Depuis StorageConstants
   // Rétention backups (Phase 4)
   static const int BACKUP_RETENTION_MAX = 10;              // N = 10 backups par enterpriseId
   static const Duration BACKUP_RETENTION_TTL = Duration(days: 30); // TTL = 30 jours
-  // Limite d'entreprises (Phase 1.3)
-  static const int MAX_WORLDS = 10;                        // Nombre maximum d'entreprises créables par utilisateur
   static const int MAX_STORAGE_SIZE = 50 * 1024 * 1024;    // Depuis AutoSaveService
-  static const Duration MAX_SAVE_AGE = Duration(days: 30); // Depuis AutoSaveService
-  static const int MAX_TOTAL_SAVES = 10;                   // Depuis AutoSaveService
   static const int MAX_FAILED_ATTEMPTS = 3;                // Depuis AutoSaveService
-  static const Duration CLEANUP_INTERVAL = Duration(hours: 24); // Depuis AutoSaveService
   //======================================================================
   static const Duration AUTO_SAVE_INTERVAL = Duration(minutes: 5);    // Unifié depuis AutoSaveService
-  static const Duration MAINTENANCE_INTERVAL = Duration(minutes: 5);  // Unifié depuis GameState
-  static const Duration MARKET_UPDATE_INTERVAL = Duration(seconds: 10); // Unifié depuis GameState
   
   //======================================================================
   // SECTION: MARCHÉ ET VENTE
@@ -74,12 +44,6 @@ class GameConstants {
   static const double MARKETING_BOOST_PER_LEVEL = 0.15;   // Boost de demande par niveau de marketing
   static const int MAX_SALES_HISTORY = 10;                // Nombre maximal d'entrées dans l'historique des ventes
 
-  // --- Anciens paramètres de saturation (conservés pour compatibilité JSON) ---
-  static const double SATURATION_DECAY_RATE = 0.0;        // Désactivé — remplacé par part de marché
-  static const double SATURATION_IMPACT_PER_SALE = 0.0;   // Désactivé
-  static const double MIN_MARKET_SATURATION = 1.0;        // Neutralisé
-  static const double DEFAULT_MARKET_SATURATION = 1.0;    // Neutralisé
-  static const double BASE_DEMAND = WORLD_BASE_DEMAND;    // Alias pour compatibilité
   static const double MAX_PRICE_THRESHOLD = 0.50;         // Conservé pour compatibilité (prix max slider)
   // Ces constantes sont déjà définies dans la section "DURÉES ET INTERVALLES DE TEMPS" ci-dessus
   // static const Duration PRODUCTION_INTERVAL = Duration(seconds: 1);
@@ -99,18 +63,8 @@ class GameConstants {
   static const double METAL_PACK_STORAGE_SHARE = 0.10; // Un lot suit la place : dix achats la remplissent
   // ignore: constant_identifier_names
   static const double STORAGE_PER_AUTOCLIPPER = 3000.0; // Place gagnée avec chaque automate
-  static const double METAL_EFFICIENCY_BASE = 1.0;
-  static const double METAL_EFFICIENCY_INCREMENT = 0.1;
   static const double INITIAL_STORAGE_CAPACITY = 1000.0;
-  static const double BASE_EFFICIENCY = 1.0;
-  static const double RESOURCE_DECAY_RATE = 0.01;
-  
-  // Maintenance et stockage des ressources
-  static const double STORAGE_MAINTENANCE_RATE = 0.01;  // Unifié depuis GameStateResource
-  static const double MIN_METAL_CONSUMPTION = 0.1;      // Unifié depuis GameStateResource
-  
-  // Ces constantes sont déjà définies ailleurs dans le fichier
-  static const double MAINTENANCE_EFFICIENCY_MULTIPLIER = 0.1;
+
   static const double EFFICIENCY_MAX_REDUCTION = 0.85;
   static const double EFFICIENCY_UPGRADE_BASE = 45.0;
   static const double EFFICIENCY_UPGRADE_MULTIPLIER = 0.1;
@@ -136,12 +90,9 @@ class GameConstants {
   static const double STORAGE_UPGRADE_MULTIPLIER = 0.5; // Multiplicateur pour l'amélioration de stockage
   static const double QUALITY_UPGRADE_BASE = 0.1; // Amélioration de base de la qualité
   static const double AUTOMATION_DISCOUNT_BASE = 0.1; // Réduction de base pour l'automatisation
-  static const double STORAGE_MULTIPLIER = 1.2; // Multiplicateur pour l'amélioration de stockage
   static const double BASE_AUTOCLIPPER_PRODUCTION = 1.0; // Production de base des autoclippers
   static const int MAX_EFFICIENCY_LEVEL = 10; // Niveau maximal d'efficacité
   
-  // Améliorations Marché
-  static const double MARKETING_UPGRADE_BONUS = 0.15; // +15% de demande par niveau de marketing (en plus du boost de base si utilisé)
   static const double REPUTATION_BONUS_PER_LEVEL = 0.10; // +10% de réputation par niveau
   static const double REPUTATION_BONUS_CAP = 0.5;        // +50% max
   static const double VOLATILITY_REDUCTION_PER_LEVEL = 0.08; // -8% d'impact de volatilité par niveau
@@ -243,65 +194,29 @@ class GameConstants {
   // ignore: constant_identifier_names
   static const double HERITAGE_BONUS = 0.10;
 
-  // Marché et progression (DEFAULT_MARKET_SATURATION défini dans la section MARCHÉ ET VENTE)
-  static const double BASE_DIFFICULTY = 1.0; // Difficulté de base
-  static const double WARNING_THRESHOLD = 30.0; // Seuil d'avertissement pour les ressources
-  static const double CRITICAL_THRESHOLD = 10.0; // Seuil critique pour les ressources
-  static const double GLOBAL_PROGRESS_TARGET = 100000.0; // Objectif global de progression
-
   //======================================================================
   // SECTION: AMÉLIORATIONS ET BONUS
   //======================================================================
   static const double SPEED_BONUS_PER_LEVEL = 0.2; // Bonus de vitesse par niveau
   static const double BULK_BONUS_PER_LEVEL = 0.35; // Bonus de quantité par niveau
-  
-  // Facteurs de réputation
-  static const double REPUTATION_DECAY_RATE = 0.95;
-  static const double REPUTATION_GROWTH_RATE = 1.01;
-  static const double REPUTATION_PENALTY_RATE = 0.95;
-  static const double REPUTATION_BONUS_RATE = 1.01;
-  static const double MAX_REPUTATION = 2.0;
-  static const double MIN_REPUTATION = 0.1;
-  
+
   // Prix optimaux
   static const double OPTIMAL_PRICE_LOW = 0.25;
   static const double OPTIMAL_PRICE_HIGH = 0.35;
   // Durée déjà définie plus haut
   static const Duration PRODUCTION_INTERVAL = Duration(seconds: 1);
-  static const Duration METAL_PRICE_UPDATE_INTERVAL = Duration(seconds: 6);
-  static const Duration EVENT_MAX_AGE = Duration(days: 1);
   static const Duration OFFLINE_MAX_DURATION = Duration(hours: 12);
   /// Pas de calcul d'une absence.
   // ignore: constant_identifier_names
   static const double OFFLINE_STEP_SECONDS = 10.0;
-  static const Duration GAME_LOOP_INTERVAL = Duration(milliseconds: 100);
-  static const double TICKS_PER_SECOND = 10.0; // 1000ms / 100ms
-  static const double BASE_PRODUCTION_PER_SECOND = 1.0; // 1 trombone par seconde
-  static const double BASE_PRODUCTION_PER_TICK = BASE_PRODUCTION_PER_SECOND / TICKS_PER_SECOND; // 0.1 par tick
-  // Limites système
-  static const int MAX_STORED_EVENTS = 100;
-  static const double MIN_MARKET_SATURATION_LEGACY = 50.0; // Renommé pour éviter le conflit avec la nouvelle constante
-  static const double MAX_MARKET_SATURATION = 150.0;
-  static const double COMPETITION_PRICE_VARIATION = 0.2;
 
-  // Constantes pour les améliorations
-  // STORAGE_UPGRADE_MULTIPLIER déjà défini plus haut (valeur 0.5)
-  // EFFICIENCY_UPGRADE_MULTIPLIER déjà défini plus haut (valeur 0.1)
-  // EFFICIENCY_UPGRADE_BASE déjà défini plus haut
-  static const double BULK_UPGRADE_BASE = 0.25;            
-  static const double MARKETING_UPGRADE_BASE = 0.1;        
-  // QUALITY_UPGRADE_BASE déjà défini plus haut
-  static const double SPEED_UPGRADE_BASE = 0.2;            
   // AUTOMATION_DISCOUNT_BASE déjà défini plus haut (valeur 0.05)
 
   // Niveaux maximum des améliorations
   static const int MAX_STORAGE_LEVEL = 20;
   // MAX_EFFICIENCY_LEVEL déjà défini plus haut
   static const int MAX_BULK_LEVEL = 20;
-  static const int MAX_MARKETING_LEVEL = 20;
 
-  // Bonus quotidiens
-  static const double DAILY_BONUS_AMOUNT = 10.0;
   // REPUTATION_BONUS_RATE déjà défini plus haut
   
   //======================================================================
@@ -390,14 +305,6 @@ enum ExperienceType {
   COMBO_BONUS
 }
 
-enum MissionType {
-  PRODUCE_PAPERCLIPS,
-  SELL_PAPERCLIPS,
-  BUY_AUTOCLIPPERS,
-  UPGRADE_PURCHASE,
-  EARN_MONEY
-}
-
 enum MarketEvent {
   PRICE_WAR,
   DEMAND_SPIKE,
@@ -427,9 +334,6 @@ enum EventImportance {
   final int value;
   const EventImportance(this.value);
 
-  bool operator >=(EventImportance other) {
-    return value >= other.value;
-  }
 }
 
 enum UnlockableFeature {
