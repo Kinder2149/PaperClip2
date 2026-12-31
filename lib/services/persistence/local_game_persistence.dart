@@ -14,8 +14,11 @@ class LocalGamePersistenceService implements GamePersistenceService {
   /// Clé utilisée dans le gameData pour stocker le snapshot sérialisé.
   static const String snapshotKey = 'gameSnapshot';
 
-  // CHANTIER-01: Version 3 pour entreprise unique
-  static const int _latestSupportedSchemaVersion = 3;
+  /// À partir de cette version, la partie vient du nouveau jeu (refonte
+  /// ClipFactory). Les versions publiées avant refusent de la charger.
+  static const int newGameSchemaVersion = 4;
+
+  static const int _latestSupportedSchemaVersion = newGameSchemaVersion;
 
   const LocalGamePersistenceService();
 

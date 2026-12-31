@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/runtime/domain_ports.dart';
 import '../services/persistence/game_snapshot.dart';
 import '../services/persistence/game_persistence_orchestrator.dart';
+import '../services/persistence/local_game_persistence.dart';
 
 import 'package:paperclip2/constants/game_config.dart';
 import '../managers/player_manager.dart';
@@ -19,6 +20,7 @@ import '../managers/research_manager.dart';
 import '../managers/agent_manager.dart';
 import '../managers/reset_manager.dart';
 import 'reset_history_entry.dart';
+import 'old_game_credit.dart';
 import 'statistics_manager.dart';
 import '../models/upgrade.dart';
 
@@ -82,6 +84,9 @@ class GameState extends ChangeNotifier implements DomainPorts {
   // CHANTIER-05 : Historique des resets progression
   List<ResetHistoryEntry> _resetHistory = [];
   int _resetCount = 0;
+
+  /// Ce qu'une partie d'avant la refonte a donné à celle-ci.
+  OldGameCredit? _oldGame;
 
   // Suivi interne du temps de jeu et des compteurs globaux
   DateTime? _lastSaveTime;
@@ -294,6 +299,42 @@ class GameState extends ChangeNotifier implements DomainPorts {
 
   /// Dernier message de l'IA. Une nouvelle version a quelques textes différents.
   String get storyMessage => _story.text(again: _resetCount > 0);
+
+  // ============================================================================
+  // Joueurs d'avant la refonte
+  // ============================================================================
+
+  OldGameCredit? get oldGame => _oldGame;
+
+  /// Bonus dont le joueur n'a pas encore fermé le message.
+  OldGameCredit? get oldGameToAnnounce => _oldGame?.read == false ? _oldGame : null;
+
+  void markOldGameAnnounced() {
+    if (oldGameToAnnounce == null) return;
+    _oldGame = _oldGame!.copyWith(read: true);
+    notifyListeners();
+    saveOnImportantEvent();
+  }
+
+  /// Verse ce que donne une ancienne partie, en retirant ce qui l'a déjà été :
+  /// la même partie peut être retrouvée plusieurs fois sans rien rapporter de plus.
+  void receiveOldGame(OldGameCredit credit, {bool restarted = false}) {
+    final already = _oldGame;
+    final givenAt = already?.givenAt;
+    // Partie continuée sur un téléphone pas encore à jour après le bonus.
+    if (givenAt != null && (credit.playedAt?.isAfter(givenAt) ?? false)) return;
+
+    final total = already?.mergedWith(credit) ??
+        credit.copyWith(givenAt: _clock.now(), restarted: restarted, read: false);
+    _rareResourcesManager
+      ..addQuantum(total.quantum - (already?.quantum ?? 0), source: 'ancienne partie')
+      ..addPointsInnovation(total.points - (already?.points ?? 0), source: 'ancienne partie');
+    _resetCount += total.resets - (already?.resets ?? 0);
+    _researchManager.grantPermanent(total.researches);
+    _agentManager.syncWithResearch();
+    _oldGame = total;
+    notifyListeners();
+  }
 
   /// Couleurs de l'écran : 0 claires, 1 à 4 de plus en plus froides, 5 sombres.
   int get storyMood {
@@ -640,6 +681,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
     _agentManager.reset();
     _resetHistory = [];
     _resetCount = 0;
+    _oldGame = null;
 
     restartStory();
   }
@@ -901,7 +943,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
     final now = _clock.now();
     final metadata = <String, dynamic>{
       'schemaVersion': 1,
-      'snapshotSchemaVersion': 3, // CHANTIER-01: Version 3 pour entreprise unique
+      // Marque du nouveau jeu : toutes les versions d'avant la refonte écrivent 3.
+      'snapshotSchemaVersion': LocalGamePersistenceService.newGameSchemaVersion,
       'enterpriseId': _enterpriseId,
       'storageMode': _storageMode,
       'savedAt': now.toIso8601String(),
@@ -932,6 +975,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
       'resetHistory': _resetHistory.map((e) => e.toJson()).toList(),
       'resetCount': _resetCount,
       'story': _story.toJson(),
+      'oldGame': _oldGame?.toJson(),
       'game': {
         'enterpriseName': _enterpriseName,
       },
@@ -1016,6 +1060,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
           .toList();
     }
     _resetCount = (core['resetCount'] as int?) ?? 0;
+    _oldGame = OldGameCredit.fromJson(core['oldGame']);
 
     final statsCore = snapshot.stats;
     if (statsCore != null) {

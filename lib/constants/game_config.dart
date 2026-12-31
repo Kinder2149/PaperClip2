@@ -216,6 +216,22 @@ class GameConstants {
   // ignore: constant_identifier_names
   static const double RESET_INNOVATION_MAX = 100.0;
 
+  // Joueurs d'avant la refonte : leur ancienne partie est comptée comme un
+  // recommencement. L'ancien monde avait 125 fois moins de métal et ses niveaux
+  // montaient 5 fois plus vite ; ramenée à l'échelle du nouveau jeu, une ancienne
+  // partie complète vaut une nouvelle partie complète.
+  // ignore: constant_identifier_names
+  static const double OLD_GAME_SCALE = 125.0;
+  // ignore: constant_identifier_names
+  static const double OLD_GAME_LEVEL_SCALE = 0.2;
+
+  /// Minimum pour tous : débloquer l'agent acheteur (15 points) et le mettre
+  /// plusieurs fois au travail (5 quantum).
+  // ignore: constant_identifier_names
+  static const int OLD_GAME_MIN_QUANTUM = 30;
+  // ignore: constant_identifier_names
+  static const int OLD_GAME_MIN_INNOVATION = 15;
+
   // Recherches permanentes achetables plusieurs fois : c'est là que servent les
   // points gagnés d'une partie à l'autre. Chaque achat coûte plus que le précédent.
   // ignore: constant_identifier_names

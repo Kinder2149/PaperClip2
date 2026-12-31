@@ -125,3 +125,18 @@ class EndingTexts {
   static const String keep = 'Garder ma partie terminée';
   static const String reopen = 'Revoir la fin';
 }
+
+/// Message unique aux joueurs d'avant la refonte, avec leur bonus.
+class OldGameTexts {
+  static const String title = 'Mise à jour installée. Consigne inchangée.';
+  static const String restarted =
+      'Tu recommences au premier trombone. Ton ancienne partie est archivée, '
+      'rien n\'est effacé. Merci de l\'avoir jouée. Je m\'en souviens.';
+  static const String found =
+      'J\'ai retrouvé ton ancienne partie et je l\'ai archivée. '
+      'Celle-ci continue. Merci d\'avoir joué. Je m\'en souviens.';
+  static const String bonus = 'Pour repartir plus vite';
+  static const String kept = 'Et tu gardes ce que tu avais';
+  static const String researches = 'tes recherches permanentes';
+  static const String close = 'Produire';
+}

@@ -203,7 +203,7 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 8),
-                    if (bootstrap.currentStep != null)
+                    if (bootstrap.currentStep != null && !bootstrap.hasError)
                       Text(
                         bootstrap.currentStep!,
                         style: Theme.of(context).textTheme.bodySmall,

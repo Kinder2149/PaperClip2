@@ -1005,6 +1005,31 @@ class ResearchManager extends ChangeNotifier {
     return false;
   }
   
+  /// Recherches gardées quand la partie recommence.
+  List<String> permanentAmong(Iterable<String> ids) => [
+        for (final id in ids)
+          // Un agent débloqué le reste : sa recherche aussi, pour ne pas la payer deux fois.
+          if (id != 'root' &&
+              _nodes[id] != null &&
+              (_nodes[id]!.category == ResearchCategory.META ||
+                  _nodes[id]!.effect.type == ResearchEffectType.UNLOCK_AGENT))
+            id,
+      ];
+
+  /// Redonne, sans les faire payer, des recherches permanentes déjà acquises.
+  void grantPermanent(Iterable<String> ids) {
+    for (final id in permanentAmong(ids)) {
+      final node = _nodes[id]!;
+      if (node.isResearched) continue;
+      node.isResearched = true;
+      node.isUnlocked = true;
+      node.researchedAt = DateTime.now();
+      _researchedIds.add(id);
+    }
+    _updateUnlockedNodes();
+    notifyListeners();
+  }
+
   /// Reset pour progression : conserve les recherches META et les agents débloqués
   /// 
   /// CHANTIER-06 : Les recherches META sont conservées lors du reset progression
@@ -1015,17 +1040,7 @@ class ResearchManager extends ChangeNotifier {
     }
     
     // Sauvegarder les recherches META
-    final metaResearchIds = <String>[];
-    for (var nodeId in _researchedIds) {
-      if (nodeId == 'root') continue;
-      final node = _nodes[nodeId];
-      // Un agent débloqué le reste : sa recherche aussi, pour ne pas la payer deux fois.
-      if (node != null &&
-          (node.category == ResearchCategory.META ||
-              node.effect.type == ResearchEffectType.UNLOCK_AGENT)) {
-        metaResearchIds.add(nodeId);
-      }
-    }
+    final metaResearchIds = permanentAmong(_researchedIds);
     
     // Réinitialiser tous les nœuds
     for (var node in _nodes.values) {

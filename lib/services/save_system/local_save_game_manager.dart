@@ -102,6 +102,10 @@ class LocalSaveGameManager implements SaveGameManager {
     }
   }
   
+  /// Comme après une fermeture complète de l'application.
+  @visibleForTesting
+  static void resetForTesting() => _instance = null;
+  
   /// Initialise le gestionnaire de sauvegardes
   Future<void> _initialize() async {
     if (_initialized) return;

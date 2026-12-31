@@ -6,6 +6,9 @@ class StorageKeys {
   static const String saveMetadataPrefix = 'save_metadata_';
   static const String saveDataPrefix = 'save_data_';
 
+  /// Hors des préfixes de sauvegarde : ni liste jouable, ni nettoyage automatique.
+  static const String oldGameArchivePrefix = 'old_game_archive_';
+
   static const String backupDelimiter = '_backup_';
 
   static const String notificationsPrefix = 'notifications_';

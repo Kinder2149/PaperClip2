@@ -1,5 +1,6 @@
 // lib/services/persistence/game_persistence_orchestrator.dart
 import 'dart:async';
+import 'dart:convert';
 // Service d'orchestration de la persistance de l'état de jeu.
 //
 // Ce service centralise la logique de sauvegarde/chargement/backup
@@ -9,6 +10,7 @@ import 'dart:async';
 import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/models/save_game.dart';
+import 'package:paperclip2/models/old_game_credit.dart';
 import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
 import 'package:paperclip2/services/cloud/cloud_persistence_port.dart';
 import 'package:paperclip2/services/cloud/cloud_persistence_adapter.dart';
@@ -17,6 +19,8 @@ import 'package:paperclip2/services/auth/firebase_auth_service.dart';
 import 'package:paperclip2/services/persistence/game_persistence_service.dart';
 import 'package:paperclip2/services/persistence/game_snapshot.dart';
 import 'package:paperclip2/services/persistence/local_game_persistence.dart';
+import 'package:paperclip2/services/persistence/old_games.dart';
+import 'package:paperclip2/constants/storage_keys.dart';
 import 'package:paperclip2/services/persistence/snapshot_validator.dart';
 import 'package:paperclip2/services/persistence/sync_result.dart';
 import 'package:paperclip2/services/persistence/sync_state.dart';
@@ -138,18 +142,20 @@ class GamePersistenceOrchestrator {
     _lastImportantEventAtBySlot.clear();
   }
 
+  /// Seule forme de date acceptée par le service en ligne : heure universelle,
+  /// à la milliseconde. Toute autre fait refuser la sauvegarde entière.
+  static String _onlineDate(DateTime date) =>
+      DateTime.fromMillisecondsSinceEpoch(date.millisecondsSinceEpoch, isUtc: true).toIso8601String();
+
   // Assure les champs contractuels requis par le backend et le validateur
   GameSnapshot _normalizeSnapshotContract(GameSnapshot snapshot) {
     final meta = Map<String, dynamic>.from(snapshot.metadata);
-    final nowIso = DateTime.now().toIso8601String();
-    // createdAt: si absent/invalid → fallback savedAt → now
-    final createdAtRaw = meta['createdAt'];
-    if (createdAtRaw is! String || DateTime.tryParse(createdAtRaw) == null) {
-      final savedAt = meta['savedAt'];
-      meta['createdAt'] = (savedAt is String && DateTime.tryParse(savedAt) != null) ? savedAt : nowIso;
-    }
+    // createdAt: si absent/invalide → savedAt → maintenant
+    meta['createdAt'] = _onlineDate(DateTime.tryParse('${meta['createdAt']}') ??
+        DateTime.tryParse('${meta['savedAt']}') ??
+        DateTime.now());
     // lastModified: toujours présent
-    meta['lastModified'] = nowIso;
+    meta['lastModified'] = _onlineDate(DateTime.now());
     // version (contrat): int
     final contractVersion = meta['version'];
     if (contractVersion is! int) {
@@ -231,23 +237,6 @@ class GamePersistenceOrchestrator {
     }
   }
 
-  /// Extrait un GameSnapshot depuis un SaveGame
-  GameSnapshot _extractSnapshot(SaveGame save) {
-    final data = save.gameData;
-    final snapshotKey = LocalGamePersistenceService.snapshotKey;
-    final rawSnapshot = data[snapshotKey];
-    
-    if (rawSnapshot is Map<String, dynamic>) {
-      return GameSnapshot.fromJson(rawSnapshot);
-    } else if (rawSnapshot is Map) {
-      return GameSnapshot.fromJson(Map<String, dynamic>.from(rawSnapshot));
-    } else if (rawSnapshot is String) {
-      return GameSnapshot.fromJsonString(rawSnapshot);
-    }
-    
-    throw StateError('Snapshot format invalide: ${rawSnapshot.runtimeType}');
-  }
-
   // --- Wrappers locaux (unifié, sans SaveManagerAdapter) ---
   Future<List<SaveGameInfo>> _listSavesViaLocalManager() async {
     final mgr = await LocalSaveGameManager.getInstance();
@@ -309,6 +298,9 @@ class GamePersistenceOrchestrator {
   /// Note: cette méthode n'applique rien dans le GameState; elle ne fait qu'assurer
   /// que la sauvegarde principale est saine avant d'entrer dans l'UI.
   Future<void> checkAndRestoreLastSaveFromBackupIfNeeded() async {
+    // Avant toute restauration : aucune copie de l'ancien jeu ne doit revenir.
+    // Un échec arrête le démarrage, avec son explication.
+    await OldGames.convertLocalGames();
     try {
       final lastSave = await _getLastSaveViaLocalManager();
       if (lastSave == null) {
@@ -1198,7 +1190,7 @@ class GamePersistenceOrchestrator {
     return _deleteSaveByIdViaLocalManager(id);
   }
 
-  /// Supprime TOUTES les sauvegardes locales (entreprises + backups).
+  /// Supprime TOUTES les sauvegardes locales (entreprises, backups et archives).
   /// À utiliser lors d'un reset complet — garantit l'absence de résidus
   /// d'anciens formats (ex: saves "monde" migrées avec un UUID différent).
   Future<void> deleteAllLocalSaves() async {
@@ -1208,6 +1200,15 @@ class GamePersistenceOrchestrator {
       try {
         await mgr.deleteSave(meta.id);
       } catch (_) {}
+    }
+    // Ce que la liste ne montre pas : archives d'avant la refonte et restes.
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys()) {
+      if (key.startsWith(StorageKeys.saveDataPrefix) ||
+          key.startsWith(StorageKeys.saveMetadataPrefix) ||
+          key.startsWith(StorageKeys.oldGameArchivePrefix)) {
+        await prefs.remove(key);
+      }
     }
     _logger.info('[DELETE-ALL] Toutes les sauvegardes locales supprimées',
         code: 'delete_all_local', ctx: {'count': metas.length});
@@ -1345,6 +1346,7 @@ class GamePersistenceOrchestrator {
   /// pipeline de chargement que `loadGame`, y compris le traitement snapshot-first
   /// et la migration. Elle évite d'utiliser un nom arbitraire comme clé de lookup.
   Future<void> loadGameById(GameState state, String id, {bool allowRestore = true}) async {
+    await OldGames.convertLocalGames();
     // CORRECTION POST-AUDIT: Matérialisation automatique des mondes cloud-only
     // Vérifier si le monde existe localement avant de tenter le chargement
     final localMeta = await _getSaveMetadataByIdViaLocalManager(id);
@@ -1458,6 +1460,8 @@ class GamePersistenceOrchestrator {
       // CORRECTION CRITIQUE: Fallback cloud si sauvegarde absente localement
       // Scénario: monde créé sur appareil A, login sur appareil B → local vide mais cloud contient le monde
       if (save == null) {
+        // Présente mais illisible : la dernière copie de secours d'abord.
+        if (allowRestore && await _tryRestoreFromBackupsAndLoad(state, id)) return;
         _logger.warn('[LOAD] Sauvegarde locale absente, tentative matérialisation cloud', 
           code: 'load_fallback_cloud', ctx: {'enterpriseId': id});
         
@@ -1684,36 +1688,6 @@ class GamePersistenceOrchestrator {
         if (reason != null) 'reason': reason,
       });
     }
-    // P1-3: Vérifier limite de 10 mondes avant push cloud
-    try {
-      final cloudEntries = await _cloudPort?.listParties() ?? [];
-      final existingWorldIds = cloudEntries.map((e) => e.enterpriseId).toSet();
-      
-      // Si ce monde n'existe pas déjà dans le cloud ET on a déjà 10 mondes
-      if (!existingWorldIds.contains(enterpriseId) && cloudEntries.length >= GameConstants.MAX_WORLDS) {
-        _logger.error('[cloud][error] Limite de ${GameConstants.MAX_WORLDS} mondes atteinte', 
-          code: 'cloud_max_worlds', ctx: {
-          'enterpriseId': enterpriseId,
-          'currentCount': cloudEntries.length,
-        });
-        
-        NotificationManager.instance.showNotification(
-          message: '⚠️ Limite de ${GameConstants.MAX_WORLDS} entreprises atteinte\n'
-                   'Supprime une entreprise existante pour en créer une nouvelle',
-          level: NotificationLevel.ERROR,
-          duration: const Duration(seconds: 7),
-        );
-        
-        throw StateError('MAX_WORLDS_REACHED: Limite de ${GameConstants.MAX_WORLDS} mondes atteinte');
-      }
-    } catch (e) {
-      // Si erreur lors de la vérification, logger mais continuer (ne pas bloquer push)
-      if (e is StateError && e.message.contains('MAX_WORLDS_REACHED')) {
-        rethrow; // Propager l'erreur de limite atteinte
-      }
-      _logger.warn('[cloud][warn] Impossible de vérifier limite mondes: $e', code: 'cloud_limit_check_failed');
-    }
-    
     // P0-1: Vérification stricte uid Firebase - lever exception si manquant
     if (uid.isEmpty) {
       _logger.error('[cloud][error] pushCloudById - uid Firebase manquant', code: 'cloud_no_uid', ctx: {
@@ -1734,8 +1708,6 @@ class GamePersistenceOrchestrator {
       // P0-1: LEVER UNE EXCEPTION au lieu de return silencieux
       throw StateError('UID_REQUIRED: Utilisateur non authentifié (uid Firebase manquant) pour enterpriseId=$enterpriseId');
     }
-    // Construire snapshot normalisé et métadonnées minimales
-    final snap = _normalizeSnapshotContract(state.toSnapshot()).toJson();
     String displayName = state.enterpriseName;
     try {
       final metaLocal = await _getSaveMetadataByIdViaLocalManager(enterpriseId);
@@ -1758,6 +1730,17 @@ class GamePersistenceOrchestrator {
       // NOUVEAU: Retry automatique avec backoff exponentiel
       await _retryWithBackoff(
         operation: () async {
+          final allowed = await _prepareOnlineSlot(
+            port,
+            enterpriseId: enterpriseId,
+            snapshot: state.toSnapshot().toJson(),
+            onOldGame: (credit) async {
+              state.receiveOldGame(credit);
+              await saveGameById(state);
+            },
+          );
+          if (!allowed) return;
+          final snap = _normalizeSnapshotContract(state.toSnapshot()).toJson();
           await port.pushById(enterpriseId: enterpriseId, snapshot: snap, metadata: meta);
         },
         operationName: 'pushCloudById($enterpriseId)',
@@ -1778,13 +1761,43 @@ class GamePersistenceOrchestrator {
       _logger.error('[cloud][error] pushCloudById failed', code: 'cloud_error', ctx: {
         'enterpriseId': enterpriseId,
         'error': e.toString(),
-        'stackTrace': stackTrace.toString().substring(0, 500),
+        'stackTrace': stackTrace.toString().split('\n').take(5).join('\n'),
       });
       try {
         syncState.value = SyncState.error;
       } catch (_) {}
       // Ne pas rethrow pour éviter de crasher l'app
     }
+  }
+
+  /// Regarde l'unique emplacement en ligne avant d'y écrire. Une ancienne partie
+  /// y est d'abord archivée, et ce qu'elle vaut est versé par [onOldGame].
+  /// Faux s'il contient une partie du nouveau jeu plus avancée : elle reste, et
+  /// la prochaine synchronisation décide.
+  Future<bool> _prepareOnlineSlot(
+    CloudPersistencePort port, {
+    required String enterpriseId,
+    required Map<String, dynamic> snapshot,
+    required Future<void> Function(OldGameCredit credit) onOldGame,
+  }) async {
+    final online = await port.pullById(enterpriseId: enterpriseId);
+    if (online == null || online.snapshot.isEmpty) return true;
+    if (OldGames.isOld(online.snapshot)) {
+      await onOldGame(await _archiveOnlineGame(online));
+      return true;
+    }
+    final allowed = OldGames.compareProgress(online.snapshot, snapshot) <= 0;
+    if (!allowed) {
+      _logger.warn('[cloud] Partie en ligne plus avancée, non remplacée', code: 'cloud_kept_ahead', ctx: {
+        'enterpriseId': enterpriseId,
+      });
+    }
+    return allowed;
+  }
+
+  Future<OldGameCredit> _archiveOnlineGame(CloudWorldDetail online) async {
+    await OldGames.archive(online.enterpriseId, jsonEncode(online.snapshot));
+    return OldGames.creditFrom(online.snapshot);
   }
 
   Future<CloudWorldDetail?> pullCloudById({
@@ -1825,7 +1838,8 @@ class GamePersistenceOrchestrator {
   /// 
   /// P0-1: Le paramètre [playerId] est DEPRECATED, il contient uid Firebase
   /// Retourne SyncResult pour permettre feedback utilisateur et retry si nécessaire.
-  Future<SyncResult> onPlayerConnected({required String playerId}) async {
+  /// [state] : la partie en cours, si le joueur se connecte en jouant.
+  Future<SyncResult> onPlayerConnected({required String playerId, GameState? state}) async {
     if (kDebugMode) {
       _logger.info('[PLAYER-CONNECTED] Début synchronisation complète | playerId=$playerId', 
         code: 'player_connected_start');
@@ -1837,7 +1851,7 @@ class GamePersistenceOrchestrator {
         _logger.info('[PLAYER-CONNECTED] Calling syncAllWorldsFromCloud() | playerId=$playerId', 
           code: 'player_connected_sync_call');
       }
-      final syncResult = await syncAllWorldsFromCloud(playerId: playerId);
+      final syncResult = await syncAllWorldsFromCloud(playerId: playerId, state: state);
       
       if (kDebugMode) {
         _logger.info('[PLAYER-CONNECTED] syncAllWorldsFromCloud() returned | result=${syncResult.status} isSuccess=${syncResult.isSuccess}', 
@@ -1880,43 +1894,10 @@ class GamePersistenceOrchestrator {
     required String enterpriseId,
   }) async {
     final port = _cloudPort;
-    if (port == null) return;
+    if (port == null || port is NoopCloudPersistenceAdapter) return;
     
     try {
-      final status = await port.statusById(enterpriseId: enterpriseId);
-      if (!status.exists) return;
-      
-      // Vérifier si cloud plus récent que local
-      final localMeta = await _getSaveMetadataByIdViaLocalManager(enterpriseId);
-      if (localMeta == null) {
-        // Pas de version locale, pull cloud
-        await materializeFromCloud(enterpriseId: enterpriseId);
-        return;
-      }
-      
-      // Comparer timestamps si disponibles
-      if (status.lastSavedAt != null) {
-        final cloudTime = status.lastSavedAt!;
-        final localTime = localMeta.lastModified;
-        
-        if (cloudTime.isAfter(localTime)) {
-          // Cloud plus récent, pull
-          _logger.info('[SYNC] Cloud plus récent, pull automatique', code: 'sync_auto_pull', ctx: {
-            'enterpriseId': enterpriseId,
-            'cloudTime': cloudTime.toIso8601String(),
-            'localTime': localTime.toIso8601String(),
-          });
-          
-          final detail = await port.pullById(enterpriseId: enterpriseId);
-          if (detail != null) {
-            await _importCloudObject(
-              enterpriseId: enterpriseId,
-              obj: detail.snapshot,
-              cloudName: detail.name ?? status.name,
-            );
-          }
-        }
-      }
+      await _syncWithOnlineGame(enterpriseId: enterpriseId, state: state, askPlayer: false);
     } catch (e) {
       _logger.warn('[SYNC] Erreur checkCloudAndPullIfNeeded', code: 'sync_check_error', ctx: {
         'enterpriseId': enterpriseId,
@@ -1946,285 +1927,161 @@ class GamePersistenceOrchestrator {
     );
   }
 
-  /// CORRECTION POST-AUDIT: Synchronisation "cloud always wins" au login.
-  /// Cette méthode remplace l'arbitrage de fraîcheur pour garantir que le cloud
-  /// écrase toujours le local au login, conformément au modèle cloud-first strict.
-  /// 
-  /// Règles:
-  /// - Si cloud existe → TOUJOURS pull (écrase local)
-  /// - Si cloud n'existe pas ET local existe → push local
-  /// - Si ni cloud ni local → noop
-  /// 
-  /// P0-1: Le paramètre [playerId] est DEPRECATED, il contient uid Firebase
-  Future<void> _syncFromCloudAtLogin({
+  /// Met d'accord le téléphone et l'unique emplacement en ligne.
+  ///
+  /// - Une ancienne partie en ligne est archivée, jamais reprise ; ce qu'elle
+  ///   vaut est versé une seule fois à la partie du nouveau jeu.
+  /// - Entre deux parties du nouveau jeu, la plus avancée gagne ; le joueur
+  ///   choisit quand l'avance et la date se contredisent.
+  ///
+  /// [playerId] : identité Firebase, nécessaire pour envoyer.
+  /// [state] : la partie en cours, s'il y en a une.
+  Future<void> _syncWithOnlineGame({
     required String enterpriseId,
     String? playerId,
+    GameState? state,
+    bool askPlayer = true,
   }) async {
     final port = _cloudPort;
-    if (port == null) {
-      return;
-    }
-    
-    // Récupérer le statut et le contenu cloud
-    Map<String, dynamic>? cloudObj;
-    String? cloudName;
-    bool cloudExists = false;
-    CloudStatus? cloudStatus; // P1-4: Déclarer avant try pour accès dans détection conflits
-    
-    try {
-      cloudStatus = await port.statusById(enterpriseId: enterpriseId);
-      cloudExists = cloudStatus.exists;
-      
-      if (cloudExists) {
-        final detail = await port.pullById(enterpriseId: enterpriseId);
-        if (detail != null) {
-          cloudObj = detail.snapshot;
-          cloudName = detail.name ?? cloudStatus.name;
+    if (port == null) return;
+
+    final online = await port.pullById(enterpriseId: enterpriseId);
+    // Relu à chaque fois : la partie peut s'ouvrir pendant que le joueur choisit.
+    GameState? inPlay() => (state?.enterpriseId ?? '').isNotEmpty ? state : null;
+    final local = inPlay()?.toSnapshot().toJson() ?? await _latestLocalGame();
+    final localId = (local?['metadata'] as Map?)?['enterpriseId'] as String?;
+
+    Future<void> keepLocal(OldGameCredit? credit) async {
+      final live = inPlay();
+      if (credit != null) {
+        if (live != null) {
+          live.receiveOldGame(credit);
+        } else {
+          await _storeGame(await OldGames.withCredits(local!, [credit]));
         }
       }
-    } catch (e) {
-      _logger.warn('[SYNC-LOGIN] Erreur récupération cloud', code: 'sync_login_cloud_error', ctx: {
-        'enterpriseId': enterpriseId,
-        'error': e.toString(),
-      });
-      return; // Erreur réseau, skip ce monde
+      if (live != null) await saveGameById(live);
+      if (playerId == null || playerId.isEmpty) return;
+      await pushCloudFromSaveId(enterpriseId: localId!, uid: playerId, reason: 'sync_keep_local');
     }
-    
-    // P1-4: Détection de conflits multi-device
-    // RÈGLE 1: Si cloud existe → vérifier conflit avec local
-    if (cloudExists && cloudObj != null) {
-      final localMeta = await _getSaveMetadataByIdViaLocalManager(enterpriseId);
-      
-      // Si local existe aussi, détecter conflit potentiel
-      if (localMeta != null) {
-        try {
-          // Comparer timestamps pour détecter conflit
-          final cloudTimestamp = cloudStatus?.lastSavedAt;
-          final localTimestamp = localMeta.lastModified;
-          
-          if (cloudTimestamp != null && localTimestamp != null) {
-            final diff = cloudTimestamp.difference(localTimestamp).abs();
-            
-            // P1-4: Si diff > 5 minutes, conflit potentiel multi-device
-            if (diff.inMinutes > 5) {
-              _logger.info('[CONFLICT] Conflit détecté', code: 'conflict_detected', ctx: {
-                'enterpriseId': enterpriseId,
-                'diffMinutes': diff.inMinutes,
-                'cloudTimestamp': cloudTimestamp.toIso8601String(),
-                'localTimestamp': localTimestamp.toIso8601String(),
-              });
-              
-              // Charger snapshot local
-              final localSave = await _loadSaveByIdViaLocalManager(enterpriseId);
-              if (localSave == null) {
-                _logger.warn('[CONFLICT] Local save introuvable, appliquer cloud', code: 'conflict_no_local');
-                await _importCloudObject(
-                  enterpriseId: enterpriseId,
-                  obj: cloudObj,
-                  cloudName: cloudName,
-                );
-                return;
-              }
-              
-              // Extraire snapshots
-              GameSnapshot localSnapshot;
-              GameSnapshot cloudSnapshot;
-              
-              try {
-                localSnapshot = _extractSnapshot(localSave);
-                cloudSnapshot = GameSnapshot.fromJson(cloudObj);
-              } catch (e) {
-                _logger.error('[CONFLICT] Erreur extraction snapshots', code: 'conflict_extract_error', ctx: {
-                  'error': e.toString(),
-                });
-                // En cas d'erreur, appliquer cloud par défaut
-                await _importCloudObject(
-                  enterpriseId: enterpriseId,
-                  obj: cloudObj,
-                  cloudName: cloudName,
-                );
-                return;
-              }
-              
-              // Afficher écran de choix
-              final choice = await _showConflictResolution(
-                localSnapshot: localSnapshot,
-                cloudSnapshot: cloudSnapshot,
-                enterpriseId: enterpriseId,
-              );
-              
-              if (choice == ConflictChoice.keepLocal) {
-                _logger.info('[CONFLICT] Choix: garder local', code: 'conflict_keep_local', ctx: {
-                  'enterpriseId': enterpriseId,
-                });
-                
-                try {
-                  // Supprimer cloud
-                  await port.deleteById(enterpriseId: enterpriseId);
-                  _logger.info('[CONFLICT] Cloud supprimé', code: 'conflict_cloud_deleted');
-                  
-                  // Push local vers cloud
-                  if (playerId != null && playerId.isNotEmpty) {
-                    await pushCloudFromSaveId(
-                      enterpriseId: enterpriseId,
-                      uid: playerId,
-                      reason: 'conflict_resolution_keep_local',
-                    );
-                    _logger.info('[CONFLICT] Local poussé vers cloud', code: 'conflict_local_pushed');
-                  }
-                  
-                  NotificationManager.instance.showNotification(
-                    message: '✅ Version locale conservée et synchronisée',
-                    level: NotificationLevel.SUCCESS,
-                    duration: const Duration(seconds: 5),
-                  );
-                } catch (e) {
-                  _logger.error('[CONFLICT] Erreur keep local', code: 'conflict_keep_local_error', ctx: {
-                    'error': e.toString(),
-                  });
-                  NotificationManager.instance.showNotification(
-                    message: '❌ Erreur lors de la synchronisation',
-                    level: NotificationLevel.ERROR,
-                  );
-                }
-                
-                return;
-                
-              } else if (choice == ConflictChoice.keepCloud) {
-                _logger.info('[CONFLICT] Choix: garder cloud', code: 'conflict_keep_cloud', ctx: {
-                  'enterpriseId': enterpriseId,
-                });
-                
-                try {
-                  // Supprimer local
-                  await _deleteSaveByIdViaLocalManager(enterpriseId);
-                  _logger.info('[CONFLICT] Local supprimé', code: 'conflict_local_deleted');
-                  
-                  // Appliquer cloud
-                  await _importCloudObject(
-                    enterpriseId: enterpriseId,
-                    obj: cloudObj,
-                    cloudName: cloudName,
-                  );
-                  _logger.info('[CONFLICT] Cloud appliqué', code: 'conflict_cloud_applied');
-                  
-                  NotificationManager.instance.showNotification(
-                    message: '✅ Version cloud conservée et appliquée',
-                    level: NotificationLevel.SUCCESS,
-                    duration: const Duration(seconds: 5),
-                  );
-                } catch (e) {
-                  _logger.error('[CONFLICT] Erreur keep cloud', code: 'conflict_keep_cloud_error', ctx: {
-                    'error': e.toString(),
-                  });
-                  NotificationManager.instance.showNotification(
-                    message: '❌ Erreur lors de l\'application',
-                    level: NotificationLevel.ERROR,
-                  );
-                }
-                
-                return;
-                
-              } else {
-                // Cancel ou null → ne rien faire
-                _logger.warn('[CONFLICT] Choix annulé ou null', code: 'conflict_cancelled', ctx: {
-                  'choice': choice?.toString() ?? 'null',
-                });
-                NotificationManager.instance.showNotification(
-                  message: '⚠️ Résolution de conflit annulée',
-                  level: NotificationLevel.WARNING,
-                  duration: const Duration(seconds: 3),
-                );
-                return;
-              }
-            }
-          }
-        } catch (e) {
-          _logger.warn('[SYNC-LOGIN] Erreur comparaison timestamps: $e', code: 'sync_timestamp_error');
-        }
-      }
-      
-      // Appliquer cloud (cloud wins)
-      await _importCloudObject(
-        enterpriseId: enterpriseId,
-        obj: cloudObj,
-        cloudName: cloudName,
-      );
-      _logger.info('[SYNC-LOGIN] Cloud importé (cloud wins)', code: 'sync_login_cloud_wins', ctx: {
-        'enterpriseId': enterpriseId,
-      });
+
+    if (online == null || online.snapshot.isEmpty) {
+      if (local != null) await keepLocal(null);
       return;
     }
-    
-    // RÈGLE 2: Si cloud n'existe pas → pousser le local (si présent)
-    final localMeta = await _getSaveMetadataByIdViaLocalManager(enterpriseId);
-    if (localMeta != null && playerId != null && playerId.isNotEmpty) {
-      try {
+
+    if (OldGames.isOld(online.snapshot)) {
+      if (local != null) {
+        await keepLocal(await _archiveOnlineGame(online));
+        return;
+      }
+      await _storeGame(await _newGameFromOnline(online));
+      if (playerId != null && playerId.isNotEmpty) {
         await pushCloudFromSaveId(
-          enterpriseId: enterpriseId,
-          uid: playerId,
-          reason: 'sync_login_local_only',
-        );
-        _logger.info('[SYNC-LOGIN] Local poussé au cloud', code: 'sync_login_push_local', ctx: {
-          'enterpriseId': enterpriseId,
-        });
-      } catch (e) {
-        _logger.warn('[SYNC-LOGIN] Échec push local', code: 'sync_login_push_error', ctx: {
-          'enterpriseId': enterpriseId,
-          'error': e.toString(),
-        });
+            enterpriseId: online.enterpriseId, uid: playerId, reason: 'sync_old_game_replaced');
+      }
+      return;
+    }
+
+    Future<void> keepOnline() async {
+      final credit = local == null ? null : OldGames.creditIn(local);
+      await _storeGame(
+        credit == null ? online.snapshot : await OldGames.withCredits(online.snapshot, [credit]),
+        live: inPlay(),
+      );
+      if (localId != null && localId != online.enterpriseId) {
+        await _deleteSaveByIdViaLocalManager(localId);
       }
     }
+
+    if (local == null) return keepOnline();
+
+    final progress = OldGames.compareProgress(online.snapshot, local);
+    final onlineCredit = OldGames.creditIn(online.snapshot);
+    if (OldGames.isUntouched(online.snapshot)) return keepLocal(onlineCredit);
+    if (OldGames.isUntouched(local)) return keepOnline();
+
+    if (localId == online.enterpriseId) {
+      if (progress == 0) return keepLocal(onlineCredit);
+      final localAt = DateTime.tryParse('${(local['metadata'] as Map)['lastModified']}');
+      final gap = localAt == null ? Duration.zero : online.updatedAtDateTime.difference(localAt);
+      final agree = gap.abs() <= const Duration(minutes: 5) || gap.isNegative == progress < 0;
+      if (agree) return progress > 0 ? keepOnline() : keepLocal(onlineCredit);
+    }
+    if (!askPlayer) return;
+
+    final choice = await _showConflictResolution(
+      localSnapshot: GameSnapshot.fromJson(local),
+      cloudSnapshot: GameSnapshot.fromJson(online.snapshot),
+      enterpriseId: enterpriseId,
+    );
+    if (choice == ConflictChoice.keepLocal) {
+      // Libérer l'emplacement : sinon la partie plus avancée y resterait.
+      await port.deleteById(enterpriseId: enterpriseId);
+      await keepLocal(onlineCredit);
+    } else if (choice == ConflictChoice.keepCloud) {
+      await keepOnline();
+    } else {
+      NotificationManager.instance.showNotification(
+        message: '⚠️ Résolution de conflit annulée',
+        level: NotificationLevel.WARNING,
+        duration: const Duration(seconds: 3),
+      );
+      return;
+    }
+    NotificationManager.instance.showNotification(
+      message: choice == ConflictChoice.keepLocal
+          ? '✅ Version locale conservée et synchronisée'
+          : '✅ Version cloud conservée et appliquée',
+      level: NotificationLevel.SUCCESS,
+      duration: const Duration(seconds: 5),
+    );
   }
 
-  Future<void> _importCloudObject({
-    required String enterpriseId,
-    required Map<String, dynamic> obj,
-    GameState? state,
-    String? cloudName,
-  }) async {
-    final raw = obj['snapshot'];
-    if (raw is! Map) return;
-    final snap = GameSnapshot.fromJson(Map<String, dynamic>.from(raw));
-    // Harmoniser le nom local d'après le cloud avant d'appliquer
-    try {
-      final metaLocal = await _getSaveMetadataByIdViaLocalManager(enterpriseId);
-      if (cloudName != null && cloudName.isNotEmpty && metaLocal != null && metaLocal.name != cloudName) {
-        await _updateSaveMetadataByIdViaLocalManager(enterpriseId, metaLocal.copyWith(name: cloudName));
-      }
-    } catch (_) {}
-    if (state != null) {
-      // IMPORTANT: Forcer l'identité technique et le nom avant d'appliquer le snapshot
-      // pour éviter d'écrire sous un mauvais ID lors d'un monde déjà initialisé.
-      try {
-        // setPartieId removed in CHANTIER-01
-      } catch (_) {}
-      final targetName = cloudName ?? enterpriseId;
-      state.applyLoadedGameDataWithoutSnapshot(targetName, <String, dynamic>{});
-      state.applySnapshot(snap);
-      await state.finishLoadGameAfterSnapshot(targetName, <String, dynamic>{});
-      // Vérification d'intégrité défensive
-      if (state.enterpriseId != enterpriseId) {
-        _logger.warn('[IMPORT] enterpriseId mismatch après import; correction forcée', code: 'import_id_mismatch', ctx: {
-          'expected': enterpriseId,
-          'actual': state.enterpriseId ?? 'null',
-        });
-      }
-      try {
-        await saveGameById(state);
-      } catch (_) {}
-    } else {
-      // matérialisation silencieuse via gestionnaire local
-      final save = SaveGame(
-        id: enterpriseId,
-        name: cloudName ?? enterpriseId,
-        lastSaveTime: DateTime.now(),
-        gameData: { LocalGamePersistenceService.snapshotKey: snap.toJson() },
-        version: GameConstants.VERSION,
+  /// Nouvelle partie d'un joueur dont l'ancienne n'existait plus qu'en ligne.
+  Future<Map<String, dynamic>> _newGameFromOnline(CloudWorldDetail online) async => OldGames.startOver(
+        enterpriseId: online.enterpriseId,
+        name: online.name,
+        old: online.snapshot,
+        credits: [await _archiveOnlineGame(online)],
       );
-      final mgr = await LocalSaveGameManager.getInstance();
-      await mgr.saveGame(save);
+
+  /// La partie du téléphone : la dernière enregistrée, hors copies de secours.
+  Future<Map<String, dynamic>?> _latestLocalGame() async {
+    final metas = (await _listSavesViaLocalManager())
+        .where((m) => !m.name.contains(GameConstants.BACKUP_DELIMITER));
+    for (final meta in metas) {
+      final raw = (await _loadSaveByIdViaLocalManager(meta.id))
+          ?.gameData[LocalGamePersistenceService.snapshotKey];
+      if (raw is Map) return Map<String, dynamic>.from(raw);
+      if (raw is String) return GameSnapshot.fromJsonString(raw).toJson();
     }
+    return null;
+  }
+
+  /// Enregistre une partie sur le téléphone et, si [live] est en train d'être
+  /// jouée, l'y charge aussitôt : elle réécrirait sinon la précédente.
+  Future<void> _storeGame(Map<String, dynamic> snapshot, {GameState? live}) async {
+    final metadata = snapshot['metadata'] as Map;
+    final id = metadata['enterpriseId'] as String;
+    final name = metadata['enterpriseName'] as String? ?? id;
+    if (live != null) {
+      final game = GameSnapshot.fromJson(snapshot);
+      live.applyLoadedGameDataWithoutSnapshot(name, <String, dynamic>{});
+      live.applySnapshot(game);
+      await live.finishLoadGameAfterSnapshot(name, <String, dynamic>{});
+      await saveGameById(live);
+      return;
+    }
+    final mgr = await LocalSaveGameManager.getInstance();
+    final saved = await mgr.saveGame(SaveGame(
+      id: id,
+      name: name,
+      lastSaveTime: DateTime.now(),
+      gameData: {LocalGamePersistenceService.snapshotKey: snapshot},
+      version: GameConstants.VERSION,
+    ));
+    if (!saved) throw StateError('Sauvegarde locale refusée pour $id');
   }
 
   /// Pousse au cloud le snapshot stocké pour une sauvegarde identifiée, sans charger l'UI
@@ -2305,7 +2162,23 @@ class GamePersistenceOrchestrator {
         'enterpriseId': enterpriseId,
         'reason': reason ?? 'unspecified',
       });
-      await port.pushById(enterpriseId: enterpriseId, snapshot: snapshot, metadata: meta);
+      var toSend = snapshot;
+      if (OldGames.isOld(toSend)) throw StateError('Ancienne partie : jamais envoyée en ligne');
+      final allowed = await _prepareOnlineSlot(
+        port,
+        enterpriseId: enterpriseId,
+        snapshot: toSend,
+        onOldGame: (credit) async {
+          toSend = await OldGames.withCredits(toSend, [credit]);
+          await _storeGame(toSend);
+        },
+      );
+      if (!allowed) return;
+      await port.pushById(
+        enterpriseId: enterpriseId,
+        snapshot: _normalizeSnapshotContract(GameSnapshot.fromJson(toSend)).toJson(),
+        metadata: meta,
+      );
       // Succès: nettoyer le flag pending_identity
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -2377,13 +2250,13 @@ class GamePersistenceOrchestrator {
       return false;
     }
     
-    final snapshot = detail.snapshot;
-    if (snapshot.isEmpty) {
+    if (detail.snapshot.isEmpty) {
       _logger.error('[MATERIALIZE] Empty snapshot', code: 'materialize_empty_snapshot', ctx: {
         'enterpriseId': enterpriseId,
       });
       return false;
     }
+    final snapshot = OldGames.isOld(detail.snapshot) ? await _newGameFromOnline(detail) : detail.snapshot;
     
     final name = detail.name ?? enterpriseId;
     final version = detail.gameVersion ?? GameConstants.VERSION;
@@ -2540,7 +2413,8 @@ class GamePersistenceOrchestrator {
   /// 
   /// P0-1: Le paramètre [playerId] est DEPRECATED, il contient uid Firebase
   /// Appelée depuis le bootstrap après confirmation que l'utilisateur est connecté et prêt.
-  Future<SyncResult> syncAllWorldsFromCloud({String? playerId}) async {
+  /// [state] : la partie en cours, si le joueur se connecte en jouant.
+  Future<SyncResult> syncAllWorldsFromCloud({String? playerId, GameState? state}) async {
     if (kDebugMode) {
       _logger.info('[SYNC-LOGIN] syncAllWorldsFromCloud() called | playerId=${playerId ?? "null"}', 
         code: 'sync_login_entry');
@@ -2589,6 +2463,7 @@ class GamePersistenceOrchestrator {
 
     try {
       syncState.value = SyncState.syncing;
+      await OldGames.convertLocalGames();
 
       // 1. Récupérer la liste des mondes depuis le cloud
       List<CloudIndexEntry> cloudWorlds = [];
@@ -2631,10 +2506,10 @@ class GamePersistenceOrchestrator {
             'hasLocal': localWorldIds.contains(enterpriseId),
           });
 
-          // CORRECTION POST-AUDIT: Utiliser "cloud always wins" au lieu de l'arbitrage
-          await _syncFromCloudAtLogin(
+          await _syncWithOnlineGame(
             enterpriseId: enterpriseId,
             playerId: ensuredUid,
+            state: state,
           );
 
           syncedCount++;

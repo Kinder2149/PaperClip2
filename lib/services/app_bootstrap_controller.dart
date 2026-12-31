@@ -522,7 +522,7 @@ class AppBootstrapController extends ChangeNotifier {
       
       try {
         final syncResult = await GamePersistenceOrchestrator.instance
-          .onPlayerConnected(playerId: uid)
+          .onPlayerConnected(playerId: uid, state: _gameState)
           .timeout(
             const Duration(seconds: 30),
             onTimeout: () {

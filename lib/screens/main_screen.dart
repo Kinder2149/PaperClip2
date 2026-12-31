@@ -12,6 +12,7 @@ import '../services/background_music.dart';
 import 'package:paperclip2/services/runtime/runtime_actions.dart';
 import '../widgets/indicators/notification_widgets.dart';
 import '../widgets/dialogs/offline_progress_dialog.dart';
+import '../widgets/dialogs/old_game_dialog.dart';
 import '../services/game_runtime_coordinator.dart';
 import '../theme/game_tone.dart';
 import '../widgets/story/story_card.dart';
@@ -35,6 +36,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   BackgroundMusicService? _backgroundMusicService;
   bool _endingOpen = false;
+  bool _oldGameOpen = false;
 
   @override
   void initState() {
@@ -102,6 +104,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// Une fois pour les joueurs d'avant la refonte. Il revient tant qu'il n'a pas été fermé.
+  void _openOldGameWhenDue() {
+    if (_oldGameOpen) return;
+    _oldGameOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) await OldGameDialog.open(context);
+      _oldGameOpen = false;
+    });
+  }
+
   void _openTab(int index, _Locks locks) {
     if (index == 1 && !locks.market) {
       _announceLock('Le Marché s\'ouvre au niveau ${GameConstants.MARKET_UNLOCK_LEVEL}.');
@@ -141,6 +153,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final index = _selectedIndex;
     final mood = context.select<GameState, int>((g) => g.storyMood);
     final endingDue = context.select<GameState, bool>((g) => g.isEndingDue);
+    final oldGameDue = context.select<GameState, bool>((g) => g.oldGameToAnnounce != null);
+    if (oldGameDue) _openOldGameWhenDue();
     if (endingDue && (ModalRoute.isCurrentOf(context) ?? true)) _openEndingWhenDue();
 
     return AnimatedTheme(
