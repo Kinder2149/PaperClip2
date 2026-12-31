@@ -238,6 +238,9 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
     notifyListeners();
   }
 
+  /// Vrai si le stock de métal suffit pour fabriquer un trombone
+  bool get canProducePaperclip => player.metal >= _metalPerPaperclip();
+
   /// Production manuelle d'un trombone
   void producePaperclip() {
     final metalPerPaperclip = _metalPerPaperclip();

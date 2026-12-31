@@ -133,8 +133,10 @@ class AutoSaveService {
   }
 
   // MÃthode start pour compatibilitÃ avec le code existant
+  // (relance aussi la minuterie après un stop())
   Future<void> start() async {
     await initialize();
+    if (_mainTimer == null) _setupMainTimer();
   }
   
   // MÃthode pour arrÃªter temporairement l'auto-sauvegarde

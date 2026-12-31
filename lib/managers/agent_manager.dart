@@ -391,16 +391,15 @@ class AgentManager extends ChangeNotifier {
     notifyListeners();
   }
   
-  /// Réinitialise tous les agents (pour reset progression)
+  /// Remise à zéro complète, déblocages et compteurs compris (nouvelle entreprise)
   void reset() {
+    _maxSlots = 2;
     for (var agent in _agents.values) {
-      if (agent.status == AgentStatus.ACTIVE) {
-        agent.status = AgentStatus.UNLOCKED;
-      }
+      agent.status = AgentStatus.LOCKED;
       agent.activatedAt = null;
       agent.expiresAt = null;
       agent.lastActionAt = null;
-      // totalActions conservé pour statistiques lifetime
+      agent.totalActions = 0;
     }
     
     notifyListeners();

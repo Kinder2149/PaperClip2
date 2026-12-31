@@ -734,14 +734,16 @@ ${details.tips.map((t) => '• $t').join('\n')}
     dailyBonus.setClaimed(false);
     _featureUnlocker.reset();  // Utilisez _featureUnlocker au lieu de featureUnlocker
 
-    // Réinitialisation des callbacks
-    onLevelUp = null;
+    dailyBonus.lastClaimDate = null;
+    dailyBonus.streakDays = 0;
+    _pathProgress = {};
+    _unlockedMilestones = {};
+    _pendingPathChoiceLevel = null;
+    _pendingPathOptions = null;
 
-    // Notification des changements
+    // Les abonnements (onLevelUp, onPathChoiceRequired) sont conservés : ils sont
+    // branchés une seule fois, à la création de GameState.
     notifyListeners();
-    double baseXP = 2.0;
-    double bonusXP = ProgressionBonus.getTotalBonus(level);
-    addExperience(baseXP * bonusXP, ExperienceType.PRODUCTION);
   }
   
   /// Reset pour progression (prestige)
@@ -908,7 +910,9 @@ ${details.tips.map((t) => '• $t').join('\n')}
       _experience = (json['experience'] as num?)?.toDouble() ?? 0;
       _level = (json['level'] as num?)?.toInt() ?? 1;
       _currentPath = ProgressionPath.values[json['currentPath'] ?? 0];
-      _xpMultiplier = (json['xpMultiplier'] as num?)?.toDouble() ?? 1.0;
+      // Le bonus d'XP est temporaire et sa minuterie n'est pas sauvegardée :
+      // le restaurer le rendrait permanent.
+      _xpMultiplier = 1.0;
       comboSystem.setComboCount(json['comboCount'] ?? 0);
       dailyBonus.setClaimed(json['dailyBonusClaimed'] ?? false);
 

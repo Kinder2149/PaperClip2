@@ -67,6 +67,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
   bool _crisisTransitionComplete = false;
   bool _showingCrisisView = false;
   DateTime? _crisisStartTime;
+  bool _metalDepletionAnnounced = false;
 
   bool _isInitialized = false;
   Object? _initializationError;
@@ -312,9 +313,31 @@ class GameState extends ChangeNotifier implements DomainPorts {
         ),
       );
 
+      _announceMetalDepletionIfNeeded();
       notifyListeners();
     }
     return success;
+  }
+
+  /// Annonce une fois par partie ouverte que le métal mondial est épuisé.
+  void _announceMetalDepletionIfNeeded() {
+    if (!_marketManager.isMetalDepleted) {
+      _metalDepletionAnnounced = false;
+      return;
+    }
+    if (_metalDepletionAnnounced) return;
+    _metalDepletionAnnounced = true;
+    _eventBus.emit(
+      GameEvent(
+        type: GameEventType.importantEventOccurred,
+        source: 'GameState',
+        severity: GameEventSeverity.warning,
+        data: {
+          'reason': 'ui_metal_depleted',
+          'message': 'Il n\'y a plus de métal sur Terre : plus aucun achat de métal n\'est possible.',
+        },
+      ),
+    );
   }
 
   final Clock _clock;
@@ -377,6 +400,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
       
       // CHANTIER-03 : Manager arbre de recherche
       _researchManager = ResearchManager(_rareResourcesManager, _playerManager);
+      
+      _researchManager.setLevelSystem(_levelSystem);
       
       // CHANTIER-03 : Injecter ResearchManager dans PlayerManager pour bonus metalStorage
       _playerManager.setResearchManager(_researchManager);
@@ -480,6 +505,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
           purchaseMetal();
         }
       }
+
+      _announceMetalDepletionIfNeeded();
     } catch (e) {
       if (kDebugMode) {
         print('GameState: erreur lors du tick unifié: $e');
@@ -521,22 +548,32 @@ class GameState extends ChangeNotifier implements DomainPorts {
     );
   }
 
-  // Réinitialisation simple de l'état de jeu
+  // Remise à zéro complète : rien ne passe d'une entreprise à la suivante.
+  // Le prestige, qui garde ses bonus permanents, passe par ResetManager.
   void reset() {
     _resetGameDataOnly();
 
     _lastSaveTime = null;
+    _lastActiveAt = _clock.now();
+    _lastOfflineAppliedAt = null;
+    _offlineSpecVersion = null;
     _isPaused = false;
   }
 
   void _resetGameDataOnly() {
-    _playerManager.resetResources();
+    _playerManager.resetPlayerState();
     _marketManager.reset();
     _resourceManager.resetResources();
     _productionManager.reset();
     _levelSystem.reset();
     _statistics.reset();
+    _rareResourcesManager.resetResources(keepRareResources: false);
+    _researchManager.resetAll();
+    _agentManager.reset();
+    _resetHistory = [];
+    _resetCount = 0;
 
+    _metalDepletionAnnounced = false;
     _isInCrisisMode = false;
     _crisisTransitionComplete = false;
     _showingCrisisView = false;
@@ -567,19 +604,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
   }
 
   void buyAutoclipper() {
-    final success = _engine.buyAutoclipper();
-    if (success) {
-      // Émettre un évènement dédié; l'autosave sera déclenchée côté runtime (post-frame + coalescing)
-      _eventBus.emit(
-        GameEvent(
-          type: GameEventType.autoclipperPurchased,
-          source: 'GameState',
-          severity: GameEventSeverity.info,
-          data: <String, Object?>{
-            'autoclippers': _playerManager.autoClipperCount,
-          },
-        ),
-      );
+    // GameEngine émet l'événement d'achat, qui déclenche l'autosave côté runtime.
+    if (_engine.buyAutoclipper()) {
       notifyListeners();
     }
   }
@@ -668,12 +694,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
     _enterpriseId = null;
     _enterpriseName = 'Mon Entreprise';
     _enterpriseCreatedAt = null;
-    // Réinitialiser ressources rares (tout supprimer)
-    _rareResourcesManager.resetResources(keepRareResources: false);
-    // Note: totalResets est également réinitialisé lors de la suppression complète
-    
-    // Réinitialiser le GameState
-    initialize();
+    reset();
     notifyListeners();
     
     if (kDebugMode) {

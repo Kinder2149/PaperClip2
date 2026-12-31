@@ -116,7 +116,7 @@ class ResetManager extends ChangeNotifier {
     _gameState.playerManager.resetForProgression(); // autoclippers → 0, coût → 15€
     _gameState.productionManager.reset();
     _gameState.marketManager.resetForProgression();
-    _gameState.levelSystem.reset();
+    _gameState.levelSystem.resetForProgression();
     _gameState.statistics.resetCurrentRun();
     _gameState.researchManager.resetForProgression();
     _gameState.agents.deactivateAll();

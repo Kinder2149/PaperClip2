@@ -1015,10 +1015,19 @@ class ResearchManager extends ChangeNotifier {
     notifyListeners();
   }
   
+  /// Remise à zéro complète de l'arbre, recherches META comprises (nouvelle entreprise)
+  void resetAll() {
+    _nodes.clear();
+    _researchedIds.clear();
+    _initializeResearchTree();
+    notifyListeners();
+  }
+  
   // Sérialisation
   Map<String, dynamic> toJson() => {
     'nodes': _nodes.map((id, node) => MapEntry(id, node.toJson())),
-    'researchedIds': _researchedIds,
+    // Copie : une remise à zéro ne doit pas vider une sauvegarde gardée en mémoire
+    'researchedIds': List<String>.from(_researchedIds),
   };
   
   void fromJson(Map<String, dynamic> json) {

@@ -442,14 +442,15 @@ class EventManager extends ChangeNotifier implements JsonLoadable {
         required EventImportance importance,
         Map<String, dynamic>? additionalData,
       }) {
-    if (type == EventType.LEVEL_UP &&
-        additionalData?['unlockedFeature'] != null) {
+    final unlockedFeature = type == EventType.LEVEL_UP
+        ? _parseUnlockedFeature(additionalData?['unlockedFeature'])
+        : null;
+    if (unlockedFeature != null) {
       // Use the method from LevelSystem
-      final unlockDetails = LevelSystem.getUnlockDetails(
-          additionalData!['unlockedFeature'] as UnlockableFeature);
+      final unlockDetails = LevelSystem.getUnlockDetails(unlockedFeature);
 
       additionalData = {
-        ...additionalData,
+        ...?additionalData,
         'Fonctionnalité': unlockDetails.name,
         'Comment utiliser': unlockDetails.howToUse,
         'Avantages': unlockDetails.benefits.join('\n'),
@@ -474,10 +475,8 @@ ${unlockDetails.tips.map((t) => '• $t').join('\n')}
       title: title,
       description: description,
       detailedDescription: detailedDescription,
-      icon: type == EventType.LEVEL_UP &&
-          additionalData?['unlockedFeature'] != null
-          ? _getUnlockFeatureIcon(
-          additionalData!['unlockedFeature'] as UnlockableFeature)
+      icon: unlockedFeature != null
+          ? _getUnlockFeatureIcon(unlockedFeature)
           : _getEventTypeIcon(type),
       priority: _importanceToPriority(importance),
       additionalData: additionalData,
@@ -485,6 +484,15 @@ ${unlockDetails.tips.map((t) => '• $t').join('\n')}
     );
 
     addNotification(notification);
+  }
+
+  /// LevelSystem transmet la fonctionnalité sous forme de texte
+  /// (« UnlockableFeature.AUTOCLIPPERS »).
+  UnlockableFeature? _parseUnlockedFeature(Object? value) {
+    for (final feature in UnlockableFeature.values) {
+      if (value == feature || value == feature.toString()) return feature;
+    }
+    return null;
   }
 
   IconData _getUnlockFeatureIcon(UnlockableFeature feature) {

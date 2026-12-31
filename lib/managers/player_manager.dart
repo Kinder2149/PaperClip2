@@ -201,7 +201,7 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
   /// Met à jour la quantité de métal du joueur
   void updateMetal(double newValue) {
     if (newValue < 0) newValue = 0;
-    if (newValue > _maxMetalStorage) newValue = _maxMetalStorage;
+    if (newValue > maxMetalStorage) newValue = maxMetalStorage; // Bonus de recherche compris
     _metal = newValue;
     notifyListeners();
   }
@@ -244,15 +244,6 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
     return _metal >= amount;
   }
   
-  
-  /// Reset complet des ressources principales (compatibilité avec l'ancien GameState)
-  void resetResources() {
-    _money = GameConstants.INITIAL_MONEY;
-    _paperclips = 0.0;
-    _metal = GameConstants.INITIAL_METAL;
-    _maintenanceCosts = 0.0;
-    notifyListeners();
-  }
   
   /// Reset pour progression (prestige) - conserve les ressources rares
   /// 
@@ -516,10 +507,9 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
           final newCapacity = UpgradeEffectsCalculator.metalStorageCapacity(
             storageLevel: storage.level,
           );
+          // Le stock n'est pas raboté ici : le bonus de recherche, chargé plus
+          // tard, peut porter la capacité au-delà de cette valeur.
           _maxMetalStorage = newCapacity;
-          if (_metal > _maxMetalStorage) {
-            _metal = _maxMetalStorage;
-          }
         }
       } else {
         // Fallback legacy : anciennes sauvegardes peuvent ne pas contenir `upgrades`.
@@ -529,9 +519,6 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
           storageLevel: effectiveStorageLevel,
         );
         _maxMetalStorage = newCapacity;
-        if (_metal > _maxMetalStorage) {
-          _metal = _maxMetalStorage;
-        }
       }
       
       notifyListeners();
@@ -540,8 +527,11 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
     }
   }
   
-  /// Réinitialisation des états du joueur
+  /// Remise à zéro complète du joueur (nouvelle entreprise)
   void resetPlayerState() {
+    for (final upgrade in _upgrades.values) {
+      upgrade.level = 0;
+    }
     _money = GameConstants.INITIAL_MONEY;
     _paperclips = 0.0;
     _metal = GameConstants.INITIAL_METAL;

@@ -48,7 +48,10 @@ class GameEngine {
       _processAutoSales(elapsedSeconds: elapsedSeconds);
     } else {
       // Vente désactivée : on met quand même à jour le marché (prix métal, cycles)
-      market.updateMarketState();
+      market.updateMarketState(
+        elapsedSeconds: elapsedSeconds,
+        sellPrice: player.sellPrice,
+      );
     }
   }
 
@@ -65,11 +68,11 @@ class GameEngine {
         player.updateMoney(player.money + delta);
       },
       elapsedSeconds: elapsedSeconds,
-      updateMarketState: false,
+      updateMarketState: true,
       requireAutoSellEnabled: true,
     );
 
-    // 3) XP de vente
+    // XP de vente : attribuée par ProgressionRulesService via cet événement
     if (sale.quantity > 0) {
       eventBus.emit(
         GameEvent(
@@ -131,6 +134,7 @@ class GameEngine {
           type: GameEventType.autoclipperPurchased,
           data: {
             'autoclippersBought': 1,
+            'autoclippers': player.autoClipperCount,
             'moneySpent': cost,
           },
         ),

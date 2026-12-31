@@ -75,7 +75,8 @@ class OfflineProgressService {
       delta = GameConstants.OFFLINE_MAX_DURATION;
     }
 
-    final initialPaperclips = engine.player.paperclips;
+    // Production réelle, y compris les trombones déjà vendus pendant l'absence
+    final initialPaperclips = engine.statistics.totalPaperclipsProduced;
     final initialMoney = engine.player.money;
 
     // Simulation par pas (<= 10s)
@@ -94,7 +95,8 @@ class OfflineProgressService {
       remainingSeconds -= step;
     }
 
-    final paperclipsProduced = engine.player.paperclips - initialPaperclips;
+    final paperclipsProduced =
+        (engine.statistics.totalPaperclipsProduced - initialPaperclips).toDouble();
     final moneyEarned = engine.player.money - initialMoney;
 
     return OfflineProgressResult(

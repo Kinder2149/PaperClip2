@@ -31,6 +31,15 @@ class FlutterGameUiFacade implements GameUiPort {
   }
 
   @override
+  void showMetalDepleted(String message) {
+    snack.NotificationManager.instance.showNotification(
+      message: message,
+      level: snack.NotificationLevel.WARNING,
+      duration: const Duration(seconds: 8),
+    );
+  }
+
+  @override
   void showLeaderboardUnavailable(String message) {
     snack.NotificationManager.instance.showNotification(
       message: message,

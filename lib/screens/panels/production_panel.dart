@@ -163,7 +163,8 @@ class _ProductionPanelState extends State<ProductionPanel> with AutomaticKeepAli
 
   Widget _buildManualProduction(GameState gameState) {
     final canProduce = gameState.canBuyMetal();
-    final canCreatePaperclip = gameState.playerManager.metal > 0;
+    final canCreatePaperclip = gameState.productionManager.canProducePaperclip;
+    final isMetalDepleted = gameState.marketManager.isMetalDepleted;
     final metalPrice = gameState.effectiveMetalUnitPrice;
     final metalAmount = GameConstants.METAL_PACK_AMOUNT;
     
@@ -184,7 +185,7 @@ class _ProductionPanelState extends State<ProductionPanel> with AutomaticKeepAli
               onPressed: canCreatePaperclip ? () => gameState.producePaperclip() : null,
               color: Colors.blue,
             ),
-            if (!canCreatePaperclip) ...[
+            if (!canCreatePaperclip && !isMetalDepleted) ...[
               DesignTokens.smallGap,
               Text(
                 'Achetez du métal pour produire',
@@ -203,6 +204,19 @@ class _ProductionPanelState extends State<ProductionPanel> with AutomaticKeepAli
               color: Colors.grey.shade700,
               isCompact: true,
             ),
+            if (isMetalDepleted) ...[
+              DesignTokens.smallGap,
+              Text(
+                canCreatePaperclip
+                    ? 'Il n\'y a plus de métal sur Terre. Vous pouvez encore utiliser votre stock.'
+                    : 'Il n\'y a plus de métal sur Terre et votre stock est vide : la production s\'arrête ici.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.red.shade700,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -227,7 +241,7 @@ class _ProductionPanelState extends State<ProductionPanel> with AutomaticKeepAli
             ActionButton(
               emoji: '🤖',
               label: 'Acheter Autoclipper (${cost.toStringAsFixed(0)} €)',
-              onPressed: canBuy ? () => gameState.productionManager.buyAutoclipper() : null,
+              onPressed: canBuy ? () => gameState.buyAutoclipper() : null,
               color: Colors.purple,
             ),
           ],
