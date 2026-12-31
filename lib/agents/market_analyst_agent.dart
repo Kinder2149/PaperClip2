@@ -75,7 +75,6 @@ class MarketAnalystAgent implements BaseAgentExecutor {
     return clampedPrice * demand;
   }
 
-  @override
   bool canExecute(Agent agent, GameState gameState) => agent.isActive;
 
   @override

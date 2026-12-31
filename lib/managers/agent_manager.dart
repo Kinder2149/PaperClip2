@@ -7,9 +7,6 @@ import '../models/agent.dart';
 import '../models/research_node.dart';
 import '../managers/rare_resources_manager.dart';
 import '../managers/research_manager.dart';
-import '../managers/player_manager.dart';
-import '../managers/market_manager.dart';
-import '../managers/resource_manager.dart';
 import '../agents/production_optimizer_agent.dart';
 import '../agents/market_analyst_agent.dart';
 import '../agents/metal_buyer_agent.dart';
@@ -24,9 +21,6 @@ import '../agents/base_agent_executor.dart';
 class AgentManager extends ChangeNotifier {
   final RareResourcesManager _rareResourcesManager;
   final ResearchManager _researchManager;
-  final PlayerManager _playerManager;
-  final MarketManager _marketManager;
-  final ResourceManager _resourceManager;
   final Clock _clock;
   
   // Tous les agents disponibles
@@ -41,10 +35,7 @@ class AgentManager extends ChangeNotifier {
   
   AgentManager(
     this._rareResourcesManager,
-    this._researchManager,
-    this._playerManager,
-    this._marketManager,
-    this._resourceManager, {
+    this._researchManager, {
     Clock? clock,
   }) : _clock = clock ?? SystemClock() {
     _initializeAgents();
@@ -355,13 +346,7 @@ class AgentManager extends ChangeNotifier {
     }
     return 0.0;
   }
-  
-  /// Vérifie si un agent spécifique est actif
-  bool hasActiveAgent(String agentId) {
-    final agent = _agents[agentId];
-    return agent != null && agent.isActive;
-  }
-  
+
   // ============================================================================
   // Persistance
   // ============================================================================

@@ -17,7 +17,6 @@ class MetalBuyerAgent implements BaseAgentExecutor {
     return bought;
   }
 
-  @override
   bool canExecute(Agent agent, GameState gameState) =>
       agent.isActive && gameState.isMetalLow && gameState.canBuyMetal();
 

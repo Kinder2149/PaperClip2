@@ -90,26 +90,4 @@ class Agent {
     totalActions = json['totalActions'] ?? 0;
   }
   
-  /// Copie l'agent avec modifications
-  Agent copyWith({
-    AgentStatus? status,
-    DateTime? activatedAt,
-    DateTime? expiresAt,
-    DateTime? lastActionAt,
-    int? totalActions,
-  }) {
-    return Agent(
-      id: id,
-      name: name,
-      description: description,
-      type: type,
-      activationCost: activationCost,
-      actionIntervalMinutes: actionIntervalMinutes,
-      status: status ?? this.status,
-      activatedAt: activatedAt ?? this.activatedAt,
-      expiresAt: expiresAt ?? this.expiresAt,
-      lastActionAt: lastActionAt ?? this.lastActionAt,
-      totalActions: totalActions ?? this.totalActions,
-    );
-  }
 }

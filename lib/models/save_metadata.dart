@@ -1,7 +1,6 @@
 // lib/models/save_metadata.dart
 // Modèle riche pour les métadonnées des sauvegardes
 
-import 'package:flutter/foundation.dart';
 
 /// Classe représentant les métadonnées d'une sauvegarde.
 /// 
@@ -93,35 +92,6 @@ class SaveMetadata {
     );
   }
 
-  /// Crée une instance avec des valeurs par défaut pour une nouvelle sauvegarde
-  factory SaveMetadata.createNew({
-    required String id,
-    String? name,
-    bool isRestored = false,
-  }) {
-    final now = DateTime.now();
-    return SaveMetadata(
-      id: id,
-      name: name ?? 'Sauvegarde ${now.day}/${now.month}/${now.year} ${now.hour}:${now.minute}',
-      description: null,
-      creationDate: now,
-      lastModified: now,
-      version: '2.0', // Version actuelle du format
-      displayData: {
-        'paperclips': 0,
-        'money': 0,
-        'level': 1,
-      },
-      isRestored: isRestored,
-    );
-  }
-  
-  // Getters pour rétrocompatibilité avec l'ancien code
-  DateTime get lastModifiedAt => lastModified;
-  String get gameVersion => version;
-  // Getter de compatibilité: certains anciens appels utilisent metadata.timestamp
-  DateTime get timestamp => lastModified;
-  
   @override
   String toString() => 'SaveMetadata(id: $id, name: $name, version: $version)';
   

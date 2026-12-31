@@ -1,11 +1,8 @@
-﻿// lib/services/auto_save_service.dart
+// lib/services/auto_save_service.dart
 
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import '../utils/logger.dart';
 
@@ -20,7 +17,6 @@ import 'package:paperclip2/domain/events/domain_event_type.dart';
 import 'package:paperclip2/domain/ports/domain_event_sink.dart';
 import 'package:paperclip2/domain/ports/no_op_domain_event_sink.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
-import 'package:paperclip2/services/save_system/save_game_manager.dart';
 import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
 import 'package:paperclip2/services/persistence/snapshot_validator.dart';
 
@@ -92,7 +88,6 @@ class AutoSaveService {
   final int _maxStorageSizeBytes;
   final int _maxFailedAttempts;
   Timer? _mainTimer;
-  DateTime? _lastAutoSave;
   bool _isInitialized = false;
   final Map<String, int> _saveSizes = {};
   int _failedSaveAttempts = 0;
@@ -148,11 +143,6 @@ class AutoSaveService {
     _mainTimer?.cancel();
     _mainTimer = null;
   }
-  
-  // MÃthode pour relancer l'auto-sauvegarde aprÃ¨s un arrÃªt
-  void restart() {
-    _setupMainTimer();
-  }
 
   Future<void> requestLifecycleSave({String? reason}) async {
     if (!_gameState.isInitialized || _gameState.enterpriseName == null) {
@@ -163,7 +153,6 @@ class AutoSaveService {
       _gameState,
       reason: reason,
     );
-    _lastAutoSave = _clock.now();
   }
 
   void _setupMainTimer() {
@@ -224,10 +213,6 @@ class AutoSaveService {
     }
   }
 
-  void _setupAppLifecycleSave() {
-    // Mission 2: le lifecycle est orchestrÃ hors AutoSaveService (AppLifecycleHandler).
-  }
-
   // Le logger est dÃjÃ dÃfini comme static au niveau de la classe
   
   Future<void> _performAutoSave() async {
@@ -243,7 +228,6 @@ class AutoSaveService {
       // Validation stricte: aucun snapshot invalide ne doit Ãªtre persistÃ
       final validation = SnapshotValidator.validate(snapshot);
       if (!validation.isValid) {
-        final msg = validation.errors.map((e) => e.toString()).join('; ');
         _logger.error('â˜  AutoSave annulÃe | Snapshot invalide');
         await _handleSaveError('SNAPSHOT_INVALID');
         return;
@@ -275,7 +259,6 @@ class AutoSaveService {
       );
       
       _failedSaveAttempts = 0;
-      _lastAutoSave = _clock.now();
       
     } catch (e) {
       _logger.error('â˜  Erreur auto-save | $e');
@@ -292,80 +275,6 @@ class AutoSaveService {
     }
 
     return size <= _maxStorageSizeBytes;
-  }
-
-  Future<void> _cleanupStorage() async {
-    final saves = await _storage.listSaves();
-    saves.sort((a, b) => a.lastModified.compareTo(b.lastModified));
-
-    final now = _clock.now();
-    for (var save in saves) {
-      if (now.difference(save.lastModified) > GameConstants.MAX_SAVE_AGE &&
-          !save.name.contains(GameConstants.BACKUP_DELIMITER)) {
-        await GamePersistenceOrchestrator.instance.deleteSaveById(save.id);
-        _saveSizes.remove(save.name);
-      }
-    }
-    // Nettoyage terminÃ silencieusement
-  }
-
-  Future<void> _performBackup() async {
-    if (!_isInitialized || _gameState.enterpriseName == null) return;
-
-    try {
-      final baseKey = _gameState.enterpriseId;
-      if (baseKey == null || baseKey.isEmpty) {
-        return;
-      }
-      final backupName = '$baseKey${StorageConstants.BACKUP_DELIMITER}${_clock.now().millisecondsSinceEpoch}';
-
-      await _orchestrator.requestBackup(
-        _gameState,
-        backupName: backupName,
-        reason: 'autosave_service_perform_backup',
-      );
-      await _cleanupOldBackups();
-    } catch (e) {
-    }
-  }
-
-  Future<void> _performSaveOnExit() async {
-    if (!_gameState.isInitialized || _gameState.enterpriseName == null) {
-      return;
-    }
-
-    try {
-      
-      // PR3: validation rapide sur le payload snapshot-only rÃellement Ãcrit.
-      final snapshot = _gameState.toSnapshot();
-      final validation = SnapshotValidator.validate(snapshot);
-      if (!validation.isValid) {
-        final msg = validation.errors.map((e) => e.toString()).join('; ');
-        _logger.error('❌ SaveOnExit annulée | Snapshot invalide');
-        try { await _performBackup(); } catch (_) {}
-        return;
-      }
-      final payload = <String, dynamic>{
-        'version': GameConstants.CURRENT_SAVE_FORMAT_VERSION,
-        'timestamp': _clock.now().toIso8601String(),
-        'gameData': <String, dynamic>{
-          'gameSnapshot': snapshot.toJson(),
-        },
-      };
-
-      final validationResult = SaveValidator.validate(payload, quickMode: true);
-      if (!validationResult.isValid) {
-        await _performBackup();
-      }
-      
-      await requestLifecycleSave(reason: 'autosave_service_save_on_exit');
-      
-    } catch (e) {
-      _logger.error('❌ Erreur save exit | $e');
-      try {
-        await _performBackup();
-      } catch (_) {}
-    }
   }
 
   Future<void> _handleSaveError(dynamic error) async {
@@ -403,14 +312,6 @@ class AutoSaveService {
       }
     }
   }
-
-  @visibleForTesting
-  Future<void> performAutoSaveForTest() => _performAutoSave();
-
-  @visibleForTesting
-  Future<void> cleanupOldBackupsForTest() => _cleanupOldBackups();
-
-  DateTime? get lastAutoSave => _lastAutoSave;
 
   void dispose() {
     _mainTimer?.cancel();

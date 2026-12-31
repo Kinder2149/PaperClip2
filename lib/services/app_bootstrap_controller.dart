@@ -18,10 +18,8 @@ import '../services/lifecycle/app_lifecycle_handler.dart';
 import '../services/runtime/runtime_actions.dart' as runtime_facade;
 import 'package:paperclip2/services/persistence/game_persistence_orchestrator.dart';
 import 'package:paperclip2/services/persistence/sync_result.dart';
-import 'package:paperclip2/services/notification_manager.dart';
 import '../services/save_system/local_save_game_manager.dart';
 import '../services/theme_service.dart';
-import '../services/ui/game_ui_port.dart';
 import '../services/audio/game_audio_port.dart';
 import '../services/auth/firebase_auth_service.dart';
 import '../main.dart' show navigatorKey;
@@ -35,7 +33,6 @@ enum AppBootstrapStatus {
 
 class AppBootstrapController extends ChangeNotifier {
   final GameState _gameState;
-  final GameUiPort _uiPort;
   final GameAudioPort _audioPort;
   final BackgroundMusicService _backgroundMusicService;
   final ThemeService _themeService;
@@ -75,7 +72,6 @@ class AppBootstrapController extends ChangeNotifier {
 
   AppBootstrapController({
     required GameState gameState,
-    required GameUiPort uiPort,
     required GameAudioPort audioPort,
     required BackgroundMusicService backgroundMusicService,
     required ThemeService themeService,
@@ -89,7 +85,6 @@ class AppBootstrapController extends ChangeNotifier {
     Future<void> Function()? backgroundMusicInit,
     Future<void> Function()? backgroundMusicPreferences,
   })  : _gameState = gameState,
-        _uiPort = uiPort,
         _audioPort = audioPort,
         _backgroundMusicService = backgroundMusicService,
         _themeService = themeService,
@@ -110,17 +105,8 @@ class AppBootstrapController extends ChangeNotifier {
   Object? get lastError => _lastError;
   StackTrace? get lastStackTrace => _lastStack;
 
-  DateTime? get bootStartedAt => _bootStartedAt;
-  Duration? get lastBootDuration => _lastBootDuration;
-  Map<String, int> get lastStepDurationsMs => Map<String, int>.unmodifiable(_lastStepDurationsMs);
-
   bool get isReady => _status == AppBootstrapStatus.ready;
   bool get hasError => _status == AppBootstrapStatus.error;
-
-  Future<void> waitUntilReady() {
-    if (isReady) return Future.value();
-    return (_readyCompleter ??= Completer<void>()).future;
-  }
 
   Future<void> bootstrap() async {
     print('🔥🔥🔥 [BOOTSTRAP] bootstrap() method CALLED 🔥🔥🔥');

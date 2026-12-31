@@ -12,24 +12,13 @@ class AudioEventAdapter {
   StreamSubscription<GameEvent>? _sub; // utilisé si bus/stream
   GameEventListener? _listener; // utilisé si add/remove listener
   final void Function(GameEventListener)? _addListener;
-  final void Function(GameEventListener)? _removeListener;
-
-  AudioEventAdapter.withBus({
-    required GameEventBus bus,
-    required GameAudioPort audioPort,
-  })  : _bus = bus,
-        _audio = audioPort,
-        _addListener = null,
-        _removeListener = null;
 
   AudioEventAdapter.withListeners({
     required void Function(GameEventListener) addListener,
-    required void Function(GameEventListener) removeListener,
     required GameAudioPort audioPort,
   })  : _bus = null,
         _audio = audioPort,
-        _addListener = addListener,
-        _removeListener = removeListener;
+        _addListener = addListener;
 
   void start() {
     if (_bus != null) {
@@ -39,17 +28,6 @@ class AudioEventAdapter {
     if (_addListener != null) {
       _listener ??= (e) => _onEvent(e);
       _addListener!.call(_listener!);
-    }
-  }
-
-  void stop() {
-    if (_sub != null) {
-      _sub?.cancel();
-      _sub = null;
-    }
-    if (_listener != null && _removeListener != null) {
-      _removeListener!.call(_listener!);
-      _listener = null;
     }
   }
 

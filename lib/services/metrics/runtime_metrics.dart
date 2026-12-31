@@ -25,31 +25,6 @@ class RuntimeMetrics {
     }
   }
 
-  // Offline progress
-  static void recordOfflineApplied({required int totalSeconds, required int steps}) {
-    _inc('offline.apply.count');
-    _setGauge('offline.last.totalSeconds', totalSeconds);
-    _setGauge('offline.last.steps', steps);
-    if (kDebugMode) {
-      _logger.debug('[metrics] offline applied totalSeconds=$totalSeconds steps=$steps');
-    }
-  }
-
-  // Runtime lifecycle
-  static void recordPause() {
-    _inc('runtime.pause.count');
-    if (kDebugMode) {
-      _logger.debug('[metrics] runtime pause');
-    }
-  }
-
-  static void recordResume() {
-    _inc('runtime.resume.count');
-    if (kDebugMode) {
-      _logger.debug('[metrics] runtime resume');
-    }
-  }
-
   static void recordRecoverOffline({required int durationMs, required bool didSimulate}) {
     _inc('recoverOffline.count');
     if (didSimulate) _inc('recoverOffline.simulated');
@@ -78,13 +53,4 @@ class RuntimeMetrics {
     }
   }
 
-  // Exposition minimaliste (lecture seule)
-  static Map<String, num> get counters => Map<String, num>.unmodifiable(_counters);
-  static Map<String, num> get gauges => Map<String, num>.unmodifiable(_gauges);
-
-  // Test support only
-  static void reset() {
-    _counters.clear();
-    _gauges.clear();
-  }
 }

@@ -10,7 +10,6 @@ import 'package:paperclip2/domain/events/domain_event.dart';
 import 'package:paperclip2/domain/events/domain_event_type.dart';
 import 'package:paperclip2/domain/ports/domain_event_sink.dart';
 import 'package:paperclip2/domain/ports/no_op_domain_event_sink.dart';
-import 'json_loadable.dart';
 
 class UnlockDetails {
   final String name;
@@ -64,7 +63,6 @@ class ProgressionBonus {
 class XPComboSystem {
   int _comboCount = 0;
   Timer? _comboTimer;
-  DateTime _lastComboTime = DateTime.now();
 
   int get comboCount => _comboCount;
   int get currentCombo => _comboCount;
@@ -73,9 +71,6 @@ class XPComboSystem {
   double _comboMultiplierValue = 1.0;
   double get comboMultiplier => _comboMultiplierValue;
   set comboMultiplier(double value) => _comboMultiplierValue = value;
-  
-  Timer? get comboTimer => _comboTimer;
-  DateTime get lastComboTime => _lastComboTime;
 
   void setComboCount(int count) {
     _comboCount = count;
@@ -92,7 +87,6 @@ class XPComboSystem {
 
   void _resetComboTimer() {
     _comboTimer?.cancel();
-    _lastComboTime = DateTime.now();
     _comboTimer = Timer(const Duration(seconds: 5), () {
       _comboCount = 0;
     });
@@ -106,7 +100,6 @@ class XPComboSystem {
 /// Système de bonus quotidien
 class DailyXPBonus {
   bool _claimed = false;
-  final double _bonusAmount = 10.0;
   Timer? _resetTimer;
   DateTime? _lastClaimDate;
   int _streakDays = 0;
@@ -120,24 +113,12 @@ class DailyXPBonus {
   
   int get streakDays => _streakDays;
   set streakDays(int days) => _streakDays = days;
-  
-  Timer? get resetTimer => _resetTimer;
 
   void setClaimed(bool value) {
     _claimed = value;
     if (value) {
       _scheduleReset();
     }
-  }
-
-  bool claimDailyBonus(LevelSystem levelSystem) {
-    if (!_claimed) {
-      levelSystem.addExperience(_bonusAmount, ExperienceType.DAILY_BONUS);
-      _claimed = true;
-      _scheduleReset();
-      return true;
-    }
-    return false;
   }
 
   void _scheduleReset() {
@@ -183,62 +164,16 @@ class Mission {
     required this.experienceReward,
   });
 
-  bool get isCompleted => progress >= target;
-  bool _rewardClaimed = false;
-  bool get rewardClaimed => _rewardClaimed;
-  set rewardClaimed(bool value) => _rewardClaimed = value;
-  double get targetAmount => target;
-
-  void updateProgress(double amount) {
-    progress = (progress + amount).clamp(0, target);
-  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'progress': progress,
   };
 
-  factory Mission.fromJson(Map<String, dynamic> json) {
-    return getMissionTemplate(json['id'])..progress = json['progress'];
-  }
-
-  static Mission getMissionTemplate(String id) {
-    switch (id) {
-      case 'daily_production':
-        return Mission(
-          id: 'daily_production',
-          title: 'Production journalière',
-          description: 'Produire 1000 trombones',
-          type: MissionType.PRODUCE_PAPERCLIPS,
-          target: 1000,
-          experienceReward: 500,
-        );
-      case 'daily_sales':
-        return Mission(
-          id: 'daily_sales',
-          title: 'Ventes journalières',
-          description: 'Vendre 500 trombones',
-          type: MissionType.SELL_PAPERCLIPS,
-          target: 500,
-          experienceReward: 300,
-        );
-      case 'weekly_autoclippers':
-        return Mission(
-          id: 'weekly_autoclippers',
-          title: 'Expansion automatique',
-          description: 'Acheter 10 autoclippeuses',
-          type: MissionType.BUY_AUTOCLIPPERS,
-          target: 10,
-          experienceReward: 750,
-        );
-      default:
-        throw Exception('Mission template not found');
-    }
-  }
 }
 
 /// Système de niveaux
-class LevelSystem with ChangeNotifier implements JsonLoadable {
+class LevelSystem with ChangeNotifier {
   double _experience = 0;
   int _level = 1;
   ProgressionPath _currentPath = ProgressionPath.PRODUCTION;
@@ -264,20 +199,10 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
   // Getters
   double get experience => _experience;
   int get level => _level;
-  // Alias pour être compatible avec le code de sauvegarde
-  double get currentXP => _experience;
   int get currentLevel => _level;
-  double get xpToNextLevel => calculateExperienceRequirement(_level + 1);
-  
-  ProgressionPath get currentPath => _currentPath;
-  bool get isPathChoicePending => _pendingPathChoiceLevel != null;
-  int? get pendingPathChoiceLevel => _pendingPathChoiceLevel;
-  List<PathOption> get pendingPathOptions => List.unmodifiable(_pendingPathOptions ?? const <PathOption>[]);
 
-  double getPathProgress(ProgressionPath path) => _pathProgress[path] ?? 0.0;
   double get currentComboMultiplier => comboSystem.getComboMultiplier();
   double get totalXpMultiplier => _xpMultiplier * currentComboMultiplier;
-  bool get isDailyBonusAvailable => !dailyBonus.claimed;
   double get productionMultiplier => 1.0 + (level * GameConstants.PRODUCTION_BONUS_PER_LEVEL);
   double get salesMultiplier =>
       pow(GameConstants.SALES_GROWTH_PER_LEVEL, level - 1).toDouble();
@@ -356,30 +281,6 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
     )
   };
 
-  Map<int, String> get levelUnlocks {
-    return _levelUnlocks.map((key, value) => MapEntry(key, value.description));
-  }
-
-
-  String _getLevelDescription(UnlockableFeature feature) {
-    switch (feature) {
-      case UnlockableFeature.MANUAL_PRODUCTION:
-        return "Production manuelle débloquée";
-      case UnlockableFeature.METAL_PURCHASE:
-        return "Achat de métal disponible";
-      case UnlockableFeature.MARKET_SALES:
-        return "Vente sur le marché activée";
-      case UnlockableFeature.MARKET_SCREEN:
-        return "Écran du marché accessible";
-      case UnlockableFeature.AUTOCLIPPERS:
-        return "Automates disponibles";
-      case UnlockableFeature.UPGRADES:
-        return "Système d'améliorations débloqué";
-      default:
-        return "Nouvelle fonctionnalité disponible";
-    }
-  }
-  
   // Ajoute de l'expérience au joueur - méthode principale
   void addExperience(double amount, [ExperienceType type = ExperienceType.GENERAL]) {
     // Vérifie que le montant est positif
@@ -424,12 +325,7 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
     // Notifie les écouteurs
     notifyListeners();
   }
-  
-  // Méthode alias pour la compatibilité avec le code existant
-  void gainExperience(double amount) {
-    addExperience(amount, ExperienceType.PRODUCTION);
-  }
-  
+
   // Vérifie si le type d'expérience correspond au chemin de progression
   bool _experienceTypeMatchesPath(ExperienceType type, ProgressionPath path) {
     switch (path) {
@@ -507,12 +403,6 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
     return 1.2 + milestoneBonus;
   }
 
-  void chooseProgressionPath(ProgressionPath path) {
-    _currentPath = path;
-    _pendingPathChoiceLevel = null;
-    _pendingPathOptions = null;
-    notifyListeners();
-  }
   void _handleLevelUp(int newLevel) {
     final unlocks = _levelUnlocks[newLevel];
     if (unlocks != null) {
@@ -529,39 +419,6 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
       );
     }
     notifyListeners();
-  }
-  String _formatUnlockDescription(UnlockDetails details) {
-    return '''
-${details.description}
-
-📋 Comment utiliser :
-${details.howToUse}
-
-✨ Avantages :
-${details.benefits.map((b) => '• $b').join('\n')}
-
-💡 Conseils :
-${details.tips.map((t) => '• $t').join('\n')}
-''';
-  }
-  void handleFeatureUnlock(UnlockableFeature feature, int level) {
-    final details = getUnlockDetails(feature);
-    _eventSink.publish(
-      DomainEvent(
-        type: DomainEventType.levelUp,
-        data: <String, Object?>{
-          'title': 'Nouvelle Fonctionnalité Débloquée !',
-          'description': details.description,
-          'detailedDescription': _formatUnlockDescription(details),
-          'unlockedFeature': feature.toString(),
-          'level': level,
-          'featureName': details.name,
-          'howToUse': details.howToUse,
-          'benefits': details.benefits.join('\n'),
-          'tips': details.tips.join('\n'),
-        },
-      ),
-    );
   }
 
   static UnlockDetails getUnlockDetails(UnlockableFeature feature) {
@@ -680,9 +537,6 @@ ${details.tips.map((t) => '• $t').join('\n')}
     }
   }
 
-
-
-
   double calculateExperienceRequirement(int level) {
     final late = max(0, level - GameConstants.UPGRADES_UNLOCK_LEVEL);
     final base = 100.0 + level * 50.0;
@@ -798,10 +652,6 @@ ${details.tips.map((t) => '• $t').join('\n')}
     notifyListeners();
   }
 
-  bool claimDailyBonus() {
-    return dailyBonus.claimDailyBonus(this);
-  }
-
   void _checkLevelUp() {
     while (_experience >= calculateExperienceRequirement(_level)) {
       double requiredExperience = calculateExperienceRequirement(_level);
@@ -890,7 +740,6 @@ ${details.tips.map((t) => '• $t').join('\n')}
         .toList(),
   };
 
-  @override
   void fromJson(Map<String, dynamic> json) {
     try {
       _experience = (json['experience'] as num?)?.toDouble() ?? 0;
@@ -950,12 +799,7 @@ ${details.tips.map((t) => '• $t').join('\n')}
     }
     notifyListeners();
   }
-  
-  /// Méthode de compatibilité temporaire
-  void loadFromJson(Map<String, dynamic> json) {
-    fromJson(json);
-  }
-  
+
   /// Réinitialise les valeurs par défaut
   void _resetToDefaults() {
     _experience = 0;
@@ -1005,13 +849,6 @@ class GameFeatureUnlocker {
         .toList();
   }
 
-  // Méthode pour vérifier si une fonctionnalité est débloquée
-  bool isFeatureUnlocked(UnlockableFeature feature, int currentLevel) {
-    return currentLevel >= (_featureLevelRequirements[feature] ?? 100);
-  }
-
-
-
   void reset() {
     // Réinitialiser tous les états des fonctionnalités
     for (var feature in UnlockableFeature.values) {
@@ -1019,26 +856,4 @@ class GameFeatureUnlocker {
     }
   }
 
-
-
-
-
-
-  Map<String, bool> getVisibleScreenElements(int currentLevel) {
-    return {
-      'metalStock': true,
-      'paperclipStock': true,
-      'manualProductionButton': true,
-      'metalPurchaseButton': isFeatureUnlocked(
-          UnlockableFeature.METAL_PURCHASE, currentLevel),
-      'marketPrice': isFeatureUnlocked(
-          UnlockableFeature.MARKET_SALES, currentLevel),
-      'sellButton': isFeatureUnlocked(
-          UnlockableFeature.MARKET_SALES, currentLevel),
-      'autoclippersSection': isFeatureUnlocked(
-          UnlockableFeature.AUTOCLIPPERS, currentLevel),
-      'upgradesSection': isFeatureUnlocked(
-          UnlockableFeature.UPGRADES, currentLevel),
-    };
-  }
 }

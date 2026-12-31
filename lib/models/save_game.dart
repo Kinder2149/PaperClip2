@@ -1,7 +1,5 @@
-import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import 'package:paperclip2/constants/game_config.dart'; // Importé depuis constants au lieu de models
-import 'package:paperclip2/utils/logger.dart';
 
 /// Modèle principal de sauvegarde pour PaperClip2.
 /// 
@@ -41,24 +39,7 @@ class SaveGame {
     this.id = id ?? const Uuid().v4(),
     this.version = version ?? GameConstants.VERSION,
     this.isRestored = isRestored;
-  
-  // Factory pour créer une sauvegarde à partir d'un JSON
-  factory SaveGame.fromJson(Map<String, dynamic> json) {
-    try {
-      return SaveGame(
-        id: json['id'] as String?,
-        name: json['name'] as String,
-        gameData: json['gameData'] as Map<String, dynamic>,
-        lastSaveTime: DateTime.parse(json['lastSaveTime'] as String),
-        version: json['version'] as String?,
-        isRestored: json['isRestored'] as bool? ?? false,
-      );
-    } catch (e) {
-      appLogger.error('[SAVE] Erreur lors de la création de SaveGame à partir de JSON: '+e.toString());
-      throw Exception('Impossible de charger la sauvegarde');
-    }
-  }
-  
+
   // Méthode pour convertir en JSON
   Map<String, dynamic> toJson() {
     return {
@@ -70,29 +51,5 @@ class SaveGame {
       'isRestored': isRestored,
     };
   }
-  
-  // Méthode pour convertir en chaîne JSON
-  String toJsonString() {
-    return jsonEncode(toJson());
-  }
-  
-  // Méthode pour créer une copie avec des modifications
-  SaveGame copyWith({
-    String? id,
-    String? name,
-    Map<String, dynamic>? gameData,
-    DateTime? lastSaveTime,
-    String? version,
-    bool? isRestored,
-  }) {
-    return SaveGame(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      gameData: gameData ?? this.gameData,
-      lastSaveTime: lastSaveTime ?? this.lastSaveTime,
-      version: version ?? this.version,
-      isRestored: isRestored ?? this.isRestored,
-    );
-  }
-  
+
 }

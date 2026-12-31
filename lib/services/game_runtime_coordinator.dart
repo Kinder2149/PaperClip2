@@ -2,27 +2,23 @@ import 'dart:async' show unawaited;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:paperclip2/models/game_state.dart';
-import 'package:paperclip2/constants/game_config.dart';
 import 'auto_save_service.dart';
 import '../controllers/game_session_controller.dart';
 import 'lifecycle/app_lifecycle_handler.dart';
 import '../gameplay/events/bus/game_event_bus.dart';
 import '../gameplay/events/game_event.dart';
 import 'persistence/game_persistence_orchestrator.dart';
-import 'persistence/game_persistence_mapper.dart';
 import 'metrics/runtime_metrics.dart';
 import 'metrics/runtime_watchdog.dart';
-import 'runtime/runtime_meta.dart';
 import 'audio/game_audio_port.dart';
 import 'runtime/clock.dart';
-import 'runtime/runtime_orchestrator.dart';
 import 'offline_progress_service.dart';
 import '../utils/logger.dart';
 import 'package:flutter/foundation.dart';
 import 'auth/firebase_auth_service.dart';
 import 'persistence/last_played_tracker.dart';
 
-class GameRuntimeCoordinator implements RuntimeOrchestrator {
+class GameRuntimeCoordinator {
   final GameState _gameState;
   final AppLifecycleHandler _lifecycleHandler;
   final AutoSaveService _autoSaveService;
@@ -52,9 +48,8 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
     _lifecycleHandler.setOnLifecycleSave(({required String reason}) async {
       // Met la session en pause pour garantir aucune progression pendant la sauvegarde
       _gameSessionController.pauseSession();
-      // Met à jour le runtime meta et déclenche une sauvegarde de cycle de vie
+      // Déclenche une sauvegarde de cycle de vie
       final now = _clock.now();
-      RuntimeMetaRegistry.instance.setLastActiveAt(now);
       // Propage aussi vers GameState pour que toSnapshot() reflète les métadonnées
       _gameState.markLastActiveAt(now);
       await GamePersistenceOrchestrator.instance.requestLifecycleSave(
@@ -67,11 +62,6 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
     _attachEventListeners();
   }
 
-  void unregister() {
-    _lifecycleHandler.unregister();
-    _detachEventListeners();
-  }
-
   void startSession() {
     _gameSessionController.startSession();
   }
@@ -80,35 +70,6 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
     _gameSessionController.stopSession();
   }
 
-  @override
-  void start() {
-    startSession();
-    unawaited(startAutoSave());
-  }
-
-  @override
-  void stop() {
-    unawaited(stopAutoSave());
-    // CORRECTION: Push cloud supprimé ici - géré par lifecycle save lors de app pause/inactive
-    stopSession();
-  }
-
-  @override
-  void pause() {
-    // Log simple pour observabilité
-    if (kDebugMode) _logger.debug('[Runtime] pause() called');
-    RuntimeMetrics.recordPause();
-    _gameSessionController.pauseSession();
-  }
-
-  @override
-  void resume() {
-    if (kDebugMode) _logger.debug('[Runtime] resume() called');
-    RuntimeMetrics.recordResume();
-    _gameSessionController.resumeSession();
-  }
-
-  @override
   Future<void> recoverOffline() async {
     if (_isRecoveringOffline) {
       if (kDebugMode) _logger.debug('[Runtime] recoverOffline() skipped (already running)');
@@ -127,14 +88,6 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
     } finally {
       _isRecoveringOffline = false;
     }
-  }
-
-  Future<void> startAutoSave() async {
-    await _autoSaveService.start();
-  }
-
-  Future<void> stopAutoSave() async {
-    _autoSaveService.stop();
   }
 
   // Legacy supprimé: loadGameAndStartAutoSave(name) retiré (ID-first uniquement)
@@ -264,159 +217,11 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
     } catch (_) {}
   }
 
-  // CHANTIER-01: Charger l'entreprise unique
-  Future<void> loadEnterpriseAndStartAutoSave() async {
-    stopSession();
-    _autoSaveService.stop();
-    
-    try {
-      // Charger l'entreprise par son ID
-      final enterpriseId = _gameState.enterpriseId;
-      if (enterpriseId == null || enterpriseId.isEmpty) {
-        throw StateError('No enterprise ID found');
-      }
-      await GamePersistenceOrchestrator.instance.loadGameById(_gameState, enterpriseId);
-      
-      _logger.info('Enterprise loaded', code: 'enterprise_loaded', ctx: {
-        'enterpriseId': _gameState.enterpriseId,
-        'enterpriseName': _gameState.enterpriseName,
-      });
-    } catch (e, stack) {
-      _logger.error('Failed to load enterprise', code: 'enterprise_load_failed', ctx: {
-        'error': e.toString(),
-        'stack': stack.toString(),
-      });
-      rethrow;
-    }
-    
-    await _autoSaveService.start();
-    
-    final audio = _audioPort;
-    if (audio != null) {
-      final name = _gameState.enterpriseName;
-      if (name != null && name.isNotEmpty) {
-        unawaited(audio.loadGameMusicState(name));
-      }
-    }
-    
-    // Cloud sync si connecté
-    try {
-      final enableCloud = (dotenv.env['FEATURE_CLOUD_PER_PARTIE'] ?? 'false').toLowerCase() == 'true';
-      final eid = _gameState.enterpriseId;
-      if (enableCloud && eid != null && eid.isNotEmpty) {
-        unawaited(
-          GamePersistenceOrchestrator.instance.checkCloudAndPullIfNeeded(
-            state: _gameState,
-            enterpriseId: eid,
-          ),
-        );
-      }
-    } catch (_) {}
-  }
-
-  Future<void> startNewGameAndStartAutoSave(
-    String name,
-  ) async {
-    _autoSaveService.stop();
-    // Mission: snapshot des mondes présents avant la création de B
-    try {
-      final saves = await GamePersistenceOrchestrator.instance.listSaves();
-      final ids = saves
-          .where((m) => !m.name.contains(GameConstants.BACKUP_DELIMITER))
-          .map((m) => m.id)
-          .toList();
-      _logger.info('📃 WORLDS-SNAPSHOT', code: 'worlds_snapshot_before', ctx: {
-        'count': ids.length,
-        'ids': ids.join(','),
-      });
-    } catch (_) {}
-    try {
-      // [WORLD-CREATE] before creation
-      final beforeId = _gameState.enterpriseId ?? '';
-      _logger.info('[WORLD-CREATE] before', code: 'world_create_before', ctx: {
-        'prev_enterpriseId': beforeId,
-        'origin': 'new_game',
-        'name': name,
-      });
-    } catch (_) {}
-    await _gameState.createNewEnterprise(name);
-    // Invariant identité: une entreprise doit posséder un enterpriseId unique dès sa création
-    final newEnterpriseId = _gameState.enterpriseId;
-    if (newEnterpriseId == null || newEnterpriseId.isEmpty) {
-      // Verrouillage strict: interdire toute suite (autosave/sync) sans identité
-      throw StateError('[IdentityInvariant] enterpriseId manquant après createNewEnterprise("'+name+'"): création invalide');
-    }
-    try {
-      // [WORLD-CREATE] after creation
-      _logger.info('[WORLD-CREATE] after', code: 'world_create_after', ctx: {
-        'enterpriseId': newEnterpriseId,
-        'origin': 'new_game',
-        'name': name,
-      });
-    } catch (_) {}
-    
-    // CORRECTION CRITIQUE #1: Sauvegarde locale immédiate après création
-    // Garantit que le monde est persisté même si crash avant premier autosave
-    try {
-      _logger.info('[WORLD-CREATE] Sauvegarde locale immédiate', code: 'world_create_initial_save', ctx: {
-        'enterpriseId': newEnterpriseId,
-      });
-      await GamePersistenceOrchestrator.instance.requestLifecycleSave(
-        _gameState,
-        reason: 'world_creation_initial',
-      );
-    } catch (e) {
-      _logger.error('[WORLD-CREATE] Échec sauvegarde locale initiale: $e', code: 'world_create_save_failed');
-      // Lever l'exception car un monde non sauvegardé est un état invalide
-      throw StateError('[WorldCreation] Impossible de sauvegarder le nouveau monde: $e');
-    }
-    
-    await _autoSaveService.start();
-    
-    // Enregistrer comme dernière partie jouée
-    try {
-      await LastPlayedTracker.instance.setLastPlayed(newEnterpriseId);
-    } catch (_) {}
-    
-    final audio = _audioPort;
-    if (audio != null) {
-      unawaited(audio.loadGameMusicState(name));
-    }
-
-    // Mission 4: Cloud obligatoire si connecté (push garanti pour utilisateur authentifié)
-    try {
-      // Push obligatoire si utilisateur Firebase connecté, indépendamment de cloud_enabled
-      final firebaseUser = FirebaseAuthService.instance.currentUser;
-      if (firebaseUser != null) {
-        if (kDebugMode) {
-          _logger.debug('[Runtime] User authenticated (uid=${firebaseUser.uid}) - pushing new world to cloud');
-        }
-        // CORRECTION: Push cloud immédiat pour création de monde (événement critique)
-        // Ce push est intentionnel et ne passe pas par la queue pour garantir la synchronisation
-        await GamePersistenceOrchestrator.instance.pushCloudForState(_gameState, reason: 'world_creation');
-      } else {
-        if (kDebugMode) {
-          _logger.debug('[Runtime] User not authenticated - skipping cloud push for new world');
-        }
-      }
-    } catch (e) {
-      // Logger l'erreur mais ne pas bloquer la création du monde
-      _logger.warn('[Runtime] Failed to push new world to cloud: $e', code: 'world_creation_push_failed');
-    }
-  }
-
   // Legacy supprimé: manualSave(name) retiré (ID-first uniquement)
 
   void _attachEventListeners() {
     _eventListener ??= (event) => _onGameEvent(event);
     _gameState.addEventListener(_eventListener!);
-  }
-
-  void _detachEventListeners() {
-    final listener = _eventListener;
-    if (listener != null) {
-      _gameState.removeEventListener(listener);
-    }
   }
 
   // Injection tardive du port audio depuis le bootstrap
@@ -507,7 +312,6 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
   OfflineProgressResult _applyOfflineProgress({required DateTime now}) {
     // Le dernier instant de jeu est enregistré avec la partie : il est juste même
     // si l'application a été fermée entre-temps.
-    final meta = RuntimeMetaRegistry.instance;
     final lastActiveAt = _gameState.lastActiveAt;
     final lastOfflineAppliedAt = _gameState.lastOfflineAppliedAt;
 
@@ -518,10 +322,7 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
       lastOfflineAppliedAt: lastOfflineAppliedAt,
     );
 
-    // Met à jour les métadonnées runtime et domaine à partir du résultat
-    meta.setLastActiveAt(result.lastActiveAt);
-    meta.setLastOfflineAppliedAt(result.lastOfflineAppliedAt);
-    meta.setOfflineSpecVersion(result.offlineSpecVersion);
+    // Met à jour les métadonnées du domaine à partir du résultat
     _gameState.markLastActiveAt(result.lastActiveAt);
     _gameState.markLastOfflineAppliedAt(result.lastOfflineAppliedAt);
     _gameState.markOfflineSpecVersion(result.offlineSpecVersion);

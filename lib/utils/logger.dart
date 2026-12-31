@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 enum LogLevel { trace, debug, info, warn, error }
@@ -12,14 +11,10 @@ class LoggerConfig {
     this.wrapLongLines = true,
   });
 
-  LoggerConfig copyWith({LogLevel? minLevel, bool? wrapLongLines}) => LoggerConfig(
-        minLevel: minLevel ?? this.minLevel,
-        wrapLongLines: wrapLongLines ?? this.wrapLongLines,
-      );
 }
 
 class Logger {
-  static LoggerConfig _config = LoggerConfig(
+  static final LoggerConfig _config = LoggerConfig(
     minLevel: kReleaseMode ? LogLevel.info : LogLevel.info, // INFO par défaut même en debug
     wrapLongLines: true,
   );
@@ -28,7 +23,7 @@ class Logger {
   // the allowlist (or messages starting with an emoji marker) to be printed.
   // ACTIVÉ PAR DÉFAUT en debug pour réduire le bruit
   static bool _missionMode = kDebugMode;
-  static Set<String> _missionCodes = <String>{
+  static final Set<String> _missionCodes = <String>{
     // World lifecycle
     'world_create_before',
     'world_create_after',
@@ -87,23 +82,12 @@ class Logger {
     _missionMode = enabled;
   }
 
-  static void setMissionCodes(Set<String> codes) {
-    _missionCodes = codes;
-  }
-
-  static void configure(LoggerConfig config) {
-    _config = config;
-  }
-
   static Logger forComponent(String component) => Logger._(component);
 
   final String _component;
-  final Map<String, DateTime> _throttle = {};
 
   Logger._(this._component);
 
-  void trace(String message, {String? code, Map<String, Object?> ctx = const {}}) =>
-      _log(LogLevel.trace, message, code: code, ctx: ctx);
   void debug(String message, {String? code, Map<String, Object?> ctx = const {}}) =>
       _log(LogLevel.debug, message, code: code, ctx: ctx);
   void info(String message, {String? code, Map<String, Object?> ctx = const {}}) =>
@@ -118,34 +102,6 @@ class Logger {
       warn(message, code: code, ctx: ctx);
   void severe(String message, {String? code, Map<String, Object?> ctx = const {}}) =>
       error(message, code: code, ctx: ctx);
-  void fine(String message, {String? code, Map<String, Object?> ctx = const {}}) =>
-      debug(message, code: code, ctx: ctx);
-
-  // Log with probabilistic sampling
-  void sampled(LogLevel level, String message,
-      {double rate = 0.1, String? code, Map<String, Object?> ctx = const {}}) {
-    if (rate <= 0) return;
-    if (rate >= 1) {
-      _log(level, message, code: code, ctx: ctx);
-      return;
-    }
-    final now = DateTime.now().microsecondsSinceEpoch;
-    final hash = now ^ _component.hashCode ^ message.hashCode;
-    final bucket = (hash & 0x7fffffff) / 0x7fffffff;
-    if (bucket < rate) {
-      _log(level, message, code: code, ctx: ctx);
-    }
-  }
-
-  // Log at most once per window for a given code
-  void throttle(LogLevel level, String code, Duration window, String message,
-      {Map<String, Object?> ctx = const {}}) {
-    final last = _throttle[code];
-    final now = DateTime.now();
-    if (last != null && now.difference(last) < window) return;
-    _throttle[code] = now;
-    _log(level, message, code: code, ctx: ctx);
-  }
 
   void _log(LogLevel level, String message, {String? code, Map<String, Object?> ctx = const {}}) {
     if (level.index < _config.minLevel.index) return;
@@ -198,23 +154,3 @@ class Logger {
 // Global helpers
 final Logger appLogger = Logger.forComponent('app');
 
-Future<T> runWithGlobalErrorLogging<T>(Future<T> Function() body) {
-  final completer = Completer<T>();
-  runZonedGuarded(
-    () async {
-      try {
-        final result = await body();
-        if (!completer.isCompleted) completer.complete(result);
-      } catch (e, st) {
-        if (!completer.isCompleted) completer.completeError(e, st);
-      }
-    },
-    (error, stack) {
-      appLogger.error('Uncaught zone error: $error', code: 'uncaught', ctx: {
-        'stack': kReleaseMode ? '<hidden>' : stack.toString(),
-      });
-      if (!completer.isCompleted) completer.completeError(error, stack);
-    },
-  );
-  return completer.future;
-}

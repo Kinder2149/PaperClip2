@@ -54,11 +54,6 @@ const Duration kCloudPushTimeout = Duration(seconds: 60);
 /// Justification: Compromis entre UX (pas trop long) et fiabilité (connexion lente)
 const Duration kCloudMaterializeTimeout = Duration(seconds: 30);
 
-/// Timeout pour liste des mondes cloud (requête HTTP GET)
-/// Valeur: 15 secondes
-/// Justification: Requête légère, doit être rapide pour UX au login
-const Duration kCloudListTimeout = Duration(seconds: 15);
-
 enum SaveTrigger {
   autosave,
   importantEvent,
@@ -272,11 +267,6 @@ class GamePersistenceOrchestrator {
     return mgr.getSaveMetadata(id);
   }
 
-  Future<bool> _updateSaveMetadataByIdViaLocalManager(String id, SaveMetadata metadata) async {
-    final mgr = await LocalSaveGameManager.getInstance();
-    return mgr.updateSaveMetadata(id, metadata);
-  }
-
   Future<SaveGame?> _getLastSaveViaLocalManager() async {
     final mgr = await LocalSaveGameManager.getInstance();
     final metas = await mgr.listSaves();
@@ -422,16 +412,6 @@ class GamePersistenceOrchestrator {
       }
     } catch (e) {
       _logger.warn('checkAndRestoreLastSaveFromBackupIfNeeded: erreur', code: 'restore_error', ctx: {'err': e.toString()});
-    }
-  }
-
-  /// Parse un horodatage ISO8601 en DateTime (ou null si invalide)
-  DateTime? _parseIso(String v) {
-    if (v.isEmpty) return null;
-    try {
-      return DateTime.parse(v);
-    } catch (_) {
-      return null;
     }
   }
 
@@ -720,7 +700,6 @@ class GamePersistenceOrchestrator {
               'backup': isBackupName,
             });
           } catch (_) {}
-          state.markLastSaveTime(DateTime.now());
           // CORRECTION: Push cloud centralisé ici après chaque save réussie (sauf backups)
           if (!isBackupName) {
             try {
@@ -978,29 +957,6 @@ class GamePersistenceOrchestrator {
 
   // Chargement par nom supprimé: utiliser loadGameById(state, id)
 
-  /// Nettoyage de la file et des compteurs d'anti-rafale lors d'un changement de monde.
-  ///
-  /// Conserve uniquement les requêtes non-backup ciblant [keepPartieId].
-  /// Supprime toutes les autres requêtes (autosave, important, manual, lifecycle)
-  /// pour éviter des écritures sur un monde différent après un switch.
-  void discardPendingForWorldSwitch(String keepPartieId) {
-    try {
-      final before = _queue.length;
-      _queue.removeWhere((r) => !r.isBackup && r.slotId != keepPartieId);
-      final after = _queue.length;
-      // Nettoyer les fenêtres d'anti-rafale pour les autres mondes
-      _lastAutoSaveAtBySlot.removeWhere((k, _) => k != keepPartieId);
-      _lastImportantEventAtBySlot.removeWhere((k, _) => k != keepPartieId);
-      _logger.info('[WORLD-SWITCH] Queue nettoyée', code: 'world_switch_queue_clean', ctx: {
-        'keptWorldId': keepPartieId,
-        'removed': before - after,
-        'remaining': after,
-      });
-    } catch (e) {
-      _logger.warn('[WORLD-SWITCH] Échec nettoyage queue: '+e.toString(), code: 'world_switch_queue_clean_error');
-    }
-  }
-
   Future<GameSnapshot?> _loadSnapshotIfPresent(
     GameState state,
     String name,
@@ -1143,42 +1099,6 @@ class GamePersistenceOrchestrator {
     }
   }
 
-  /// Vérifie et tente de restaurer une sauvegarde depuis les backups disponibles.
-  Future<void> checkAndRestoreFromBackup(GameState state) async {
-    if (!state.isInitialized || state.enterpriseName == null) return;
-
-    try {
-      // ID-first strict: restaurer par enterpriseId uniquement
-      final pid = state.enterpriseId;
-      if (pid == null || pid.isEmpty) return;
-      final saves = await _listSavesViaLocalManager();
-      final backups = saves
-          .where((save) => save.name.startsWith('$pid${GameConstants.BACKUP_DELIMITER}'))
-          .toList()
-        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-
-      for (final backup in backups) {
-        try {
-          final ok = await restoreFromBackup(state, backup.name);
-          if (!ok) continue;
-          await loadGameById(state, pid, allowRestore: false);
-          if (_isDebug) {
-            _logger.info('checkAndRestoreFromBackup: Restauration réussie depuis le backup', code: 'restore_ok', ctx: {'backup': backup.name});
-          }
-          return;
-        } catch (e) {
-          if (_isDebug) {
-            _logger.warn('checkAndRestoreFromBackup: Échec de la restauration', code: 'restore_fail', ctx: {'backup': backup.name, 'err': e.toString()});
-          }
-        }
-      }
-    } catch (e) {
-      if (_isDebug) {
-        _logger.warn('checkAndRestoreFromBackup: erreur: $e', code: 'restore_error');
-      }
-    }
-  }
-
   Future<List<SaveGameInfo>> listSaves() {
     return _listSavesViaLocalManager();
   }
@@ -1214,131 +1134,7 @@ class GamePersistenceOrchestrator {
         code: 'delete_all_local', ctx: {'count': metas.length});
   }
 
-  Future<SaveGame?> loadSaveById(String id) {
-    return _loadSaveByIdViaLocalManager(id);
-  }
-
-  Future<SaveMetadata?> getSaveMetadataById(String id) {
-    return _getSaveMetadataByIdViaLocalManager(id);
-  }
-
-  Future<bool> updateSaveMetadataById(String id, SaveMetadata metadata) {
-    return _updateSaveMetadataByIdViaLocalManager(id, metadata);
-  }
-
-  Future<SaveGame?> getLastSave() {
-    return _getLastSaveViaLocalManager();
-  }
-
   // Legacy supprimé: saveExists(name)
-
-  Future<bool> restoreFromBackup(GameState state, String backupName) async {
-    try {
-      // Résoudre l'ID réel du backup à partir du nom
-      final metas = await _listSavesViaLocalManager();
-      final match = metas.where((m) => m.name == backupName).toList()
-        ..sort((a,b)=>b.timestamp.compareTo(a.timestamp));
-      if (match.isEmpty) return false;
-
-      final bSave = await _loadSaveByIdViaLocalManager(match.first.id);
-      if (bSave == null) return false;
-
-      final data = bSave.gameData;
-      final key = LocalGamePersistenceService.snapshotKey;
-      if (!data.containsKey(key)) return false;
-
-      Map<String, dynamic>? snapJson;
-      final raw = data[key];
-      if (raw is Map) {
-        snapJson = Map<String, dynamic>.from(raw as Map);
-      } else if (raw is String) {
-        final snap = GameSnapshot.fromJsonString(raw);
-        if (snap != null) snapJson = snap.toJson();
-      }
-      if (snapJson == null) return false;
-
-      // Migration de sûreté
-      try {
-        final migrated = await _persistence.migrateSnapshot(GameSnapshot.fromJson(snapJson));
-        snapJson = migrated.toJson();
-      } catch (_) {
-        return false;
-      }
-
-      final pid = state.enterpriseId;
-      if (pid == null || pid.isEmpty) return false;
-
-      // Écrire sous l'identifiant technique courant
-      final restored = SaveGame(
-        id: pid,
-        name: state.enterpriseName ?? pid,
-        lastSaveTime: DateTime.now(),
-        gameData: { LocalGamePersistenceService.snapshotKey: snapJson },
-        version: bSave.version,
-        isRestored: true,
-      );
-      final mgr = await LocalSaveGameManager.getInstance();
-      final ok = await mgr.saveGame(restored);
-      return ok;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  // --- Validation centralisée pour l'affichage/l'UI ---
-  /// Statut d'intégrité minimal d'une sauvegarde pour décision UI
-  /// valid: données présentes + snapshot lisible (ou migré)
-  /// migratable: snapshot absent mais chargeable via chemin legacy (migration à l'ouverture)
-  /// corrupt: snapshot présent mais illisible (action de restauration requise)
-  /// missing: données introuvables pour l'ID (métadonnées orphelines)
-  static const String integrityValid = 'valid';
-  static const String integrityMigratable = 'migratable';
-  static const String integrityCorrupt = 'corrupt';
-  static const String integrityMissing = 'missing';
-
-  /// Valide une sauvegarde par identifiant pour lister/bloquer dans l'UI.
-  /// Ne modifie rien, n'applique pas de restauration automatique.
-  Future<String> validateForListing(String id) async {
-    try {
-      final save = await _loadSaveByIdViaLocalManager(id);
-      if (save == null) {
-        return integrityMissing;
-      }
-      final data = save.gameData;
-      final key = LocalGamePersistenceService.snapshotKey;
-      if (!data.containsKey(key)) {
-        // Ancien format: chargeable via migration au moment du load
-        return integrityMigratable;
-      }
-
-      final raw = data[key];
-      GameSnapshot? snapshot;
-      if (raw is Map<String, dynamic>) {
-        snapshot = GameSnapshot.fromJson(raw);
-      } else if (raw is Map) {
-        snapshot = GameSnapshot.fromJson(Map<String, dynamic>.from(raw));
-      } else if (raw is String) {
-        snapshot = GameSnapshot.fromJsonString(raw);
-      } else {
-        return integrityCorrupt;
-      }
-
-      if (snapshot == null) {
-        return integrityCorrupt;
-      }
-
-      // Vérifier la migrabilité du snapshot (migrations de schéma)
-      try {
-        await _persistence.migrateSnapshot(snapshot);
-      } catch (_) {
-        // En cas d'échec migration, considérer comme corrompu pour l'UI
-        return integrityCorrupt;
-      }
-      return integrityValid;
-    } catch (_) {
-      return integrityMissing;
-    }
-  }
 
   /// Chargement complet d'une partie par identifiant technique (ID-first).
   ///
@@ -1800,35 +1596,6 @@ class GamePersistenceOrchestrator {
     return OldGames.creditFrom(online.snapshot);
   }
 
-  Future<CloudWorldDetail?> pullCloudById({
-    required String partieId,
-  }) async {
-    final port = _cloudPort;
-    if (port == null) {
-      throw StateError('Cloud port not configured');
-    }
-    return port.pullById(enterpriseId: partieId);
-  }
-
-  Future<CloudStatus> cloudStatusById({
-    required String partieId,
-  }) async {
-    final port = _cloudPort;
-    if (port == null) {
-      throw StateError('Cloud port not configured');
-    }
-    return port.statusById(enterpriseId: partieId);
-  }
-
-  /// Liste les parties présentes côté cloud (selon l'implémentation du port)
-  Future<List<CloudIndexEntry>> listCloudParties() async {
-    final port = _cloudPort;
-    if (port == null) {
-      throw StateError('Cloud port not configured');
-    }
-    return port.listParties();
-  }
-
   /// CORRECTION CRITIQUE: Hook pour déclencher la synchronisation complète post-connexion
   /// Cette méthode est appelée par le listener Firebase dans main.dart après login réussi.
   /// 
@@ -1904,27 +1671,6 @@ class GamePersistenceOrchestrator {
         'error': e.toString(),
       });
     }
-  }
-
-  /// Push l'état actuel du jeu vers le cloud
-  /// P0-1: Récupération automatique du uid Firebase
-  Future<void> pushCloudForState(GameState state, {String? reason}) async {
-    final pid = state.enterpriseId;
-    if (pid == null || pid.isEmpty) return;
-    
-    // P0-1: Utiliser uid Firebase comme identité canonique
-    final uid = FirebaseAuthService.instance.currentUser?.uid;
-    if (uid == null || uid.isEmpty) {
-      _logger.warn('[CLOUD] pushCloudForState: uid Firebase manquant', code: 'push_no_uid');
-      return;
-    }
-    
-    await pushCloudById(
-      enterpriseId: pid,
-      state: state,
-      uid: uid, // Identité Firebase canonique
-      reason: reason,
-    );
   }
 
   /// Met d'accord le téléphone et l'unique emplacement en ligne.
@@ -2195,7 +1941,7 @@ class GamePersistenceOrchestrator {
           'latency_ms': sw.elapsedMilliseconds,
         });
       }
-    } catch (e, stackTrace) {
+    } catch (e) {
       // Notifier l'UI d'un état d'erreur pour surfacing non silencieux
       try {
         syncState.value = SyncState.error;
@@ -2604,150 +2350,4 @@ class GamePersistenceOrchestrator {
     }
   }
 
-  /// Mission 7: Contrôles d'intégrité non-intrusifs (debug-only)
-  /// - Détecte les noms en doublon pointant vers des IDs différents
-  /// - Vérifie la présence du snapshot (clé LocalGamePersistenceService.snapshotKey)
-  ///   et un format minimalement lisible (Map<String,dynamic> ou String JSON)
-  Future<void> runIntegrityChecks() async {
-    if (!_isDebug) return;
-    try {
-      final metas = await _listSavesViaLocalManager();
-      // 1) Doublons de noms -> IDs différents
-      final Map<String, Set<String>> nameToIds = {};
-      for (final m in metas) {
-        nameToIds.putIfAbsent(m.name, () => <String>{}).add(m.id);
-      }
-      final duplicates = nameToIds.entries.where((e) => e.value.length > 1).toList();
-      if (duplicates.isNotEmpty) {
-        _logger.warn('INTEGRITY WARNING: Noms en doublon sur IDs différents', code: 'integrity_duplicate_names', ctx: {
-          'count': duplicates.length,
-        });
-        for (final d in duplicates) {
-          _logger.warn('Duplicate name mapping', code: 'integrity_duplicate_detail', ctx: {
-            'name': d.key,
-            'ids': d.value.join(', '),
-          });
-        }
-      }
-
-      // 2) Snapshot présent et lisible (à minima)
-      for (final m in metas) {
-        try {
-          final save = await _loadSaveByIdViaLocalManager(m.id);
-          if (save == null) {
-            _logger.error('INTEGRITY ERROR: Sauvegarde introuvable', code: 'integrity_missing_save', ctx: {
-              'id': m.id,
-              'name': m.name,
-            });
-            continue;
-          }
-          // 2.a) Harmonisation SaveGame vs Metadata (name, version, gameMode)
-          try {
-            final meta = await _getSaveMetadataByIdViaLocalManager(m.id);
-            if (meta == null) {
-              _logger.warn('INTEGRITY WARNING: Métadonnées manquantes', code: 'integrity_missing_meta', ctx: {
-                'id': m.id,
-                'name': m.name,
-              });
-            } else {
-              if (meta.name != save.name) {
-                _logger.warn('INTEGRITY WARNING: Désalignement name', code: 'integrity_name_mismatch', ctx: {
-                  'id': m.id,
-                  'meta': meta.name,
-                  'save': save.name,
-                });
-              }
-              if (meta.version != save.version) {
-                _logger.warn('INTEGRITY WARNING: Désalignement version', code: 'integrity_version_mismatch', ctx: {
-                  'id': m.id,
-                  'meta': meta.version,
-                  'save': save.version,
-                });
-              }
-            }
-          } catch (e) {
-            _logger.error('INTEGRITY ERROR: Lecture metadata échouée', code: 'integrity_meta_read_error', ctx: {
-              'id': m.id,
-              'err': e.toString(),
-            });
-          }
-          final data = save.gameData;
-          final key = LocalGamePersistenceService.snapshotKey;
-          if (!data.containsKey(key)) {
-            _logger.error('INTEGRITY ERROR: Snapshot manquant', code: 'integrity_snapshot_missing', ctx: {
-              'id': m.id,
-              'name': m.name,
-            });
-            continue;
-          }
-          final raw = data[key];
-          if (raw is Map<String, dynamic>) {
-            // ok
-          } else if (raw is Map) {
-            // ok-ish
-          } else if (raw is String) {
-            try {
-              // Valider au moins que c'est un JSON objet
-              final decoded = GameSnapshot.fromJsonString(raw);
-              if (decoded == null) {
-                _logger.error('INTEGRITY ERROR: Snapshot JSON invalide (null)', code: 'integrity_snapshot_json_null', ctx: {'id': m.id});
-              }
-            } catch (e) {
-              _logger.error('INTEGRITY ERROR: Snapshot JSON illisible', code: 'integrity_snapshot_json_unreadable', ctx: {'id': m.id, 'err': e.toString()});
-            }
-          } else {
-            _logger.error('INTEGRITY ERROR: Snapshot type inattendu', code: 'integrity_snapshot_type', ctx: {'id': m.id, 'type': raw.runtimeType.toString()});
-          }
-        } catch (e) {
-          _logger.error('INTEGRITY ERROR: Exception lors du check', code: 'integrity_check_exception', ctx: {'id': m.id, 'err': e.toString()});
-        }
-      }
-
-      // 3) Backups: format enterpriseId|timestamp, association à une sauvegarde régulière, rétention N/TTL
-      try {
-        final now = DateTime.now();
-        final regularIds = metas
-            .where((mm) => !mm.name.contains(GameConstants.BACKUP_DELIMITER))
-            .map((mm) => mm.id)
-            .toSet();
-
-        final backups = metas.where((mm) => mm.name.contains(GameConstants.BACKUP_DELIMITER)).toList();
-        final Map<String, List<dynamic>> byBase = {};
-        for (final b in backups) {
-          final parts = b.name.split(GameConstants.BACKUP_DELIMITER);
-          if (parts.length != 2) {
-            _logger.warn('INTEGRITY WARNING: Nom de backup invalide (pas exactement une séparation)', code: 'integrity_backup_name_invalid', ctx: {'name': b.name});
-            continue;
-          }
-          final base = parts.first;
-          final ts = int.tryParse(parts.last);
-          if (base.isEmpty || ts == null) {
-            _logger.warn('INTEGRITY WARNING: Backup non conforme (base vide ou timestamp invalide)', code: 'integrity_backup_nonconform', ctx: {'name': b.name});
-          }
-          if (!regularIds.contains(base)) {
-            _logger.warn('INTEGRITY WARNING: Backup orphelin (aucune sauvegarde régulière trouvée)', code: 'integrity_backup_orphan', ctx: {'id': base, 'name': b.name});
-          }
-          byBase.putIfAbsent(base, () => <dynamic>[]).add(b);
-        }
-
-        for (final entry in byBase.entries) {
-          final list = entry.value..
-              sort((a,b)=>b.lastModified.compareTo(a.lastModified));
-          if (list.length > GameConstants.BACKUP_RETENTION_MAX) {
-            _logger.warn('INTEGRITY WARNING: Trop de backups', code: 'integrity_backup_too_many', ctx: {'id': entry.key, 'count': list.length, 'max': GameConstants.BACKUP_RETENTION_MAX});
-          }
-          for (final b in list) {
-            final age = now.difference(b.lastModified);
-            if (age > GameConstants.BACKUP_RETENTION_TTL) {
-              _logger.warn('INTEGRITY WARNING: Backup au-delà de la TTL', code: 'integrity_backup_ttl_exceeded', ctx: {'id': entry.key, 'days': age.inDays, 'name': b.name});
-            }
-          }
-        }
-      } catch (e) {
-        _logger.error('INTEGRITY ERROR: Exception lors des vérifications backups', code: 'integrity_backup_checks_exception', ctx: {'err': e.toString()});
-      }
-    } catch (e) {
-      _logger.error('INTEGRITY CHECKS FAILED', code: 'integrity_checks_failed', ctx: {'err': e.toString()});
-    }
-  }
 }

@@ -1,6 +1,5 @@
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter/foundation.dart';
 
 /// Service de musique de fond avec logs complètement mutés
 class BackgroundMusicService {
@@ -53,15 +52,6 @@ class BackgroundMusicService {
       } catch (e) {
         // Silencieux
       }
-    }
-  }
-
-  Future<void> stop() async {
-    try {
-      await _audioPlayer.stop();
-      _isPlaying = false;
-    } catch (e) {
-      // Silencieux
     }
   }
 

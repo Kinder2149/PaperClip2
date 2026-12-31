@@ -14,14 +14,6 @@ class GameUiEventAdapter {
   final void Function(GameEventListener)? _addListener;
   final void Function(GameEventListener)? _removeListener;
 
-  GameUiEventAdapter.withBus({
-    required GameEventBus bus,
-    required GameUiPort ui,
-  })  : _bus = bus,
-        _ui = ui,
-        _addListener = null,
-        _removeListener = null;
-
   GameUiEventAdapter.withListeners({
     required void Function(GameEventListener) addListener,
     required void Function(GameEventListener) removeListener,

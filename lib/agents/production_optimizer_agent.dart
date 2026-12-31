@@ -22,13 +22,7 @@ class ProductionOptimizerAgent implements BaseAgentExecutor {
     }
     return true;
   }
-  
-  @override
-  bool canExecute(Agent agent, GameState gameState) {
-    // Toujours vrai car c'est un bonus passif
-    return agent.isActive;
-  }
-  
+
   @override
   String getActionDescription(Agent agent) {
     return 'Bonus production +${(PRODUCTION_BONUS * 100).toInt()}% actif';

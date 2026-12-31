@@ -33,7 +33,6 @@ class QuantumResearcherAgent implements BaseAgentExecutor {
     return true;
   }
   
-  @override
   bool canExecute(Agent agent, GameState gameState) {
     return agent.isActive;
   }

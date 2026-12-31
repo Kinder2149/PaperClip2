@@ -17,8 +17,6 @@ class SyncResult {
     this.totalCount = 0,
   });
   
-  // Factory constructors pour les cas courants
-  static const SyncResult success = SyncResult(status: SyncStatus.success);
   static const SyncResult noCloudPort = SyncResult(status: SyncStatus.noCloudPort);
   static const SyncResult noUid = SyncResult(status: SyncStatus.noUid);
   static const SyncResult networkError = SyncResult(status: SyncStatus.networkError);
@@ -37,28 +35,10 @@ class SyncResult {
       errorDetails: errorDetails,
     );
   }
-  
-  static SyncResult authenticationError({String? errorDetails}) {
-    return SyncResult(
-      status: SyncStatus.authenticationError,
-      errorDetails: errorDetails,
-    );
-  }
-  
+
   /// Retourne true si le résultat indique un succès (complet ou partiel)
   bool get isSuccess => status == SyncStatus.success || status == SyncStatus.partialSuccess;
-  
-  /// Retourne true si le résultat nécessite une action utilisateur
-  bool get requiresUserAction {
-    switch (status) {
-      case SyncStatus.noUid:
-      case SyncStatus.authenticationError:
-        return true;
-      default:
-        return false;
-    }
-  }
-  
+
   /// Message utilisateur lisible avec détails si disponibles
   String get userMessage {
     final baseMessage = status.userMessage;

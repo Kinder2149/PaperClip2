@@ -9,8 +9,6 @@ export '../models/save_metadata.dart' show SaveMetadata;
 export 'save_system/save_error.dart' show SaveError;
 
 // Import des dépendances nécessaires pour la réutilisation des classes
-import 'package:paperclip2/constants/game_config.dart';
-import 'save_system/local_save_game_manager.dart';
 import '../models/save_metadata.dart'; // Import direct de SaveMetadata pour l'utilisation interne
 
 /// Classe SaveGameInfo pour compatibilité avec le code existant
@@ -24,11 +22,7 @@ class SaveGameInfo {
   /// Date de dernière modification de la sauvegarde
   /// Également disponible via le getter lastModified pour compatibilité
   final DateTime timestamp;
-  
-  /// Getter pour standardiser avec le reste du système de sauvegarde
-  /// Retourne toujours une valeur non-null
-  DateTime get lastModified => timestamp;
-  
+
   final String version;
   final num paperclips;
   final num money;

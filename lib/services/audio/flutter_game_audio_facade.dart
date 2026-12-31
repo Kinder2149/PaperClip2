@@ -12,21 +12,10 @@ class FlutterGameAudioFacade implements GameAudioPort {
   }
 
   @override
-  Future<void> setBgmEnabled(bool enabled) async {
-    await _backgroundMusicService.setPlayingState(enabled);
-  }
-
-  @override
   Future<void> playSfx(String cue) async {
     // Implémentation minimale: pas de système SFX dédié pour l'instant.
     // No-op pour éviter le couplage; pourra être relié à un AudioCache plus tard.
     return;
   }
 
-  @override
-  Future<void> setVolume(double volume) async {
-    // Pas d'API de volume exposée par BackgroundMusicService actuellement.
-    // No-op permissif.
-    return;
-  }
 }

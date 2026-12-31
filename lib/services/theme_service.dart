@@ -39,31 +39,7 @@ class ThemeService extends ChangeNotifier {
       appLogger.warn('[STATE] Erreur lors du chargement du thème: $e');
     }
   }
-  
-  // Enregistrement du thème dans les préférences
-  Future<void> _saveThemeMode() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_themePreferenceKey, _themeMode.index);
-    } catch (e) {
-      appLogger.warn('[STATE] Erreur lors de la sauvegarde du thème: $e');
-    }
-  }
-  
-  // Basculement entre mode clair et sombre
-  Future<void> toggleTheme() async {
-    _themeMode = _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-    notifyListeners();
-    await _saveThemeMode();
-  }
-  
-  // Définition d'un mode de thème spécifique
-  Future<void> setThemeMode(ThemeMode mode) async {
-    _themeMode = mode;
-    notifyListeners();
-    await _saveThemeMode();
-  }
-  
+
   // Thèmes personnalisés "Paperclip"
   ThemeData getLightTheme() {
     final colorScheme = ColorScheme.light(

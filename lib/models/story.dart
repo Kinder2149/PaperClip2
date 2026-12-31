@@ -16,8 +16,6 @@ class Story {
     restart();
   }
 
-  Set<String> get seen => Set.unmodifiable(_seen);
-
   String text({required bool again}) => (again ? _current.again : null) ?? _current.text;
 
   void restart() {

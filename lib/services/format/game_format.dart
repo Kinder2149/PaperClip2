@@ -39,18 +39,6 @@ class GameFormat {
     return fmt.format(value);
   }
 
-  static String moneyPerMin(double value, {int decimals = 1}) {
-    return '${money(value, decimals: decimals)}/min';
-  }
-
-  static String percentFromRatio(double ratio, {int decimals = 1}) {
-    final pct = ratio * 100.0;
-    final fmt = NumberFormat.decimalPattern(_locale)
-      ..minimumFractionDigits = decimals
-      ..maximumFractionDigits = decimals;
-    return '${fmt.format(pct)}%';
-  }
-
   static String intWithSeparators(int value) {
     return _int.format(value);
   }
@@ -88,13 +76,4 @@ class GameFormat {
     return '$formatted${suffixes[suffixIndex]}';
   }
 
-  static String durationHms(int totalSeconds) {
-    final hours = totalSeconds ~/ 3600;
-    final minutes = (totalSeconds % 3600) ~/ 60;
-    final seconds = totalSeconds % 60;
-
-    final mm = minutes.toString().padLeft(2, '0');
-    final ss = seconds.toString().padLeft(2, '0');
-    return '$hours:$mm:$ss';
-  }
 }

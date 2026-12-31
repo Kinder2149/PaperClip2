@@ -20,7 +20,6 @@ import './services/navigation_service.dart';
 import './services/notification_manager.dart';
 import './services/app_bootstrap_controller.dart';
 import './services/game_runtime_coordinator.dart';
-import './services/game_actions.dart';
 import './presentation/adapters/event_manager_domain_event_adapter.dart';
 import './services/google/google_bootstrap.dart';
 import './services/google/achievements/achievements_event_adapter.dart';
@@ -81,7 +80,6 @@ final _uiEventAdapter = GameUiEventAdapter.withListeners(
 
 final _audioEventAdapter = AudioEventAdapter.withListeners(
   addListener: gameState.addEventListener,
-  removeListener: gameState.removeEventListener,
   audioPort: _gameAudioFacade,
 );
 
@@ -93,7 +91,6 @@ AnalyticsPort _buildAnalyticsPort() {
 
 final _analyticsEventAdapter = AnalyticsEventAdapter.withListeners(
   addListener: gameState.addEventListener,
-  removeListener: gameState.removeEventListener,
   port: _buildAnalyticsPort(),
 );
 
@@ -175,13 +172,11 @@ void main() async {
 
     // Clean Architecture: injection des ports (domain -> presentation)
     gameState.levelSystem.setDomainEventSink(_domainEventSink);
-    gameState.productionManager.setDomainEventSink(_domainEventSink);
     gameState.autoSaveService.setDomainEventSink(_domainEventSink);
 
     // Raccordement explicite au runtime maître (pause autoritaire)
     gameState.productionManager.setPauseBridges(
       reader: () => gameState.isPaused,
-      request: (paused) => paused ? _runtimeCoordinator.pause() : _runtimeCoordinator.resume(),
     );
 
     // Init audio (chargement asset / loop) avant démarrage des adapters
@@ -273,14 +268,10 @@ void main() async {
           ChangeNotifierProvider.value(value: gameSessionController),
           // Exposer l'identité comme ChangeNotifier pour propager les changements de connexion à l'UI
           ChangeNotifierProvider<GoogleIdentityService>.value(value: _googleServices.identity),
-          Provider<GameActions>(
-            create: (_) => GameActions(gameState: gameState),
-          ),
           Provider<GameRuntimeCoordinator>.value(value: _runtimeCoordinator),
           Provider<runtime_facade.RuntimeActions>(
             create: (_) => runtime_facade.RuntimeActions(
               runtimeCoordinator: _runtimeCoordinator,
-              isPausedReader: () => gameState.isPaused,
             ),
           ),
           // SavesFacade supprimé - plus nécessaire
@@ -292,7 +283,6 @@ void main() async {
           ChangeNotifierProvider<AppBootstrapController>(
             create: (_) => AppBootstrapController(
               gameState: gameState,
-              uiPort: _gameUiFacade,
               audioPort: _gameAudioFacade,
               backgroundMusicService: backgroundMusicService,
               themeService: themeService,

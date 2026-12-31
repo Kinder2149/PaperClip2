@@ -14,12 +14,7 @@ abstract class BaseAgentExecutor {
   /// Les agents peuvent échouer si les conditions ne sont pas remplies
   /// (ex: pas assez d'argent, stock plein, etc.)
   bool execute(Agent agent, GameState gameState);
-  
-  /// Vérifie si l'agent peut exécuter son action
-  /// 
-  /// Permet de valider les conditions avant l'exécution.
-  bool canExecute(Agent agent, GameState gameState);
-  
+
   /// Description de l'action pour logs et debug
   String getActionDescription(Agent agent);
 }

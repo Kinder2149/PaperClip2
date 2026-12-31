@@ -1,12 +1,9 @@
-﻿// lib/models/game_state.dart
+// lib/models/game_state.dart
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:async';
 import 'dart:math';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../services/runtime/domain_ports.dart';
 import '../services/persistence/game_snapshot.dart';
-import '../services/persistence/game_persistence_orchestrator.dart';
 import '../services/persistence/local_game_persistence.dart';
 
 import 'package:paperclip2/constants/game_config.dart';
@@ -22,9 +19,7 @@ import '../managers/reset_manager.dart';
 import 'reset_history_entry.dart';
 import 'old_game_credit.dart';
 import 'statistics_manager.dart';
-import '../models/upgrade.dart';
 
-import 'dart:convert';
 import '../services/auto_save_service.dart';
 import '../services/save_game.dart';
 import '../services/offline_progress_service.dart';
@@ -42,7 +37,7 @@ import 'package:paperclip2/constants/story_texts.dart';
 import 'story.dart';
 import 'research_node.dart';
 
-class GameState extends ChangeNotifier implements DomainPorts {
+class GameState extends ChangeNotifier {
   // Managers coeur de jeu
   late final PlayerManager _playerManager;
   late final MarketManager _marketManager;
@@ -73,7 +68,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
 
   bool _isInitialized = false;
   Object? _initializationError;
-  StackTrace? _initializationStackTrace;
   // CHANTIER-01 : Entreprise unique
   String? _enterpriseId; // UUID v4 généré une fois
   String _enterpriseName = 'Mon Entreprise';
@@ -89,17 +83,11 @@ class GameState extends ChangeNotifier implements DomainPorts {
   OldGameCredit? _oldGame;
 
   // Suivi interne du temps de jeu et des compteurs globaux
-  DateTime? _lastSaveTime;
   DateTime? _lastActiveAt;
   DateTime? _lastOfflineAppliedAt;
   String? _offlineSpecVersion;
   bool _isPaused = false;
-  String _storageMode = 'local'; // 'local' | 'cloud'
-
-  void markLastSaveTime(DateTime value) {
-    _lastSaveTime = value;
-  }
-
+  final String _storageMode = 'local'; // 'local' | 'cloud'
 
   void markLastActiveAt(DateTime value) {
     _lastActiveAt = value;
@@ -129,25 +117,16 @@ class GameState extends ChangeNotifier implements DomainPorts {
     );
   }
 
-  // Getters complémentaires utilisés par l'UI
-  DateTime? get lastSaveTime => _lastSaveTime;
-
-  int get totalTimePlayed => _statistics.totalGameTimeSec;
-  int get totalPaperclipsProduced => _statistics.totalPaperclipsProduced;
-  double get maintenanceCosts => 0.0; // La maintenance est désactivée pour le moment.
-  ResourceManager get resources => _resourceManager;
   AutoSaveService get autoSaveService => _autoSaveService;
 
   // Accès lecture aux métadonnées offline (pour Coordinator)
   DateTime? get lastActiveAt => _lastActiveAt;
   DateTime? get lastOfflineAppliedAt => _lastOfflineAppliedAt;
-  String? get offlineSpecVersion => _offlineSpecVersion;
 
   // Getters publics
   StatisticsManager get statistics => _statistics;
   bool get isInitialized => _isInitialized;
   Object? get initializationError => _initializationError;
-  StackTrace? get initializationStackTrace => _initializationStackTrace;
   // CHANTIER-01 : Getters entreprise
   String? get enterpriseId => _enterpriseId;
   String get enterpriseName => _enterpriseName;
@@ -168,19 +147,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
   ResearchManager get researchManager => _researchManager;
   AgentManager get agents => _agentManager;
   ResetManager get resetManager => _resetManager;
-  
-  String get storageMode => _storageMode;
-  
-  // CHANTIER-01 : Setters entreprise
-  void setEnterpriseId(String id) {
-    final uuidV4 = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
-    if (!uuidV4.hasMatch(id)) {
-      throw ArgumentError('enterpriseId must be a valid UUID v4');
-    }
-    _enterpriseId = id;
-    notifyListeners();
-  }
-  
+
   void setEnterpriseName(String name) {
     final trimmed = name.trim();
     if (trimmed.length < 3) {
@@ -205,15 +172,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
   void addPointsInnovation(int amount) {
     _rareResourcesManager.addPointsInnovation(amount);
   }
-  
-  bool spendQuantum(int amount) {
-    return _rareResourcesManager.spendQuantum(amount);
-  }
-  
-  bool spendPointsInnovation(int amount) {
-    return _rareResourcesManager.spendPointsInnovation(amount);
-  }
-  
+
   // CHANTIER-05 : Méthodes historique resets
   void addResetEntry(ResetHistoryEntry entry) {
     _resetHistory.add(entry);
@@ -223,15 +182,9 @@ class GameState extends ChangeNotifier implements DomainPorts {
   
   PlayerManager get playerManager => _playerManager;
   MarketManager get marketManager => _marketManager;
-  ResourceManager get resourceManager => _resourceManager;
   LevelSystem get levelSystem => _levelSystem;
   bool get isPaused => _isPaused;
   ProductionManager get productionManager => _productionManager;
-
-
-  // Alias de compatibilité
-  int get totalTimePlayedInSeconds => _statistics.totalGameTimeSec;
-  double get autocliperCost => effectiveAutoclipperCost;
 
   double get effectiveMetalUnitPrice {
     final procurementLevel = _playerManager.upgrades['procurement']?.level ?? 0;
@@ -241,28 +194,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
   }
 
   double get effectiveAutoclipperCost => _productionManager.calculateAutoclipperCost();
-
-  Map<String, double> get activeProductionBonuses {
-    final procurementLevel = _playerManager.upgrades['procurement']?.level ?? 0;
-    final upgradeDiscount = UpgradeEffectsCalculator.metalDiscount(level: procurementLevel);
-    final researchMetalDiscount = _researchManager.getResearchBonus('metalPurchaseDiscount');
-    final combinedMetalDiscount = 1.0 - ((1.0 - upgradeDiscount) * (1.0 - researchMetalDiscount));
-
-    return {
-      'metalEfficiency': _researchManager.getResearchBonus('metalEfficiency'),
-      'productionSpeed': _researchManager.getResearchBonus('productionSpeed'),
-      'productionBulk': _researchManager.getResearchBonus('productionBulk'),
-      'metalPurchaseDiscount': combinedMetalDiscount,
-    };
-  }
-
-  Map<String, double> get activeMarketBonuses {
-    return {
-      'volatilityReduction': _researchManager.getResearchBonus('volatilityReduction'),
-      'maxSalePriceBonus': _researchManager.getResearchBonus('maxSalePrice'),
-      'marketSaturationRisk': _researchManager.getResearchBonus('marketSaturation'),
-    };
-  }
 
   bool get autoSellEnabled => _marketManager.autoSellEnabled;
 
@@ -469,7 +400,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
     }
 
     _initializationError = null;
-    _initializationStackTrace = null;
 
     try {
       if (kDebugMode) {
@@ -488,7 +418,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
       }
     } catch (e, st) {
       _initializationError = e;
-      _initializationStackTrace = st;
       if (kDebugMode) {
         print('GameState: ERREUR CRITIQUE lors de l\'initialisation: $e');
         print(st);
@@ -521,9 +450,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
       _agentManager = AgentManager(
         _rareResourcesManager,
         _researchManager,
-        _playerManager,
-        _marketManager,
-        _resourceManager,
         clock: _clock,
       );
 
@@ -588,13 +514,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
     }
   }
 
-  /// Tick métier pour le temps de jeu.
-  ///
-  /// Appelé par GameSessionController; aucun Timer n'est géré ici.
-  void incrementGameTime(int seconds) {
-    _statistics.updateGameTime(seconds);
-  }
-
   /// Un pas de jeu, à l'écran comme pendant une absence.
   ///
   /// [seconds] : temps vécu par l'usine ; [at] : instant simulé d'une absence.
@@ -617,11 +536,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
     }
 
     notifyListeners();
-  }
-
-  @override
-  void applyTick(double elapsedSeconds) {
-    tick(elapsedSeconds: elapsedSeconds);
   }
 
   OfflineProgressResult applyOfflineWithService({
@@ -662,7 +576,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
   void reset() {
     _resetGameDataOnly();
 
-    _lastSaveTime = null;
     _lastActiveAt = _clock.now();
     _lastOfflineAppliedAt = null;
     _offlineSpecVersion = null;
@@ -739,14 +652,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
     _agentManager.deactivateAgent(agentId);
     notifyListeners();
     saveOnImportantEvent();
-  }
-
-  void addMetal(double amount) {
-    if (amount <= 0) {
-      return;
-    }
-    player.updateMetal(player.metal + amount);
-    notifyListeners();
   }
 
   void producePaperclip() {
@@ -867,12 +772,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
 
   void updateLeaderboard() async {
     // No leaderboards in offline version
-  }
-
-  void setStorageMode(String mode) {
-    if (mode != 'local' && mode != 'cloud') return;
-    _storageMode = mode;
-    notifyListeners();
   }
 
   void showProductionLeaderboard() async {
@@ -1077,16 +976,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
     notifyListeners();
   }
 
-  void loadGameData(Map<String, dynamic> gameData) {
-    GamePersistenceMapper.loadGameData(
-      playerManager: _playerManager,
-      marketManager: _marketManager,
-      levelSystem: _levelSystem,
-      statistics: _statistics,
-      gameData: gameData,
-    );
-  }
-
   Future<void> saveOnImportantEvent() async {
     try {
       // Émission d'un événement pour orchestration externe (autosave, télémétrie, etc.)
@@ -1106,36 +995,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
         print('[GameState] Erreur lors de la sauvegarde événementielle: $e');
       }
     }
-  }
-
-  Map<String, bool> getVisibleScreenElements() {
-    return _progressionRules.getVisibleScreenElements(_levelSystem.level);
-  }
-
-  VisibleUiElements getVisibleUiElements() {
-    return _progressionRules.getVisibleUiElements(_levelSystem.level);
-  }
-
-  void chooseProgressionPath(ProgressionPath path) {
-    _engine.chooseProgressionPath(path);
-    saveOnImportantEvent();
-    notifyListeners();
-  }
-
-  bool canPurchaseUpgrade(String upgradeId) {
-    return _engine.canPurchaseUpgrade(upgradeId);
-  }
-
-  bool purchaseUpgrade(String upgradeId) {
-    final success = _engine.purchaseUpgrade(upgradeId);
-    if (success) {
-      saveOnImportantEvent();
-    }
-    return success;
-  }
-
-  Future<void> checkAndRestoreFromBackup() async {
-    await GamePersistenceOrchestrator.instance.checkAndRestoreFromBackup(this);
   }
 
   void _showUnlockNotification(String message) {
@@ -1163,11 +1022,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
   void resume() {
     if (!_isPaused) return;
     _isPaused = false;
-    notifyListeners();
-  }
-
-  void togglePause() {
-    _isPaused = !_isPaused;
     notifyListeners();
   }
 

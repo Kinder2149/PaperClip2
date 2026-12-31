@@ -992,19 +992,7 @@ class ResearchManager extends ChangeNotifier {
     }
     return false;
   }
-  
-  /// Vérifier si une feature est débloquée
-  bool isFeatureUnlocked(String feature) {
-    for (var nodeId in _researchedIds) {
-      final node = _nodes[nodeId]!;
-      if (node.effect.type == ResearchEffectType.UNLOCK_FEATURE &&
-          node.effect.params['feature'] == feature) {
-        return true;
-      }
-    }
-    return false;
-  }
-  
+
   /// Recherches gardées quand la partie recommence.
   List<String> permanentAmong(Iterable<String> ids) => [
         for (final id in ids)

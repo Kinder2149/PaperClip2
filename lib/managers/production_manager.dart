@@ -1,25 +1,20 @@
 // lib/managers/production_manager.dart
 import 'package:flutter/foundation.dart';
 import 'dart:math';
-import 'package:paperclip2/constants/game_config.dart' show GameConstants, EventType, EventImportance; // Import des constantes et enums requis
+import 'package:paperclip2/constants/game_config.dart' show GameConstants; // Import des constantes et enums requis
 import 'player_manager.dart';
 import '../models/statistics_manager.dart';
 import 'research_manager.dart';
 // MissionSystem (Option A — mise en pause): aucun événement de gameplay n'est branché ici.
-import '../models/json_loadable.dart';
 import '../models/level_system.dart'; // Import pour LevelSystem
 import '../services/upgrades/upgrade_effects_calculator.dart';
-import 'package:paperclip2/domain/events/domain_event.dart';
-import 'package:paperclip2/domain/events/domain_event_type.dart';
-import 'package:paperclip2/domain/ports/domain_event_sink.dart';
-import 'package:paperclip2/domain/ports/no_op_domain_event_sink.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
 import 'package:paperclip2/utils/logger.dart';
 import 'package:paperclip2/managers/agent_manager.dart';
 
 /// Gestionnaire responsable de toute la logique de production de trombones
 /// (production manuelle, automatique, gestion des autoclippeuses, etc.)
-class ProductionManager extends ChangeNotifier implements JsonLoadable {
+class ProductionManager extends ChangeNotifier {
   final Logger _logger = Logger.forComponent('production');
   // Managers requis
   final PlayerManager _playerManager;
@@ -27,19 +22,14 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
   final LevelSystem _levelSystem;
   final ResearchManager _researchManager;
   AgentManager? _agentManager; // CHANTIER-04 : Optionnel pour compatibilité
-  DomainEventSink _eventSink = const NoOpDomainEventSink();
   final Clock _clock;
   // Ponts vers le runtime maître (lecture/commande de pause)
   bool Function()? _pauseReader;
-  void Function(bool)? _pauseRequest;
   // MissionSystem (Option A — mise en pause): non intégré au runtime.
   double _maintenanceCosts = 0.0;
   double _autoProductionRemainder = 0.0;
   DateTime? _lastUpdateTime;
 
-  // Getters publics
-  int get totalPaperclipsProduced => _statistics.totalPaperclipsProduced;
-  double get maintenanceCosts => _maintenanceCosts;
   bool get isPaused => _pauseReader != null ? (_pauseReader!.call()) : false;
 
   /// Production automatique théorique en trombones/s (avec tous les bonus)
@@ -74,22 +64,8 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
   PlayerManager get player => _playerManager;
   LevelSystem get level => _levelSystem;
 
-  void setDomainEventSink(DomainEventSink sink) {
-    _eventSink = sink;
-  }
-
-  // Injection tardive des ponts runtime (composition root)
-  void setPauseReader(bool Function()? reader) {
+  void setPauseBridges({bool Function()? reader}) {
     _pauseReader = reader;
-  }
-
-  void setPauseRequest(void Function(bool)? request) {
-    _pauseRequest = request;
-  }
-
-  void setPauseBridges({bool Function()? reader, void Function(bool)? request}) {
-    _pauseReader = reader;
-    _pauseRequest = request;
   }
   
   // CHANTIER-04 : Setter pour AgentManager (injection tardive)
@@ -105,15 +81,13 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
     required ResearchManager researchManager,
     Clock? clock,
     bool Function()? pauseReader,
-    void Function(bool)? pauseRequest,
   }) : 
     _playerManager = playerManager,
     _statistics = statistics,
     _levelSystem = levelSystem,
     _researchManager = researchManager,
     _clock = (clock ?? SystemClock()),
-    _pauseReader = pauseReader,
-    _pauseRequest = pauseRequest {
+    _pauseReader = pauseReader {
     _lastUpdateTime = _clock.now();
   }
 
@@ -265,15 +239,6 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
     }
   }
 
-  /// Calcul de la production manuelle pendant une période (utilisé pour la production continue)
-  double _calculateManualProduction(double elapsed) {
-    if (player.metal < GameConstants.METAL_PER_PAPERCLIP) return 0;
-
-    final metalUsed = _metalPerPaperclip();
-    player.updateMetal(player.metal - metalUsed);
-    return 1.0 * elapsed;
-  }
-
   /// Méthode officielle pour l'achat d'une autoclippeuse
   /// Retourne true si l'achat a été effectué, false sinon.
   bool buyAutoclipperOfficial() {
@@ -295,12 +260,6 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
     return true;
   }
 
-  /// Méthode de compatibilité : conserve l'ancienne signature
-  /// et délègue vers la méthode officielle.
-  void buyAutoclipper() {
-    buyAutoclipperOfficial();
-  }
-
   /// Calcule le coût d'achat d'une autoclippeuse supplémentaire
   double calculateAutoclipperCost() {
     final automationLevel = _playerManager.upgrades['automation']?.level ?? 0;
@@ -314,39 +273,6 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
   /// Vérifie si le joueur peut acheter une autoclippeuse
   bool canBuyAutoclipper() {
     return player.money >= calculateAutoclipperCost();
-  }
-
-  /// Applique les coûts de maintenance des autoclippeuses
-  void applyMaintenanceCosts() {
-    if (player.autoClipperCount == 0) return;
-
-    _maintenanceCosts = player.autoClipperCount * GameConstants.STORAGE_MAINTENANCE_RATE;
-
-    if (player.money >= _maintenanceCosts) {
-      // Coût de maintenance actuellement non enregistré dans les statistiques économiques.
-      player.updateMoney(player.money - _maintenanceCosts);
-    } else {
-      player.updateAutoclippers((player.autoClipperCount * 0.9).floor());
-      _eventSink.publish(
-        const DomainEvent(
-          type: DomainEventType.resourceDepletion,
-          data: <String, Object?>{
-            'title': 'Maintenance impayée !',
-            'description': 'Certaines autoclippeuses sont hors service',
-          },
-        ),
-      );
-    }
-    
-    notifyListeners();
-  }
-
-  /// Met en pause ou reprend la production
-  void togglePause() {
-    if (_pauseRequest != null) {
-      // Demande au runtime maître de changer d'état
-      _pauseRequest!.call(!isPaused);
-    }
   }
 
   /// Vérifie si des jalons de production ont été atteints
@@ -366,18 +292,7 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
     _lastUpdateTime = DateTime.now();
     notifyListeners();
   }
-  
-  /// Reset pour progression (prestige)
-  /// 
-  /// Réinitialise la production automatique mais conserve les recherches
-  void resetForProgression() {
-    _maintenanceCosts = 0.0;
-    _autoProductionRemainder = 0.0;
-    _lastUpdateTime = _clock.now();
-    notifyListeners();
-  }
 
-  @override
   Map<String, dynamic> toJson() {
     return {
       'maintenanceCosts': _maintenanceCosts,
@@ -385,7 +300,6 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
     };
   }
 
-  @override
   void fromJson(Map<String, dynamic> json) {
     _maintenanceCosts = (json['maintenanceCosts'] as num?)?.toDouble() ?? 0.0;
     _lastUpdateTime = json['lastUpdateTime'] != null 

@@ -40,28 +40,13 @@ class StatisticsManager with ChangeNotifier {
   int get totalPaperclipsProduced => _totalPaperclipsProduced;
   double get totalMetalUsed => _totalMetalUsed;
   int get manualPaperclipsProduced => _manualPaperclipsProduced;
-  int get autoPaperclipsProduced => _autoPaperclipsProduced;
 
-  int get totalUpgradesBought => _totalUpgradesBought;
-  int get totalLevelsGained => _totalLevelsGained;
-  int get totalMissionsCompleted => _totalMissionsCompleted;
-  int get totalAchievementsUnlocked => _totalAchievementsUnlocked;
-  int get totalAutoclippersBought => _totalAutoclippersBought;
-  
   double get totalMoneyEarned => _totalMoneyEarned;
   double get totalMoneySpent => _totalMoneySpent;
-  double get peakMoneyPerMinute => _peakMoneyPerMinute;
-  double get currentMoneyPerMinute => _currentMoneyPerMinute;
   
   double get totalMetalPurchased => _totalMetalPurchased;
-  double get totalIronMined => _totalIronMined;
-  double get totalCoalMined => _totalCoalMined;
-  double get totalElectricityProduced => _totalElectricityProduced;
-  double get totalSteelProduced => _totalSteelProduced;
   
-  DateTime get gameStartTime => _gameStartTime;
   int get totalGameTimeSec => _totalGameTimeSec;
-  int get totalPlayTimeSeconds => _totalGameTimeSec; // Alias pour compatibilité
 
   void reset() {
     _totalPaperclipsProduced = 0;
@@ -236,12 +221,7 @@ class StatisticsManager with ChangeNotifier {
     _totalPaperclipsProduced = value;
     notifyListeners();
   }
-  
-  void setGameStartTime(DateTime startTime) {
-    _gameStartTime = startTime;
-    notifyListeners();
-  }
-  
+
   // Méthode pour charger les données sauvegardées
   void loadFromJson(Map<String, dynamic> json) {
     try {
@@ -315,69 +295,7 @@ class StatisticsManager with ChangeNotifier {
       'totalGameTimeSec': _totalGameTimeSec,
     };
   }
-  
-  // Récupérer toutes les statistiques dans un format structuré
-  Map<String, Map<String, dynamic>> getAllStats() {
-    return {
-      'production': {
-        'totalPaperclipsProduced': _totalPaperclipsProduced,
-        'totalMetalUsed': _totalMetalUsed,
-        'manualPaperclipsProduced': _manualPaperclipsProduced,
-        'autoPaperclipsProduced': _autoPaperclipsProduced,
-        'efficiency': _totalPaperclipsProduced > 0 ? _totalMetalUsed / _totalPaperclipsProduced : 0,
-      },
-      'progression': {
-        'totalUpgradesBought': _totalUpgradesBought,
-        'totalLevelsGained': _totalLevelsGained,
-        'totalMissionsCompleted': _totalMissionsCompleted,
-        'totalAchievementsUnlocked': _totalAchievementsUnlocked,
-        'totalAutoclippersBought': _totalAutoclippersBought,
-      },
-      'economy': {
-        'totalMoneyEarned': _totalMoneyEarned,
-        'totalMoneySpent': _totalMoneySpent,
-        'netProfit': _totalMoneyEarned - _totalMoneySpent,
-        'peakMoneyPerMinute': _peakMoneyPerMinute,
-        'currentMoneyPerMinute': _currentMoneyPerMinute,
-      },
-      'resources': {
-        'totalMetalPurchased': _totalMetalPurchased,
-        'totalIronMined': _totalIronMined,
-        'totalCoalMined': _totalCoalMined,
-        'totalElectricityProduced': _totalElectricityProduced,
-        'totalSteelProduced': _totalSteelProduced,
-      },
-      'time': {
-        'gameStartTime': _gameStartTime.toIso8601String(),
-        'totalGameTimeSec': _totalGameTimeSec,
-        'totalGameTimeFormatted': _formatTime(_totalGameTimeSec),
-      },
-    };
-  }
-  
-  // Méthode pour formater le temps
-  String _formatTime(int seconds) {
-    final int h = seconds ~/ 3600;
-    final int m = (seconds % 3600) ~/ 60;
-    final int s = seconds % 60;
-    
-    final String hStr = h > 0 ? '${h}h ' : '';
-    final String mStr = m > 0 ? '${m}m ' : '';
-    final String sStr = '${s}s';
-    
-    return '$hStr$mStr$sStr';
-  }
-  
-  // Méthode spécifique pour récupérer le total d'argent gagné
-  double getTotalMoneyEarned() {
-    return _totalMoneyEarned;
-  }
-  
-  // Alias de compatibilité pour GameState
-  double getTotalMetalUsed() {
-    return _totalMetalUsed;
-  }
-  
+
   // Mise à jour des statistiques de progression
   void updateProgression({
     int upgradesBought = 0,

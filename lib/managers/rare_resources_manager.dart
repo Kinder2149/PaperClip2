@@ -59,19 +59,7 @@ class RareResourcesManager extends ChangeNotifier {
   
   /// Total de Points Innovation gagnés (lifetime)
   int get innovationPointsLifetime => _innovationPointsLifetime;
-  
-  /// Total de Quantum dépensé (lifetime)
-  int get quantumSpent => _quantumSpent;
-  
-  /// Total de Points Innovation dépensés (lifetime)
-  int get innovationPointsSpent => _innovationPointsSpent;
-  
-  /// Historique des resets
-  List<ResetRecord> get resetHistory => List.unmodifiable(_resetHistory);
-  
-  /// Dernier reset effectué
-  ResetRecord? get lastReset => _resetHistory.isNotEmpty ? _resetHistory.last : null;
-  
+
   // ============================================================================
   // Méthodes Quantum
   // ============================================================================

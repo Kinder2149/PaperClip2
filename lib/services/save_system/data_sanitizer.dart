@@ -74,44 +74,4 @@ class DataSanitizer {
     }
   }
 
-  /// Sanitise spécifiquement une Map pour garantir qu'elle est de type Map<String, dynamic>
-  ///
-  /// Cette méthode est particulièrement utile pour sanitiser les données de jeu
-  /// avant la sauvegarde.
-  static Map<String, dynamic>? sanitizeMap(Map<dynamic, dynamic> map, {bool removeNulls = false}) {
-    try {
-      return sanitizeData(map, removeNulls: removeNulls) as Map<String, dynamic>;
-    } catch (e) {
-      if (kDebugMode) {
-        _logger.warn('[SAVE] Erreur lors de la sanitisation de Map: $e');
-      }
-      return null;
-    }
-  }
-
-  /// Sanitise les valeurs numériques pour éviter les problèmes d'arrondi et les NaN/Infinity
-  ///
-  /// Cette méthode traite les cas spéciaux comme NaN, Infinity et vérifie les dépassements.
-  static num sanitizeNumber(num value, {num defaultValue = 0}) {
-    if (value.isNaN || value.isInfinite) {
-      return defaultValue;
-    }
-    
-    // Si c'est un double avec partie fractionnaire nulle, convertir en int
-    if (value is double && value == value.toInt()) {
-      return value.toInt();
-    }
-    
-    return value;
-  }
-
-  /// Nettoie une chaîne de caractères des valeurs potentiellement problématiques
-  static String sanitizeString(String value, {String defaultValue = ""}) {
-    if (value.isEmpty) {
-      return defaultValue;
-    }
-    
-    // Enlever les caractères de contrôle et les espaces en début/fin
-    return value.trim();
-  }
 }

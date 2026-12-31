@@ -23,8 +23,6 @@ class GameSessionController with ChangeNotifier {
 
   bool _isRunning = false;
 
-  bool get isRunning => _isRunning;
-
   GameSessionController(this.gameState, {Clock? clock}) : _clock = clock ?? SystemClock();
 
   /// Démarre la session de jeu (timers, etc.).
@@ -84,11 +82,6 @@ class GameSessionController with ChangeNotifier {
       }
     }
   }
-
-  /// Méthode exposée pour les tests afin de simuler un tick
-  /// de jeu sans dépendre d'un Timer réel.
-  @visibleForTesting
-  void runProductionTickForTest() => _handleGameTick();
 
   /// Met en pause la session de jeu.
   void pauseSession() {

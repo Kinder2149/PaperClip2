@@ -2,12 +2,10 @@
 import 'package:flutter/foundation.dart';
 import 'dart:math';
 import 'package:paperclip2/constants/game_config.dart';
-import '../models/json_loadable.dart';
 import '../models/statistics_manager.dart';
 import 'player_manager.dart';
 import 'research_manager.dart';
 import '../services/upgrades/upgrade_effects_calculator.dart';
-import '../services/units/value_objects.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
 import 'package:paperclip2/utils/logger.dart';
 
@@ -32,15 +30,6 @@ class MarketDynamics {
     competitorPressure = (json['competitorPressure'] as num?)?.toDouble() ?? 1.0;
   }
 
-  void updateMarketConditions() {
-    marketVolatility = 0.8 + (Random().nextDouble() * 0.4);
-    marketTrend = -0.2 + (Random().nextDouble() * 0.4);
-    competitorPressure = 0.9 + (Random().nextDouble() * 0.2);
-  }
-
-  double getMarketConditionMultiplier() {
-    return marketVolatility * (1 + marketTrend) * competitorPressure;
-  }
 }
 
 class SaleRecord {
@@ -63,14 +52,6 @@ class SaleRecord {
     'revenue': revenue,
   };
 
-  factory SaleRecord.fromJson(Map<String, dynamic> json) {
-    return SaleRecord(
-      timestamp: DateTime.parse(json['timestamp']),
-      quantity: (json['quantity'] as num).toInt(),
-      price: (json['price'] as num).toDouble(),
-      revenue: (json['revenue'] as num).toDouble(),
-    );
-  }
 }
 
 class MarketSaleResult {
@@ -91,34 +72,14 @@ class MarketSaleResult {
   );
 }
 
-class CachedValue {
-  final dynamic value;
-  final DateTime expiryTime;
-  static const Duration CACHE_DURATION = Duration(milliseconds: 500);
-
-  CachedValue(this.value) : expiryTime = DateTime.now().add(CACHE_DURATION);
-
-  bool get isValid => DateTime.now().isBefore(expiryTime);
-}
-
-class MarketSegment {
-  final String name;
-  final double elasticity;
-  final double maxPrice;
-  final double marketShare;
-
-  const MarketSegment(this.name, this.elasticity, this.maxPrice, this.marketShare);
-}
-
 // ---------------------------------------------------------------------------
 // MarketManager — Marché mondial simulé
 // ---------------------------------------------------------------------------
 
-class MarketManager extends ChangeNotifier implements JsonLoadable {
+class MarketManager extends ChangeNotifier {
   final Logger _logger = Logger.forComponent('market');
   final Clock _clock;
   final bool Function()? _pauseReader;
-  final void Function(bool)? _pauseRequest;
 
   PlayerManager? _playerManager;
   ResearchManager? _researchManager;
@@ -126,7 +87,6 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
   dynamic _levelSystem;
 
   final Random _random;
-  final Map<String, CachedValue> _cache = {};
 
   // --- Variables marché mondial ---
   double _worldDemand = GameConstants.WORLD_BASE_DEMAND;
@@ -175,12 +135,10 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
   MarketManager({
     Clock? clock,
     bool Function()? pauseReader,
-    void Function(bool)? pauseRequest,
     Random? random,
   })  : _clock = (clock ?? SystemClock()),
         _random = random ?? Random(),
-        _pauseReader = pauseReader,
-        _pauseRequest = pauseRequest;
+        _pauseReader = pauseReader;
 
   void setManagers(
     PlayerManager playerManager,
@@ -200,9 +158,7 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
 
   bool get autoSellEnabled => _autoSellEnabled;
   bool get isPaused => _pauseReader != null ? _pauseReader!.call() : false;
-  bool get isActive => !isPaused;
 
-  double get currentPrice => _currentPrice;
   double get marketMetalPrice => _marketMetalPrice;
   double get marketMetalStock => _marketMetalStock;
 
@@ -218,13 +174,9 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
 
   /// Vrai quand il ne reste plus de quoi vendre un seul lot de métal.
   bool get isMetalDepleted => _marketMetalStock < GameConstants.METAL_PACK_AMOUNT;
-  DateTime? get lastMetalPriceUpdateTime => _lastMetalPriceUpdateTime;
 
   /// Prix concurrent simulé (affiché dans MarketPanel)
   double get competitorPrice => _competitorPrice;
-
-  /// Demande mondiale courante (affiché dans MarketPanel)
-  double get worldDemand => _worldDemand;
 
   /// Part de marché du joueur (0.02 à 0.70)
   double get playerMarketShare => _playerMarketShare;
@@ -251,33 +203,13 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     return (sellPrice * qualityBonus).clamp(0.0, effectiveMaxPrice);
   }
 
-  double get totalSalesRevenue => _totalSales;
   int get totalSalesCount => _totalSalesCount;
-  double get averageSalePrice => _averageSalePrice;
-  double get highestSalePrice => _highestSalePrice;
 
   set autoSellEnabled(bool value) {
     if (_autoSellEnabled == value) return;
     _autoSellEnabled = value;
     if (!value) _clearLastTickSales();
     notifyListeners();
-  }
-
-  set lastMetalPriceUpdateTime(DateTime? value) {
-    _lastMetalPriceUpdateTime = value;
-    notifyListeners();
-  }
-
-  set marketMetalPrice(double price) {
-    _marketMetalPrice = price;
-    dynamics.updateMarketConditions();
-    notifyListeners();
-  }
-
-  void togglePause() {
-    if (_pauseRequest != null) {
-      _pauseRequest!.call(!isPaused);
-    }
   }
 
   // ---------------------------------------------------------------------------
@@ -374,13 +306,6 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     return _worldDemand * marketShare * marketingMultiplier * reputationFactor * saturationFactor * levelSalesMultiplier;
   }
 
-  UnitsPerSecond calculateDemandPerSecond({
-    required double price,
-    required int marketingLevel,
-  }) {
-    return UnitsPerSecond(calculateDemand(price, marketingLevel));
-  }
-
   // ---------------------------------------------------------------------------
   // Traitement des ventes
   // ---------------------------------------------------------------------------
@@ -466,12 +391,6 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     notifyListeners();
   }
 
-  void startMarketUpdates() {
-    dynamics.updateMarketConditions();
-  }
-
-  void stopMarketUpdates() {}
-
   // ---------------------------------------------------------------------------
   // Prix du métal
   // ---------------------------------------------------------------------------
@@ -484,20 +403,11 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     _lastMetalPriceUpdateTime = _clock.now();
   }
 
-  void updateMetalPrice() => _updateMetalPrice();
-
   void updateMarketStock(double newStock) {
     _marketMetalStock = newStock;
     _updateMetalPrice();
     notifyListeners();
   }
-
-  void updateSellPrice(double price) {
-    _currentPrice = price;
-    notifyListeners();
-  }
-
-  bool isPriceExcessive(double price) => price > GameConstants.MAX_PRICE * 1.5;
 
   String getPriceRecommendation() {
     return "Prix optimal : ${GameConstants.OPTIMAL_PRICE_LOW}€ – ${GameConstants.OPTIMAL_PRICE_HIGH}€. "
@@ -522,7 +432,6 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
   void _maybeUpdateReputation({
     required double sellPrice,
     required double elapsedSeconds,
-    bool noSale = false,
   }) {
     final now = _clock.now();
     if (now.difference(_lastReputationUpdate) < _reputationCooldown) return;
@@ -614,15 +523,10 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     notifyListeners();
   }
 
-  void resetMarketSaturation() {
-    // Conservé pour compatibilité — sans effet dans le nouveau système
-  }
-
   // ---------------------------------------------------------------------------
   // Sérialisation JSON
   // ---------------------------------------------------------------------------
 
-  @override
   Map<String, dynamic> toJson() => {
     'marketMetalStock': _marketMetalStock,
     'currentPrice': _currentPrice,
@@ -642,7 +546,6 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     'currentMarketSaturation': 1.0,
   };
 
-  @override
   void fromJson(Map<String, dynamic> json) {
     _marketMetalStock =
         (json['marketMetalStock'] as num?)?.toDouble() ?? GameConstants.INITIAL_MARKET_METAL;

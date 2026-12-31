@@ -1,17 +1,14 @@
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 
 import 'events/bus/game_event_bus.dart';
 import 'events/game_event.dart';
-import 'package:paperclip2/constants/game_config.dart';
 import '../managers/production_manager.dart';
 import '../managers/player_manager.dart';
 import '../managers/market_manager.dart';
 import '../models/statistics_manager.dart';
 import '../models/progression_system.dart';
 import '../services/progression/progression_rules_service.dart';
-import '../services/upgrades/upgrade_effects_calculator.dart';
 
 class GameEngine {
   final PlayerManager player;
@@ -87,44 +84,6 @@ class GameEngine {
     }
   }
 
-  bool canPurchaseUpgrade(String upgradeId) {
-    final upgrade = player.upgrades[upgradeId];
-    if (upgrade == null) return false;
-    if (upgrade.isMaxLevel) return false;
-    if (level.level < upgrade.requiredLevel) return false;
-    return player.canAffordUpgrade(upgradeId);
-  }
-
-  bool purchaseUpgrade(String upgradeId) {
-    if (!canPurchaseUpgrade(upgradeId)) return false;
-
-    final upgrade = player.upgrades[upgradeId];
-    if (upgrade == null) return false;
-
-    final double cost = upgrade.getCost();
-    final bool success = player.purchaseUpgrade(upgradeId);
-
-    if (!success) {
-      return false;
-    }
-
-    _applyUpgradeEffects();
-
-    eventBus.emit(
-      GameEvent(
-        type: GameEventType.upgradePurchased,
-        data: {
-          'upgradesBought': 1,
-          'moneySpent': cost,
-          'upgradeLevel': upgrade.level,
-          'upgradeId': upgradeId,
-        },
-      ),
-    );
-
-    return true;
-  }
-
   bool buyAutoclipper() {
     // Calculer le coût avant l'achat
     final double cost = production.calculateAutoclipperCost();
@@ -148,21 +107,4 @@ class GameEngine {
     production.producePaperclip();
   }
 
-  void chooseProgressionPath(ProgressionPath path) {
-    level.chooseProgressionPath(path);
-  }
-
-  void _applyUpgradeEffects() {
-    if (player.upgrades['storage'] != null) {
-      final storageLevel = player.upgrades['storage']!.level;
-      final newCapacity = UpgradeEffectsCalculator.metalStorageCapacity(
-        storageLevel: storageLevel,
-      );
-      player.updateMaxMetalStorage(newCapacity);
-    }
-
-    if (kDebugMode) {
-      // no-op: keep method lightweight; debug hook reserved.
-    }
-  }
 }

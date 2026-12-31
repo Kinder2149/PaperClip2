@@ -1,16 +1,13 @@
 // lib/managers/player_manager.dart
 import 'package:flutter/foundation.dart';
 import 'dart:async';
-import 'dart:math';
 import 'package:paperclip2/constants/game_config.dart'; // Mis à jour pour utiliser le dossier constants
-import '../models/json_loadable.dart';
 import '../models/upgrade.dart';
 import '../services/upgrades/upgrade_effects_calculator.dart';
-import '../services/units/value_objects.dart';
 import 'research_manager.dart';
 
 /// Manager pour les ressources et états du joueur
-class PlayerManager extends ChangeNotifier implements JsonLoadable {
+class PlayerManager extends ChangeNotifier {
   // Référence au ResearchManager pour les bonus
   ResearchManager? _researchManager;
   
@@ -51,19 +48,7 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
   double get metal => _metal;
   double get sellPrice => _sellPrice;
   int get autoClipperCount => _autoClipperCount;
-  int get megaClipperCount => _megaClipperCount;
-  double get autoClipperCost => _autoClipperCost;
-  double get megaClipperCost => _megaClipperCost;
-  double get metalCost => _metalCost;
-  int get metalPurchaseCount => _metalPurchaseCount;
-  double get productionSpeedMultiplier => _productionSpeedMultiplier;
-  double get productionBatchSizeMultiplier => _productionBatchSizeMultiplier;
   bool get autoMetalBuyerEnabled => _autoMetalBuyerEnabled;
-  double get metalAutoBuyerLevel => _metalAutoBuyerLevel;
-  double get autoClipperLevel => _autoClipperLevel;
-  int get trust => _trust;
-  double get processors => _processors;
-  double get memory => _memory;
   
   // Getters pour les propriétés importantes
   // CHANTIER-03 : Appliquer bonus recherche metalStorage (R1, R3)
@@ -73,20 +58,10 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
     return (_maxMetalStorage + _autoClipperCount * GameConstants.STORAGE_PER_AUTOCLIPPER) *
         (1.0 + storageBonus);
   }
-  double get maintenanceCosts => _maintenanceCosts;
   
   // Getter pour les upgrades
   Map<String, Upgrade> get upgrades => _upgrades;
-  
-  // Getters et setters pour maintenance
-  DateTime? get lastMaintenanceTime => _lastMaintenanceTime;
-  set lastMaintenanceTime(DateTime? value) {
-    _lastMaintenanceTime = value;
-    notifyListeners();
-  }
-  
-  Timer? get maintenanceTimer => _maintenanceTimer;
-  
+
   // Map des améliorations
   final Map<String, Upgrade> _upgrades = {
     'efficiency': Upgrade(
@@ -178,28 +153,14 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
     _money = newValue;
     notifyListeners();
   }
-  
-  /// Ajoute ou soustrait de l'argent au joueur
-  void addMoney(double amount) {
-    _money += amount;
-    if (_money < 0) _money = 0;
-    notifyListeners();
-  }
-  
+
   /// Mise à jour du nombre de trombones du joueur
   void updatePaperclips(double newValue) {
     if (newValue < 0) newValue = 0;
     _paperclips = newValue;
     notifyListeners();
   }
-  
-  /// Ajoute ou soustrait des trombones au joueur
-  void addPaperclips(double amount) {
-    _paperclips += amount;
-    if (_paperclips < 0) _paperclips = 0;
-    notifyListeners();
-  }
-  
+
   /// Met à jour la quantité de métal du joueur
   void updateMetal(double newValue) {
     if (newValue < 0) newValue = 0;
@@ -211,11 +172,6 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
   /// Configure le ResearchManager pour les bonus de recherche
   void setResearchManager(ResearchManager researchManager) {
     _researchManager = researchManager;
-  }
-  
-  /// Détermine si le joueur peut acheter un article au prix spécifié
-  bool canAfford(double price) {
-    return _money >= price;
   }
 
   /// Active l'achat automatique de métal (débloqué par recherche)
@@ -240,13 +196,7 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
     
     return true;
   }
-  
-  /// Détermine si le joueur a suffisamment de métal pour produire des trombones
-  bool hasEnoughMetal(double amount) {
-    return _metal >= amount;
-  }
-  
-  
+
   /// Reset pour progression (prestige) - conserve les ressources rares
   /// 
   /// Réinitialise toutes les ressources de base et upgrades, mais conserve
@@ -294,97 +244,27 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
     _sellPrice = price;
     notifyListeners();
   }
-  
-  /// Acheter un autoclip (machine automatique de fabrication)
-  bool purchaseAutoClipper() {
-    final cost = calculateAutoclipperCost();
-    if (canAfford(cost)) {
-      _autoClipperCount++;
-      _money -= cost;
-      if (_money < 0) _money = 0;
-      notifyListeners();
-      return true;
-    }
-    return false;
-  }
-  
-  
+
   // Méthode supprimée: purchaseAutoclipper() (alias pour buyAutoClipper)
-  
-  /// Calcule le coût d'achat d'un autoclipper
-  double calculateAutoclipperCost() {
-    return UpgradeEffectsCalculator.autoclipperCost(
-      autoclippersOwned: _autoClipperCount,
-      automationLevel: _upgrades['automation']?.level ?? 0,
-    );
-  }
-  
-  /// Calcule le retour sur investissement (ROI) d'un autoclipper
-  double calculateAutoclipperROI() {
-    if (_autoClipperCount == 0) return 0.0;
-    double cost = calculateAutoclipperCost();
-    final productionPerMinute = UnitsPerSecond(
-      _autoClipperCount * GameConstants.BASE_AUTOCLIPPER_PRODUCTION,
-    ).toPerMinute().value;
-    double sellPrice = _sellPrice;
-    
-    // Si le prix de vente est trop bas, le ROI sera négatif
-    if (sellPrice < 0.05) return 0.0;
-    
-    double revenuePerMinute = productionPerMinute * sellPrice;
-    double minutesToROI = cost / revenuePerMinute;
-    
-    // Conversion en pourcentage de ROI par minute
-    return revenuePerMinute / cost * 100;
-  }
-  
+
   /// Met à jour le nombre d'autoclippers
   void updateAutoclippers(int count) {
     if (count < 0) count = 0;
     _autoClipperCount = count;
     notifyListeners();
   }
-  
-  /// Acheter un megaclip (machine de fabrication avancée)
-  bool purchaseMegaClipper() {
-    if (canAfford(_megaClipperCost)) {
-      _megaClipperCount++;
-      _money -= _megaClipperCost;
-      if (_money < 0) _money = 0;
-      // Augmenter le coût pour le prochain achat
-      _megaClipperCost *= 1.1;
-      notifyListeners();
-      return true;
-    }
-    return false;
-  }
-  
-  /// Méthode de rétrocompatibilité qui redirige vers purchaseMegaClipper
-  bool buyMegaClipper() {
-    return purchaseMegaClipper();
-  }
-  
+
   /// Retourne le niveau de marketing actuel
   int getMarketingLevel() {
     return _upgrades['marketing']?.level ?? 0;
   }
-  
-  
-  
+
   /// Met à jour la capacité maximale de stockage de métal
   void updateMaxMetalStorage(double capacity) {
     _maxMetalStorage = capacity;
     notifyListeners();
   }
-  
-  /// Met à jour la capacité de stockage en fonction du niveau d'amélioration
-  void upgradeStorageCapacity(int storageLevel) {
-    double newCapacity = GameConstants.INITIAL_STORAGE_CAPACITY *
-        (1 + (storageLevel * GameConstants.STORAGE_UPGRADE_MULTIPLIER));
-    updateMaxMetalStorage(newCapacity);
-    notifyListeners();
-  }
-  
+
   /// Dépense du métal pour produire des trombones
   bool spendMetal(double amount) {
     if (amount <= 0 || amount > _metal) {
@@ -400,33 +280,7 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
   bool consumeMetal(double amount) {
     return spendMetal(amount);
   }
-  
-  /// Vérifie si le joueur peut acheter une amélioration
-  bool canAffordUpgrade(String upgradeId) {
-    final upgrade = _upgrades[upgradeId];
-    if (upgrade == null) return false;
-    if (upgrade.isMaxLevel) return false;
-    return canAfford(upgrade.getCost());
-  }
-  
-  /// Achète une amélioration
-  bool purchaseUpgrade(String upgradeId) {
-    final upgrade = _upgrades[upgradeId];
-    if (upgrade == null) return false;
 
-    if (upgrade.isMaxLevel) return false;
-    
-    double cost = upgrade.getCost();
-    if (!canAfford(cost)) return false;
-    
-    _money -= cost;
-    if (_money < 0) _money = 0;
-    upgrade.level++;
-
-    notifyListeners();
-    return true;
-  }
-  
   /// Sérialisation en JSON
   Map<String, dynamic> toJson() {
     return {
@@ -457,7 +311,6 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
   }
   
   /// Désérialisation depuis JSON
-  @override
   void fromJson(Map<String, dynamic> json) {
     try {
       // Chargement des ressources du joueur
