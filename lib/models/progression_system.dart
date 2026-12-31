@@ -2,7 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
-import 'dart:math' show pow, max;
+import 'dart:math' show pow, max, min;
 import 'package:paperclip2/utils/logger.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import '../services/xp/xp_config.dart';
@@ -685,7 +685,14 @@ ${details.tips.map((t) => '• $t').join('\n')}
 
   double calculateExperienceRequirement(int level) {
     final late = max(0, level - GameConstants.UPGRADES_UNLOCK_LEVEL);
-    final xp = (100.0 + level * 50.0) * pow(GameConstants.LEVEL_XP_GROWTH, late);
+    final base = 100.0 + level * 50.0;
+    // Le début laisse le temps de découvrir chaque onglet ; ce palier est
+    // ensuite rejoint, puis dépassé, par la montée normale.
+    final early = min(level, GameConstants.UPGRADES_UNLOCK_LEVEL - 1);
+    final xp = max(
+      (100.0 + early * 50.0) * pow(GameConstants.LEVEL_XP_EARLY_GROWTH, early - 1),
+      base * pow(GameConstants.LEVEL_XP_GROWTH, late),
+    );
     // Arrondi à 1 décimale pour plus de clarté
     return double.parse(xp.toStringAsFixed(1));
   }

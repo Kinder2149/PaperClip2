@@ -96,7 +96,8 @@ const List<_Section> _sections = [
       PaperclipColors.cardTotal),
   _Section(ResearchCategory.META, 'Recherches permanentes', Icons.all_inclusive,
       PaperclipColors.cardTotal,
-      detail: 'Gardées quand tu recommences une partie.'),
+      detail: 'Gardées quand tu recommences une partie : c\'est là que servent ton quantum '
+          'et tes points d\'innovation.'),
 ];
 
 class _InnovationPoints extends StatelessWidget {

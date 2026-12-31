@@ -321,6 +321,15 @@ class Simulateur {
     ]) {
       if (etat.research.canResearch(id)) etat.purchaseResearch(id);
     }
+    // Le reste sert aux recherches permanentes, en gardant de quoi payer les agents.
+    for (final n in etat.research.availableNodes) {
+      if (n.id.startsWith('heritage_') &&
+          etat.quantum - n.quantumCost >= 20 &&
+          (n.innovationPointsCost == 0 || etat.research.isAgentUnlocked('innovation_researcher')) &&
+          etat.research.canResearch(n.id)) {
+        etat.purchaseResearch(n.id);
+      }
+    }
   }
 
   /// Plein de métal, prix réglé et agents au travail avant de poser le téléphone.

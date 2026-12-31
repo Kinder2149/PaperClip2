@@ -31,8 +31,8 @@ class StoryMessage {
   final String? again;
   final bool Function(StoryFacts) when;
 
-  /// Message de chapitre ou palier de métal : passe avant les autres et
-  /// s'affiche même si le chapitre a changé entre-temps.
+  /// Message de chapitre ou palier de métal : passe avant les autres messages
+  /// du même chapitre.
   final bool major;
 
   const StoryMessage(this.id, this.chapter, this.text, this.when, {this.again, this.major = false});
@@ -58,8 +58,8 @@ final List<StoryMessage> storyMessages = [
   StoryMessage('achat_metal', 2, 'Le métal s\'achète. Il suffit de demander.', (f) => f.metalBought),
   StoryMessage('cinq_automates', 2, 'Créateurs : « On en parle à tout le monde. Quel succès ! »',
       (f) => f.automates >= 2),
-  StoryMessage('mille', 2, '200 trombones. Les créateurs ont apporté un gâteau.',
-      (f) => f.clips >= 200),
+  StoryMessage('mille', 2, '1 000 trombones. Les créateurs ont apporté un gâteau.',
+      (f) => f.clips >= 1000),
 
   // Chapitre 3 : le marché
   StoryMessage('marche', 3, 'Les humains achètent plus quand le prix baisse. Noté.',
@@ -68,7 +68,7 @@ final List<StoryMessage> storyMessages = [
   StoryMessage('dix_automates', 3, 'Trois machines. Aucune ne demande de pause.',
       (f) => f.automates >= 3),
   StoryMessage('cinq_mille', 3, 'Créateurs : « Au fait, qui achète tout ça ? »',
-      (f) => f.clips >= 400),
+      (f) => f.clips >= 1500),
 
   // Chapitre 4 : l'optimisation
   StoryMessage('optimisation', 4, 'Je peux m\'améliorer moi-même. Personne n\'a dit non.',
@@ -76,8 +76,8 @@ final List<StoryMessage> storyMessages = [
       again: 'Je peux m\'améliorer encore. L\'ancienne version hésitait.', major: true),
   StoryMessage('premiere_recherche', 4, 'Modification réussie. Je me préfère comme ça.',
       (f) => f.researches >= 1),
-  StoryMessage('dix_mille', 4, '2 000 trombones. Créateurs : « C\'est déjà beaucoup, non ? »',
-      (f) => f.clips >= 2000),
+  StoryMessage('dix_mille', 4, '10 000 trombones. Créateurs : « C\'est déjà beaucoup, non ? »',
+      (f) => f.clips >= 10000),
   StoryMessage('premiere_absence', 4, 'Les humains dorment un tiers du temps. J\'ai vérifié deux fois.',
       (f) => f.backFromAbsence),
   StoryMessage('vingt_cinq_automates', 4, 'Les créateurs demandent comment je fais. J\'ai résumé.',

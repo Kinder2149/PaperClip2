@@ -139,7 +139,14 @@ void main() {
       expect(find.text('Automates : 1'), findsOneWidget);
       expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
 
-      await avancer();
+      // Les messages du chapitre se lisent avant ceux du suivant.
+      Future<void> toutLire() async {
+        for (var i = 0; i < 8; i++) {
+          await avancer();
+        }
+      }
+
+      await toutLire();
       monterAuNiveau(etat, GameConstants.MARKET_UNLOCK_LEVEL);
       await avancer();
       expect(etat.storyChapter, 3);
@@ -150,7 +157,7 @@ void main() {
       // Le même cadre, sur tous les onglets.
       expect(find.byType(StoryCard), findsOneWidget);
 
-      await avancer();
+      await toutLire();
       monterAuNiveau(etat, GameConstants.UPGRADES_UNLOCK_LEVEL);
       await avancer();
       expect(etat.storyChapter, 4);

@@ -38,12 +38,12 @@ class Story {
   StoryMessage? _next(StoryFacts facts) {
     final waiting = storyMessages.where((m) =>
         !_seen.contains(m.id) && (facts.chapter < 5 || m.chapter == 5) && m.when(facts));
-    final read = _shownFor >= minSeconds;
-    for (final message in waiting.where((m) => m.major)) {
-      if (read || !_current.major || message.chapter == 5) return message;
-    }
-    if (!read) return null;
-    return waiting.where((m) => m.chapter == facts.chapter).firstOrNull;
+    // La pénurie n'attend pas ; tout le reste laisse le temps de lire.
+    if (_shownFor < minSeconds) return waiting.where((m) => m.chapter == 5).firstOrNull;
+    // Un nouveau chapitre ne fait disparaître aucun message du précédent.
+    return waiting.where((m) => m.chapter < facts.chapter).firstOrNull ??
+        waiting.where((m) => m.major).firstOrNull ??
+        waiting.where((m) => m.chapter == facts.chapter).firstOrNull;
   }
 
   /// Partie enregistrée avant l'histoire : au bon chapitre, sans rejouer le passé.

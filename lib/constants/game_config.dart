@@ -166,8 +166,10 @@ class GameConstants {
   static const int MARKET_UNLOCK_LEVEL = 5; // Onglet Marché
   static const int UPGRADES_UNLOCK_LEVEL = 7; // Onglet Améliorations
   
-  // Expérience demandée : 100 + 50 par niveau, puis de plus en plus au-delà de
-  // l'ouverture des Améliorations.
+  // Expérience demandée : 100 + 50 par niveau, multipliée à chaque niveau par
+  // EARLY_GROWTH jusqu'aux Améliorations, puis par LEVEL_XP_GROWTH.
+  // ignore: constant_identifier_names
+  static const double LEVEL_XP_EARLY_GROWTH = 1.6;
   // ignore: constant_identifier_names
   static const double LEVEL_XP_GROWTH = 1.35;
   // ignore: constant_identifier_names
@@ -213,6 +215,17 @@ class GameConstants {
   static const double RESET_INNOVATION_PER_QUANTUM = 0.1;
   // ignore: constant_identifier_names
   static const double RESET_INNOVATION_MAX = 100.0;
+
+  // Recherches permanentes achetables plusieurs fois : c'est là que servent les
+  // points gagnés d'une partie à l'autre. Chaque achat coûte plus que le précédent.
+  // ignore: constant_identifier_names
+  static const int HERITAGE_LEVELS = 10;
+  // ignore: constant_identifier_names
+  static const int HERITAGE_BASE_COST = 200;
+  // ignore: constant_identifier_names
+  static const int HERITAGE_COST_STEP = 10;
+  // ignore: constant_identifier_names
+  static const double HERITAGE_BONUS = 0.10;
 
   // Marché et progression (DEFAULT_MARKET_SATURATION défini dans la section MARCHÉ ET VENTE)
   static const double BASE_DIFFICULTY = 1.0; // Difficulté de base

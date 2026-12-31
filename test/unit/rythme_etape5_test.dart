@@ -11,6 +11,8 @@ import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/constants/story_texts.dart';
 import 'package:paperclip2/controllers/game_session_controller.dart';
 import 'package:paperclip2/models/game_state.dart';
+import 'package:paperclip2/models/research_node.dart';
+import 'package:paperclip2/models/story.dart';
 import 'package:paperclip2/services/game_runtime_coordinator.dart';
 import 'package:paperclip2/services/lifecycle/app_lifecycle_handler.dart';
 import 'package:paperclip2/services/persistence/game_snapshot.dart';
@@ -140,6 +142,57 @@ void main() {
       }
     });
 
+    test('joueur de référence : le Marché vers 5 à 8 minutes, les Améliorations au 2e passage', () {
+      for (final partie in reference.values) {
+        expect(partie.etapes['Marché']!.inSeconds, inInclusiveRange(5 * 60, 8 * 60));
+        final ouverture = partie.etapes['Améliorations']!;
+        // Deuxième passage : après la première absence, avant la suivante.
+        final retour = partie.absences.first.duree;
+        expect(ouverture, greaterThan(retour));
+        expect(ouverture, lessThan(retour + const Duration(minutes: 30)));
+        expect(partie.etapes['première recherche']! - ouverture, lessThan(const Duration(minutes: 1)));
+      }
+    });
+
+    test('tous les messages des chapitres 1 à 3, dans l\'ordre, au moins 10 secondes chacun', () {
+      final attendus = [
+        for (final m in storyMessages)
+          if (m.chapter <= 3) m.text,
+      ];
+      for (final partie in [...reference.values, ...leger.values, ...assidu.values]) {
+        final lus = partie.messages.take(attendus.length + 1).toList();
+        expect([for (final (_, texte) in lus.take(attendus.length)) texte], attendus);
+        for (var i = 1; i < lus.length; i++) {
+          expect(lus[i].$1 - lus[i - 1].$1, greaterThanOrEqualTo(const Duration(seconds: 10)),
+              reason: lus[i - 1].$2);
+        }
+      }
+    });
+
+    test('un nouveau chapitre ne fait disparaître aucun message', () {
+      // Tout arrive d'un coup : les trois premiers chapitres défilent quand même.
+      final histoire = Story();
+      final lus = <String>[histoire.text(again: false)];
+      const faits = (
+        chapter: 4,
+        clips: 5000,
+        sold: true,
+        metalBought: true,
+        automates: 8,
+        researches: 0,
+        agentAtWork: false,
+        backFromAbsence: false,
+        metalPercent: 100.0,
+      );
+      for (var s = 0; s < 200; s++) {
+        if (histoire.advance(faits, 1)) lus.add(histoire.text(again: false));
+      }
+      expect(lus, [
+        for (final m in storyMessages)
+          if (m.chapter <= 3 || m.id == 'optimisation') m.text,
+      ]);
+    });
+
     test('le prix est vite un vrai choix : trop cher, tout ne se vend plus', () {
       var verifie = false;
       Simulateur(Joueur.reference).jouer(
@@ -264,8 +317,44 @@ void main() {
     test('les parties 2 à 10 sont toutes plus courtes que la première', () {
       for (final partie in suite.skip(1)) {
         expect(partie.fin, lessThan(suite.first.fin));
-        expect(partie.jours, greaterThan(2), reason: 'plus rapide, mais encore une vraie partie');
+        expect(partie.jours, greaterThan(1), reason: 'plus rapide, mais encore une vraie partie');
       }
+    });
+
+    test('les parties 2, 5 et 10 sont de plus en plus courtes', () {
+      expect(suite[1].jours, greaterThan(2.9));
+      expect(suite[4].jours, lessThan(2.8));
+      expect(suite[4].fin, lessThan(suite[1].fin));
+      expect(suite[9].fin, lessThan(suite[4].fin));
+    });
+
+    test('les points servent : recherches permanentes de plus en plus chères, gardées', () async {
+      final etat = partieLancee(nouvelleHorloge());
+      etat
+        ..addPointsInnovation(10000)
+        ..addQuantum(10000);
+      for (final famille in ['heritage_production', 'heritage_demand']) {
+        ResearchNode recherche(int n) => etat.research.getNode('${famille}_$n')!;
+        int cout(int n) => recherche(n).quantumCost + recherche(n).innovationPointsCost;
+        final production = etat.productionManager.currentProductionRatePerSecond;
+        final demande = etat.marketManager.calculateDemand(0.25, 0);
+        expect(etat.purchaseResearch('${famille}_2'), isFalse, reason: 'dans l\'ordre');
+        for (var n = 1; n <= GameConstants.HERITAGE_LEVELS; n++) {
+          if (n > 1) expect(cout(n), greaterThan(cout(n - 1)));
+          expect(etat.purchaseResearch('${famille}_$n'), isTrue);
+        }
+        if (famille == 'heritage_production') {
+          expect(etat.productionManager.currentProductionRatePerSecond, greaterThan(production * 1.5));
+        } else {
+          expect(etat.marketManager.calculateDemand(0.25, 0), greaterThan(demande * 1.5));
+        }
+      }
+      etat.marketManager.updateMarketStock(0);
+      etat.statistics.setTotalPaperclipsProduced(2000000);
+      expect((await etat.performProgressionReset()).success, isTrue);
+      expect(etat.research.getNode('heritage_production_10')!.isResearched, isTrue);
+      expect(etat.research.getNode('heritage_demand_10')!.isResearched, isTrue);
+      etat.dispose();
     });
 
     test('dix parties enchaînées sans explosion des points', () {
@@ -311,8 +400,8 @@ void main() {
             metalPercent: 100,
           ));
       for (final (id, chiffre, texte) in [
-        ('mille', 200, '200 trombones'),
-        ('dix_mille', 2000, '2 000 trombones'),
+        ('mille', 1000, '1 000 trombones'),
+        ('dix_mille', 10000, '10 000 trombones'),
         ('cent_mille', 10000000, '10 millions de trombones'),
       ]) {
         expect(storyMessages.firstWhere((m) => m.id == id).text, startsWith(texte));

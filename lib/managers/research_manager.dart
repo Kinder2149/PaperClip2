@@ -528,6 +528,37 @@ class ResearchManager extends ChangeNotifier {
     // BRANCHE MÉTA (7 nœuds)
     // ========================================================================
     
+    // Achetables plusieurs fois : une seule carte, dont le prix augmente.
+    for (var i = 0; i < GameConstants.HERITAGE_LEVELS; i++) {
+      final cost = GameConstants.HERITAGE_BASE_COST + i * GameConstants.HERITAGE_COST_STEP;
+      final percent = (GameConstants.HERITAGE_BONUS * 100).round();
+      _nodes['heritage_production_${i + 1}'] = ResearchNode(
+        id: 'heritage_production_${i + 1}',
+        name: 'Mémoire des machines',
+        description: '+$percent % de production dans toutes tes parties, à chaque achat',
+        category: ResearchCategory.META,
+        innovationPointsCost: 0,
+        quantumCost: cost,
+        prerequisites: [i == 0 ? 'root' : 'heritage_production_$i'],
+        effect: ResearchEffect(
+          type: ResearchEffectType.PASSIVE_BONUS,
+          params: {'stat': 'heritageProduction', 'value': GameConstants.HERITAGE_BONUS},
+        ),
+      );
+      _nodes['heritage_demand_${i + 1}'] = ResearchNode(
+        id: 'heritage_demand_${i + 1}',
+        name: 'Mémoire des clients',
+        description: '+$percent % de demande dans toutes tes parties, à chaque achat',
+        category: ResearchCategory.META,
+        innovationPointsCost: cost,
+        prerequisites: [i == 0 ? 'root' : 'heritage_demand_$i'],
+        effect: ResearchEffect(
+          type: ResearchEffectType.PASSIVE_BONUS,
+          params: {'stat': 'heritageDemand', 'value': GameConstants.HERITAGE_BONUS},
+        ),
+      );
+    }
+    
     // META1: Reset Optimisé I
     _nodes['reset_bonus_1'] = ResearchNode(
       id: 'reset_bonus_1',

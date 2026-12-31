@@ -66,7 +66,8 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
         GameConstants.BASE_AUTOCLIPPER_PRODUCTION *
         totalSpeedBonus *
         bulkBonus *
-        levelProductionMultiplier;
+        levelProductionMultiplier *
+        (1.0 + _researchManager.getResearchBonus('heritageProduction'));
   }
   
   // Accesseurs pour faciliter le code
@@ -182,6 +183,7 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
       // Bonus niveau joueur (+5% production par niveau)
       final levelProductionMultiplier = _levelSystem.productionMultiplier;
       productionRatePerSecond *= levelProductionMultiplier;
+      productionRatePerSecond *= 1.0 + _researchManager.getResearchBonus('heritageProduction');
 
       final metalPerPaperclip = _metalPerPaperclip();
 
