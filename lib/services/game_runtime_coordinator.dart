@@ -33,6 +33,7 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
   GameEventListener? _eventListener;
   GameAudioPort? _audioPort;
   void Function(OfflineProgressResult)? _onOfflineProgressCallback;
+  OfflineProgressResult? _unannounced;
 
   GameRuntimeCoordinator({
     required GameState gameState,
@@ -426,6 +427,9 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
   // Injection du callback pour afficher la notification offline
   void setOfflineProgressCallback(void Function(OfflineProgressResult) callback) {
     _onOfflineProgressCallback = callback;
+    final result = _unannounced;
+    _unannounced = null;
+    if (result != null) callback(result);
   }
 
   void _onGameEvent(GameEvent event) {
@@ -446,7 +450,9 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
         if (reason == 'offline_progress_request') {
           final nowOverrideIso = event.data['nowOverride'] as String?;
           final now = nowOverrideIso != null ? DateTime.tryParse(nowOverrideIso) ?? _clock.now() : _clock.now();
-          _applyOfflineProgress(now: now);
+          final result = _applyOfflineProgress(now: now);
+          // Au lancement, l'écran de jeu n'est pas encore là : il l'annoncera en s'ouvrant.
+          if (result.didSimulate && result.absenceDuration.inMinutes >= 1) _unannounced = result;
         } else {
           // Déclenche l'autosave via l'orchestrateur (fire-and-forget) + métriques
           final sw = Stopwatch()..start();
@@ -472,7 +478,9 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
   }
 
   void _onAppResumed() {
-    // Applique d'abord l'offline, puis reprend la session
+    // Lève d'abord la pause : sinon les automates ne produiraient rien pendant
+    // l'absence calculée. La boucle de jeu, elle, ne repart qu'ensuite.
+    _gameState.resume();
     final now = _clock.now();
     final result = _applyOfflineProgress(now: now);
     
@@ -497,10 +505,11 @@ class GameRuntimeCoordinator implements RuntimeOrchestrator {
   }
 
   OfflineProgressResult _applyOfflineProgress({required DateTime now}) {
-    // Lire les métadonnées actuelles depuis le registre runtime (hors GameState)
+    // Le dernier instant de jeu est enregistré avec la partie : il est juste même
+    // si l'application a été fermée entre-temps.
     final meta = RuntimeMetaRegistry.instance;
-    final lastActiveAt = meta.lastActiveAt;
-    final lastOfflineAppliedAt = meta.lastOfflineAppliedAt;
+    final lastActiveAt = _gameState.lastActiveAt;
+    final lastOfflineAppliedAt = _gameState.lastOfflineAppliedAt;
 
     // Délègue le calcul/simulation à OfflineProgressService via GameState
     final result = _gameState.applyOfflineWithService(

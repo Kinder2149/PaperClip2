@@ -127,7 +127,7 @@ void main() {
     testWidgets('l\'automate apparaît dès qu\'il peut être payé', (tester) async {
       final jeu = await ouvrirEcranPrincipal(tester);
       expect(find.textContaining('Automates'), findsNothing);
-      jeu.etat.playerManager.updateMoney(15);
+      jeu.etat.playerManager.updateMoney(GameConstants.BASE_AUTOCLIPPER_COST);
       await rafraichir(tester, jeu.etat);
       expect(find.text('Automates : 0'), findsOneWidget);
       await jeu.fermer(tester);
@@ -238,7 +238,9 @@ void main() {
       jeu.etat.buyAutoclipper();
       await tester.pump(const Duration(seconds: 1));
 
-      for (final achat in ['Acheter 100 métal', 'Acheter un automate']) {
+      // Un lot de métal grandit avec la place gagnée par l'automate.
+      final achatMetal = 'Acheter ${GameFormat.upToOneDecimal(jeu.etat.metalLot)} métal';
+      for (final achat in [achatMetal, 'Acheter un automate']) {
         final style = tester.widget<FilledButton>(bouton(achat)).style!;
         expect(style.backgroundColor!.resolve({}), PaperclipColors.actionBuy);
         expect(style.side, isNull);
@@ -247,7 +249,7 @@ void main() {
           PaperclipColors.actionProduce);
       expect(find.textContaining('par seconde'), findsOneWidget);
       expect(
-        tester.getTopLeft(bouton('Acheter 100 métal')).dy,
+        tester.getTopLeft(bouton(achatMetal)).dy,
         lessThan(tester.getTopLeft(find.textContaining('Automates :')).dy),
       );
       await jeu.fermer(tester);

@@ -1,0 +1,339 @@
+// Joue des parties complètes avec le vrai moteur du jeu, sans écran ni attente.
+//
+// Un joueur suit un emploi du temps (passages dans la journée), clique, achète
+// et règle son prix ; entre deux passages, l'absence passe par le même calcul
+// que dans l'application. Même graine, même partie.
+import 'dart:async';
+import 'dart:math';
+
+import 'package:paperclip2/constants/game_config.dart';
+import 'package:paperclip2/models/game_state.dart';
+import 'package:paperclip2/models/research_node.dart';
+import 'package:paperclip2/services/runtime/clock.dart';
+
+class HorlogeSimulee implements Clock {
+  DateTime heure;
+  HorlogeSimulee(this.heure);
+
+  @override
+  DateTime now() => heure;
+
+  void avancer(Duration duree) => heure = heure.add(duree);
+}
+
+/// Ordre d'achat d'un joueur raisonnable.
+enum Achats {
+  /// Le moins cher d'abord, automate ou recherche.
+  auMoinsCher,
+
+  /// Un automate dès que possible, les recherches quand elles deviennent bon marché.
+  automatesDAbord,
+
+  /// Économise pour la prochaine recherche.
+  recherchesDAbord,
+
+  /// Ne touche jamais au prix et n'utilise aucun agent.
+  distrait,
+}
+
+/// Emploi du temps : (heure, minute, durée en minutes) de chaque passage.
+typedef Passage = (int heure, int minute, int duree);
+
+class Joueur {
+  final String nom;
+  final List<Passage> passages;
+  final double clicsParSeconde;
+
+  /// Part de chaque passage passée à cliquer.
+  final double partDeClics;
+
+  const Joueur(this.nom, this.passages, {this.clicsParSeconde = 2.5, this.partDeClics = 0.5});
+
+  /// 4 passages de 5 à 10 minutes, une nuit de 8 heures.
+  static const reference = Joueur('référence', [(7, 45, 5), (12, 30, 8), (18, 30, 10), (23, 35, 10)]);
+
+  /// 2 passages par jour.
+  static const leger = Joueur('léger', [(12, 30, 5), (20, 30, 10)], clicsParSeconde: 2);
+
+  /// 1 h 30 par jour en six passages.
+  static const assidu = Joueur(
+    'assidu',
+    [(7, 30, 15), (10, 30, 10), (12, 30, 15), (16, 30, 10), (18, 30, 15), (22, 30, 25)],
+    clicsParSeconde: 3,
+  );
+
+  /// Ne lâche pas le jeu : 8 heures par jour.
+  static const acharne = Joueur(
+    'acharné',
+    [(8, 0, 120), (12, 0, 120), (16, 0, 120), (21, 0, 120)],
+    clicsParSeconde: 3,
+  );
+}
+
+class Resultat {
+  final Map<String, Duration> etapes = {};
+  final List<(Duration, String)> messages = [];
+  final List<({Duration duree, int trombones, double gains, double tauxAvant})> absences = [];
+  late Duration fin;
+  Duration enJeu = Duration.zero;
+  int calculAbsenceMaxMs = 0;
+  int trombones = 0;
+  int niveau = 0;
+  int automates = 0;
+  double gains = 0;
+  int quantum = 0;
+  int innovation = 0;
+
+  /// Plus long moment sans nouveau message, hors scène de fin.
+  Duration get plusLongSilence {
+    var max = Duration.zero;
+    var avant = Duration.zero;
+    for (final (instant, _) in [...messages, (fin, '')]) {
+      if (instant - avant > max) max = instant - avant;
+      avant = instant;
+    }
+    return max;
+  }
+
+  double get jours => fin.inMinutes / 1440;
+}
+
+String lisible(Duration d) => d.inHours >= 24
+    ? '${d.inDays} j ${d.inHours % 24} h'
+    : d.inMinutes >= 60
+        ? '${d.inHours} h ${'${d.inMinutes % 60}'.padLeft(2, '0')}'
+        : '${d.inMinutes} min ${'${d.inSeconds % 60}'.padLeft(2, '0')}';
+
+/// Exécute sans les traces de mise au point du jeu.
+T enSilence<T>(T Function() action) => runZoned(
+      action,
+      zoneSpecification: ZoneSpecification(print: (_, _, _, _) {}),
+    );
+
+class Simulateur {
+  final Joueur joueur;
+  final Achats achats;
+  final HorlogeSimulee horloge;
+  late final GameState etat;
+  late DateTime _debut;
+  late Resultat _r;
+  double _clics = 0;
+  int _message = 0;
+  String _dernierMessage = '';
+
+  Simulateur(this.joueur, {this.achats = Achats.auMoinsCher, int graine = 1, DateTime? depart})
+      : horloge = HorlogeSimulee(depart ?? DateTime.utc(2027, 1, 4, 18, 30)) {
+    etat = enSilence(() => GameState(clock: horloge, random: Random(graine)));
+  }
+
+  Duration get _ecoule => horloge.heure.difference(_debut);
+
+  /// Joue jusqu'à la scène de fin.
+  Resultat jouer({int joursMax = 40, void Function(Simulateur)? aChaquePassage}) => enSilence(() {
+        _r = Resultat();
+        _debut = horloge.heure;
+        _message = 0;
+        _dernierMessage = '';
+        _noter();
+        // Le premier passage commence tout de suite ; les suivants à leur heure.
+        var duree = joueur.passages.map((p) => p.$3).reduce(max);
+        while (!etat.isStoryOver) {
+          _passage(Duration(minutes: duree));
+          aChaquePassage?.call(this);
+          if (etat.isStoryOver) break;
+          if (_ecoule.inDays >= joursMax) break;
+          final (depart, minutes) = _prochainPassage();
+          _absence(depart.difference(horloge.heure));
+          duree = minutes;
+        }
+        _r
+          ..fin = _ecoule
+          ..trombones = etat.statistics.totalPaperclipsProduced
+          ..niveau = etat.levelSystem.level
+          ..automates = etat.playerManager.autoClipperCount
+          ..gains = etat.statistics.totalMoneyEarned
+          ..quantum = etat.quantum
+          ..innovation = etat.pointsInnovation;
+        return _r;
+      });
+
+  /// Lance la nouvelle version, comme à la fin de la scène.
+  Future<({int quantum, int innovation})> recommencer() async {
+    final resultat = await runZoned(
+      etat.performProgressionReset,
+      zoneSpecification: ZoneSpecification(print: (_, _, _, _) {}),
+    );
+    if (!resultat.success) throw StateError(resultat.error!);
+    return (quantum: resultat.rewards!.quantum, innovation: resultat.rewards!.innovationPoints);
+  }
+
+  (DateTime, int) _prochainPassage() {
+    final h = horloge.heure;
+    for (var jour = 0;; jour++) {
+      for (final (heure, minute, duree) in joueur.passages) {
+        final depart = DateTime.utc(h.year, h.month, h.day + jour, heure, minute);
+        if (depart.difference(h).inMinutes >= 30) return (depart, duree);
+      }
+    }
+  }
+
+  void _passage(Duration duree) {
+    final secondes = duree.inSeconds;
+    final clicsJusque = secondes * joueur.partDeClics;
+    for (var s = 0; s < secondes && !etat.isStoryOver; s++) {
+      // Sans automate, on clique tout le temps : il n'y a rien d'autre à faire.
+      if (s < clicsJusque || etat.playerManager.autoClipperCount == 0) {
+        _clics += joueur.clicsParSeconde;
+        for (; _clics >= 1; _clics--) {
+          etat.producePaperclip();
+        }
+      }
+      horloge.avancer(const Duration(seconds: 1));
+      etat.tick(elapsedSeconds: 1);
+      if (s % 30 == 0) _reglerPrix();
+      // Un achat toutes les deux secondes au plus : le temps de lire et de toucher.
+      if (s.isEven) _acheter();
+      _noter();
+      _r.enJeu += const Duration(seconds: 1);
+    }
+    _avantDePartir();
+    _noter();
+  }
+
+  void _absence(Duration duree) {
+    final avant = etat.statistics.totalPaperclipsProduced;
+    final gains = etat.statistics.totalMoneyEarned;
+    final taux = etat.productionManager.currentProductionRatePerSecond;
+    horloge.avancer(duree);
+    final chrono = Stopwatch()..start();
+    final resultat = etat.applyOfflineWithService(
+      now: horloge.heure,
+      lastActiveAt: etat.lastActiveAt,
+      lastOfflineAppliedAt: etat.lastOfflineAppliedAt,
+    );
+    _r.calculAbsenceMaxMs = max(_r.calculAbsenceMaxMs, chrono.elapsedMilliseconds);
+    etat
+      ..markLastActiveAt(resultat.lastActiveAt)
+      ..markLastOfflineAppliedAt(resultat.lastOfflineAppliedAt);
+    _r.absences.add((
+      duree: duree,
+      trombones: etat.statistics.totalPaperclipsProduced - avant,
+      gains: etat.statistics.totalMoneyEarned - gains,
+      tauxAvant: taux,
+    ));
+    _noter();
+  }
+
+  void _noter() {
+    void etape(String nom, bool atteinte) {
+      if (atteinte) _r.etapes.putIfAbsent(nom, () => _ecoule);
+    }
+
+    etape('premier automate', etat.playerManager.autoClipperCount > 0);
+    etape('Marché', etat.isMarketUnlocked);
+    etape('Améliorations', etat.isUpgradesUnlocked);
+    etape('première recherche', etat.research.completedResearchCount > 1);
+    etape('premier agent', etat.agents.activeCount > 0);
+    etape('achat automatique', etat.playerManager.autoMetalBuyerEnabled);
+    final metal = etat.marketManager.remainingMetalPercent;
+    etape('75 % de métal', metal <= 75);
+    etape('50 % de métal', metal <= 50);
+    etape('25 % de métal', metal <= 25);
+    etape('10 % de métal', metal <= 10);
+    etape('pénurie', etat.marketManager.isMetalDepleted);
+    if (etat.storyMessage != _dernierMessage) {
+      _dernierMessage = etat.storyMessage;
+      _message++;
+      _r.messages.add((_ecoule, _dernierMessage));
+    }
+  }
+
+  int get messagesLus => _message;
+
+  /// Prix qui rapporte le plus, au centime, d'après les ventes et la production.
+  double meilleurPrix() {
+    final marche = etat.marketManager;
+    final offre = etat.productionManager.currentProductionRatePerSecond +
+        etat.playerManager.paperclips / 600;
+    var meilleur = GameConstants.MIN_PRICE;
+    var gain = 0.0;
+    for (var c = 1; c <= (GameConstants.MAX_PRICE * 100).round(); c++) {
+      final g = marche.effectiveSellPrice(c / 100) *
+          min(offre, marche.calculateDemand(c / 100, 0));
+      if (g > gain) {
+        gain = g;
+        meilleur = c / 100;
+      }
+    }
+    return meilleur;
+  }
+
+  void _reglerPrix() {
+    if (achats == Achats.distrait || !etat.isMarketUnlocked) return;
+    if (etat.playerManager.autoClipperCount > 0) etat.setSellPrice(meilleurPrix());
+  }
+
+  /// Choix définitifs : production précise et domination du marché.
+  static const _refusees = {'prod_mass', 'market_niche'};
+
+  void _acheter() {
+    // Le métal d'abord : sans lui, tout s'arrête.
+    if (etat.playerManager.metal < etat.playerManager.maxMetalStorage * 0.3) {
+      if (etat.purchaseMetal()) return;
+    }
+    final reserve = etat.playerManager.metal < GameConstants.METAL_PACK_AMOUNT / 2
+        ? GameConstants.METAL_PACK_AMOUNT * etat.effectiveMetalUnitPrice
+        : 0.0;
+    final argent = etat.playerManager.money - reserve;
+    final prixAutomate = etat.effectiveAutoclipperCost;
+
+    if (etat.isUpgradesUnlocked) {
+      _rechercherEnPoints();
+      final recherches = etat.research.availableNodes
+          .where((n) =>
+              n.moneyCost > 0 &&
+              n.innovationPointsCost == 0 &&
+              n.quantumCost <= etat.quantum &&
+              !_refusees.contains(n.id))
+          .toList()
+        ..sort((a, b) => a.moneyCost.compareTo(b.moneyCost));
+      if (recherches.isNotEmpty) {
+        final ResearchNode choix = recherches.first;
+        final accepte = switch (achats) {
+          Achats.auMoinsCher || Achats.distrait => choix.moneyCost <= prixAutomate,
+          Achats.automatesDAbord => choix.moneyCost <= prixAutomate / 3,
+          Achats.recherchesDAbord => choix.moneyCost <= prixAutomate * 5,
+        };
+        if (accepte) {
+          if (argent >= choix.moneyCost) etat.purchaseResearch(choix.id);
+          return;
+        }
+      }
+    }
+    if (etat.areAutoclippersVisible && argent >= prixAutomate) etat.buyAutoclipper();
+  }
+
+  void _rechercherEnPoints() {
+    if (achats == Achats.distrait) return;
+    for (final id in const [
+      'unlock_agent_metal', 'unlock_agent_production', 'unlock_agent_market',
+      'quantum_amplifier', 'agent_training_1', 'agent_training_2', 'unlock_agent_innovation',
+    ]) {
+      if (etat.research.canResearch(id)) etat.purchaseResearch(id);
+    }
+  }
+
+  /// Plein de métal, prix réglé et agents au travail avant de poser le téléphone.
+  void _avantDePartir() {
+    _reglerPrix();
+    for (var i = 0; i < 10 && etat.purchaseMetal(); i++) {}
+    if (achats == Achats.distrait) return;
+    for (final id in [
+      if (!etat.playerManager.autoMetalBuyerEnabled) 'metal_buyer',
+      'production_optimizer', 'quantum_researcher', 'market_analyst', 'innovation_researcher',
+    ]) {
+      final agent = etat.agents.getAgent(id)!;
+      if (agent.isUnlocked && !agent.isActive) etat.activateAgent(id);
+    }
+  }
+}

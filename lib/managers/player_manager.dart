@@ -67,9 +67,11 @@ class PlayerManager extends ChangeNotifier implements JsonLoadable {
   
   // Getters pour les propriétés importantes
   // CHANTIER-03 : Appliquer bonus recherche metalStorage (R1, R3)
+  // Chaque automate vient avec sa réserve : une grande usine tient plus longtemps seule.
   double get maxMetalStorage {
     final storageBonus = _researchManager?.getResearchBonus('metalStorage') ?? 0.0;
-    return _maxMetalStorage * (1.0 + storageBonus);
+    return (_maxMetalStorage + _autoClipperCount * GameConstants.STORAGE_PER_AUTOCLIPPER) *
+        (1.0 + storageBonus);
   }
   double get maintenanceCosts => _maintenanceCosts;
   

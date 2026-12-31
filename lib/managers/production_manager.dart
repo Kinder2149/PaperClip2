@@ -202,11 +202,8 @@ class ProductionManager extends ChangeNotifier implements JsonLoadable {
 
       final actualUnits = min(desiredUnits, maxUnitsByMetal);
 
-      // Si on ne peut pas produire le volume demandé à cause du métal,
-      // on remet les unités non produites dans le remainder.
-      if (actualUnits < desiredUnits) {
-        _autoProductionRemainder += (desiredUnits - actualUnits);
-      }
+      // Sans métal, les automates sont à l'arrêt : ce temps ne se rattrape pas.
+      if (actualUnits < desiredUnits) _autoProductionRemainder = 0.0;
 
       if (actualUnits > 0) {
         final metalUsed = actualUnits * metalPerPaperclip;

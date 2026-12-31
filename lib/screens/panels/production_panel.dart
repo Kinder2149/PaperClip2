@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
-import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
@@ -142,13 +141,14 @@ class _MetalPurchase extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final view = context.select<GameState,
-        ({bool visible, bool depleted, bool over, bool enabled, String price})>(
+        ({bool visible, bool depleted, bool over, bool enabled, String lot, String price})>(
       (g) => (
         visible: g.isMetalPurchaseVisible,
         depleted: g.marketManager.isMetalDepleted,
         over: g.isStoryOver,
         enabled: g.canBuyMetal(),
-        price: GameFormat.money(GameConstants.METAL_PACK_AMOUNT * g.effectiveMetalUnitPrice),
+        lot: GameFormat.upToOneDecimal(g.metalLot),
+        price: GameFormat.money(g.metalLotPrice),
       ),
     );
     if (view.over || (!view.visible && !view.depleted)) return const SizedBox.shrink();
@@ -172,8 +172,7 @@ class _MetalPurchase extends StatelessWidget {
             )
           : BuyButton(
               icon: Icons.shopping_cart,
-              label:
-                  'Acheter ${GameConstants.METAL_PACK_AMOUNT.toStringAsFixed(0)} métal · ${view.price}',
+              label: 'Acheter ${view.lot} métal · ${view.price}',
               onPressed: view.enabled ? () => context.read<GameState>().purchaseMetal() : null,
             ),
     );

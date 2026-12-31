@@ -1,6 +1,7 @@
 // lib/widgets/agents/agent_activation_dialog.dart
 
 import 'package:flutter/material.dart';
+import '../../constants/game_config.dart';
 import '../../models/agent.dart';
 
 /// Dialog de confirmation pour l'activation d'un agent
@@ -43,7 +44,7 @@ class AgentActivationDialog extends StatelessWidget {
       case AgentType.RESOURCE:
         return 'Achète du métal automatiquement';
       case AgentType.INNOVATION:
-        return 'Génère +1 Point Innovation toutes les 10 min';
+        return 'Génère +1 Point Innovation par heure';
     }
   }
 
@@ -105,7 +106,7 @@ class AgentActivationDialog extends StatelessWidget {
                 const Icon(Icons.timer, color: Colors.blue, size: 20),
                 const SizedBox(width: 8),
                 const Text(
-                  'Durée: 1 heure',
+                  'Durée: ${GameConstants.AGENT_DURATION_HOURS} heures',
                   style: TextStyle(fontSize: 14),
                 ),
               ],

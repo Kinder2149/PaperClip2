@@ -64,7 +64,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Chaque trombone demande 10 % de métal en moins',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
-      moneyCost: 500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_efficiency_1']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -79,7 +79,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Les automates vont 15 % plus vite',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
-      moneyCost: 500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_speed_1']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -94,7 +94,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Encore 20 % de métal en moins par trombone',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
-      moneyCost: 1000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_efficiency_2']!,
       prerequisites: ['prod_efficiency_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -109,7 +109,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Les automates gagnent encore 30 % de vitesse',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
-      moneyCost: 1000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_speed_2']!,
       prerequisites: ['prod_speed_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -124,7 +124,7 @@ class ResearchManager extends ChangeNotifier {
       description: '+30 % de vitesse, mais chaque trombone demande plus de métal',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
-      moneyCost: 2500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_mass']!,
       prerequisites: ['prod_efficiency_2', 'prod_speed_2'],
       exclusiveWith: ['prod_precise'],
       effect: ResearchEffect(
@@ -145,7 +145,7 @@ class ResearchManager extends ChangeNotifier {
       description: '20 % de métal en moins, mais 10 % de vitesse en moins',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
-      moneyCost: 2500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_precise']!,
       prerequisites: ['prod_efficiency_2', 'prod_speed_2'],
       exclusiveWith: ['prod_mass'],
       effect: ResearchEffect(
@@ -180,7 +180,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Les automates fabriquent 35 % de trombones en plus',
       category: ResearchCategory.PRODUCTION,
       innovationPointsCost: 0,
-      moneyCost: 1500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['prod_bulk']!,
       prerequisites: ['prod_speed_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -199,7 +199,7 @@ class ResearchManager extends ChangeNotifier {
       description: '+15 % de demande',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
-      moneyCost: 800,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['market_marketing_1']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -214,7 +214,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Chaque vente rapporte 10 % de plus',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
-      moneyCost: 800,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['market_quality_1']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -229,7 +229,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Encore +30 % de demande',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
-      moneyCost: 1200,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['market_marketing_2']!,
       prerequisites: ['market_marketing_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -244,7 +244,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Chaque vente rapporte encore 20 % de plus',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
-      moneyCost: 1200,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['market_quality_2']!,
       prerequisites: ['market_quality_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -259,7 +259,7 @@ class ResearchManager extends ChangeNotifier {
       description: '+40 % de demande, et le marché sature moins vite',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
-      moneyCost: 3000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['market_domination']!,
       prerequisites: ['market_marketing_2', 'market_quality_2'],
       exclusiveWith: ['market_niche'],
       effect: ResearchEffect(
@@ -280,7 +280,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Prix maximum encaissé relevé de 60 %, mais 35 % de demande en moins',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
-      moneyCost: 3000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['market_niche']!,
       prerequisites: ['market_marketing_2', 'market_quality_2'],
       exclusiveWith: ['market_domination'],
       effect: ResearchEffect(
@@ -315,7 +315,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Le prix du concurrent varie 20 % de moins',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
-      moneyCost: 1500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['market_research']!,
       prerequisites: ['market_marketing_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -330,7 +330,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Les clients te font confiance : +10 % de demande',
       category: ResearchCategory.MARKET,
       innovationPointsCost: 0,
-      moneyCost: 45,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['market_reputation']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -351,7 +351,7 @@ class ResearchManager extends ChangeNotifier {
       description: '+50 % de place pour le métal',
       category: ResearchCategory.RESOURCES,
       innovationPointsCost: 0,
-      moneyCost: 600,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['resource_storage_1']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -366,7 +366,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Le métal coûte 10 % de moins',
       category: ResearchCategory.RESOURCES,
       innovationPointsCost: 0,
-      moneyCost: 1000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['resource_procurement_1']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -381,7 +381,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Encore +100 % de place pour le métal',
       category: ResearchCategory.RESOURCES,
       innovationPointsCost: 0,
-      moneyCost: 1500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['resource_storage_2']!,
       prerequisites: ['resource_storage_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -396,7 +396,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Le métal coûte encore 20 % de moins',
       category: ResearchCategory.RESOURCES,
       innovationPointsCost: 0,
-      moneyCost: 1500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['resource_procurement_2']!,
       prerequisites: ['resource_procurement_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -410,8 +410,8 @@ class ResearchManager extends ChangeNotifier {
       name: 'Agent acheteur',
       description: 'Débloque l\'agent acheteur de métal',
       category: ResearchCategory.AGENTS,
-      innovationPointsCost: 35,
-      prerequisites: ['resource_storage_2', 'resource_procurement_2'],
+      innovationPointsCost: 15,
+      prerequisites: ['resource_storage_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.UNLOCK_AGENT,
         params: {'agentId': 'metal_buyer'},
@@ -425,7 +425,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Le métal s\'achète tout seul quand le stock est bas',
       category: ResearchCategory.RESOURCES,
       innovationPointsCost: 0,
-      moneyCost: 2000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['resource_auto_buy']!,
       prerequisites: ['unlock_agent_metal'],
       effect: ResearchEffect(
         type: ResearchEffectType.UNLOCK_FEATURE,
@@ -444,7 +444,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Un agent de plus en même temps : 3 au lieu de 2',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 1500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['agent_slot_2']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.UNLOCK_SLOT,
@@ -459,7 +459,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Un agent de plus en même temps : 4 au lieu de 3',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 3500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['agent_slot_3']!,
       prerequisites: ['agent_slot_2'],
       effect: ResearchEffect(
         type: ResearchEffectType.UNLOCK_SLOT,
@@ -471,7 +471,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['agent_training_1'] = ResearchNode(
       id: 'agent_training_1',
       name: 'Formation des agents I',
-      description: 'Les agents attendent 15 % de moins entre deux actions',
+      description: 'Les agents attendent 15 % de moins, celui de production accélère plus',
       category: ResearchCategory.AGENTS,
       innovationPointsCost: 20,
       prerequisites: ['agent_slot_2'],
@@ -485,7 +485,7 @@ class ResearchManager extends ChangeNotifier {
     _nodes['agent_training_2'] = ResearchNode(
       id: 'agent_training_2',
       name: 'Formation des agents II',
-      description: 'Les agents attendent encore 30 % de moins',
+      description: 'Encore 30 % d\'attente en moins, et une production plus rapide',
       category: ResearchCategory.AGENTS,
       innovationPointsCost: 25,
       prerequisites: ['agent_training_1'],
@@ -502,7 +502,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Un agent de plus en même temps : les 5 ensemble',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 5000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['agent_slot_4']!,
       prerequisites: ['agent_slot_3'],
       effect: ResearchEffect(
         type: ResearchEffectType.UNLOCK_SLOT,
@@ -535,7 +535,7 @@ class ResearchManager extends ChangeNotifier {
       description: '+15 % de quantum gagné en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 3000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['reset_bonus_1']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.MODIFY_RESET,
@@ -550,7 +550,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Encore +30 % de quantum en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 5000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['reset_bonus_2']!,
       prerequisites: ['reset_bonus_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.MODIFY_RESET,
@@ -565,7 +565,7 @@ class ResearchManager extends ChangeNotifier {
       description: '+10 % de points d\'innovation en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 2000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['innovation_bonus_1']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.MODIFY_RESET,
@@ -580,7 +580,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Encore +20 % de points d\'innovation en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 3500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['innovation_bonus_2']!,
       prerequisites: ['innovation_bonus_1'],
       effect: ResearchEffect(
         type: ResearchEffectType.MODIFY_RESET,
@@ -595,7 +595,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Les automates coûtent 20 % de moins',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 2500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['autoclipper_discount']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -610,7 +610,7 @@ class ResearchManager extends ChangeNotifier {
       description: '+50 % de production pendant tes absences',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 3000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['offline_production']!,
       prerequisites: ['autoclipper_discount'],
       effect: ResearchEffect(
         type: ResearchEffectType.PASSIVE_BONUS,
@@ -644,7 +644,7 @@ class ResearchManager extends ChangeNotifier {
       description: '+10 % de points d\'innovation en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['innovation_catalyst']!,
       prerequisites: ['root'],
       effect: ResearchEffect(
         type: ResearchEffectType.MODIFY_RESET,
@@ -659,7 +659,7 @@ class ResearchManager extends ChangeNotifier {
       description: 'Débloque l\'agent quantique',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 1000,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['meta_researcher']!,
       quantumCost: 10,
       prerequisites: ['quantum_amplifier', 'innovation_catalyst'],
       effect: ResearchEffect(
@@ -690,7 +690,7 @@ class ResearchManager extends ChangeNotifier {
       description: '+15 % de points d\'innovation en recommençant une partie',
       category: ResearchCategory.META,
       innovationPointsCost: 0,
-      moneyCost: 1500,
+      moneyCost: GameConstants.RESEARCH_MONEY_COST['innovation_mastery']!,
       prerequisites: ['innovation_catalyst'],
       effect: ResearchEffect(
         type: ResearchEffectType.MODIFY_RESET,

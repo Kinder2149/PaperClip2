@@ -361,10 +361,16 @@ class GameState extends ChangeNotifier implements DomainPorts {
   void addEventListener(GameEventListener listener) => _eventBus.addListener(listener);
   void removeEventListener(GameEventListener listener) => _eventBus.removeListener(listener);
 
-  bool canBuyMetal() {
-    final totalPrice = GameConstants.METAL_PACK_AMOUNT * effectiveMetalUnitPrice;
-    return _resourceManager.canPurchaseMetal(totalPrice);
-  }
+  /// Quantité de métal du prochain achat, et son prix.
+  double get metalLot => _resourceManager.metalLot(effectiveMetalUnitPrice);
+  double get metalLotPrice => metalLot * effectiveMetalUnitPrice;
+
+  bool canBuyMetal() => _resourceManager.canPurchaseMetal(effectiveMetalUnitPrice);
+
+  /// Stock assez bas pour l'achat automatique et l'agent acheteur.
+  bool get isMetalLow =>
+      _playerManager.metal <
+      _playerManager.maxMetalStorage * GameConstants.METAL_AUTO_BUY_STOCK_SHARE;
 
   // Alias de compatibilité pour les écrans qui appellent gameState.purchaseMetal()
   bool purchaseMetal() {
@@ -372,12 +378,10 @@ class GameState extends ChangeNotifier implements DomainPorts {
     final upgradeDiscount = UpgradeEffectsCalculator.metalDiscount(level: procurementLevel);
     final researchDiscount = _researchManager.getResearchBonus('metalPurchaseDiscount');
     final appliedUnitPrice = effectiveMetalUnitPrice;
-    final totalPrice = GameConstants.METAL_PACK_AMOUNT * appliedUnitPrice;
-
-    final success = _resourceManager.purchaseMetal(totalPrice);
+    final amount = _resourceManager.purchaseMetal(appliedUnitPrice);
+    final success = amount > 0;
     if (success) {
       // Émission d'un événement analytics/jeu: achat de métal
-      final double amount = GameConstants.METAL_PACK_AMOUNT;
       final double discountPct =
           (1.0 - ((1.0 - upgradeDiscount) * (1.0 - researchDiscount))) * 100.0;
 
@@ -403,7 +407,12 @@ class GameState extends ChangeNotifier implements DomainPorts {
 
   final Clock _clock;
 
-  GameState({Clock? clock}) : _clock = clock ?? SystemClock() {
+  /// Hasard du marché, à fournir pour rejouer deux fois la même partie.
+  final Random? _random;
+
+  GameState({Clock? clock, Random? random})
+      : _clock = clock ?? SystemClock(),
+        _random = random {
     _initializeManagers();
     _lastActiveAt = _clock.now();
   }
@@ -450,7 +459,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
     try {
       _statistics = StatisticsManager();
       _resourceManager = ResourceManager();
-      _marketManager = MarketManager();
+      _marketManager = MarketManager(clock: _clock, random: _random);
       _levelSystem = LevelSystem();
       _autoSaveService = AutoSaveService(this);
 
@@ -474,6 +483,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
         _playerManager,
         _marketManager,
         _resourceManager,
+        clock: _clock,
       );
 
       _progressionRules = ProgressionRulesService(
@@ -487,6 +497,10 @@ class GameState extends ChangeNotifier implements DomainPorts {
           newFeatures: newFeatures,
           notifyUnlock: (message) {
             _showUnlockNotification(message);
+          },
+          onLevelReward: (innovation, quantum) {
+            _rareResourcesManager.addPointsInnovation(innovation, source: 'niveau $level');
+            _rareResourcesManager.addQuantum(quantum, source: 'niveau $level');
           },
           saveOnImportantEvent: () async {
             await saveOnImportantEvent();
@@ -526,7 +540,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
       _resourceManager.setPlayerManager(_playerManager);
       _resourceManager.setMarketManager(_marketManager);
       _resourceManager.setStatisticsManager(_statistics);
-      _resourceManager.setResearchManager(_researchManager);
       _marketManager.setManagers(_playerManager, _statistics, _researchManager, levelSystem: _levelSystem);
     } catch (e) {
       print('Erreur lors de la création des managers: $e');
@@ -541,28 +554,20 @@ class GameState extends ChangeNotifier implements DomainPorts {
     _statistics.updateGameTime(seconds);
   }
 
+  /// Un pas de jeu, à l'écran comme pendant une absence.
+  ///
+  /// [seconds] : temps vécu par l'usine ; [at] : instant simulé d'une absence.
+  void _playStep(double seconds, {DateTime? at}) {
+    _engine.tick(elapsedSeconds: seconds, autoSellEnabled: autoSellEnabled);
+    _agentManager.tick(seconds, gameState: this, at: at);
+    if (_playerManager.autoMetalBuyerEnabled && isMetalLow) purchaseMetal();
+  }
+
   void tick({required double elapsedSeconds}) {
     if (!_isInitialized || _isPaused) return;
     try {
-      _engine.tick(
-        elapsedSeconds: elapsedSeconds,
-        autoSellEnabled: autoSellEnabled,
-      );
-      
-      // CHANTIER-04 : Tick agents IA avec GameState pour actions réelles
-      _agentManager.tick(elapsedSeconds, gameState: this);
-
-      if (_playerManager.autoMetalBuyerEnabled) {
-        final isMetalLow = _playerManager.metal < (_playerManager.maxMetalStorage * 0.30);
-        final hasMinimumMoney = _playerManager.money > 100.0;
-        final isPriceAllowed =
-            effectiveMetalUnitPrice < GameConstants.METAL_AUTO_BUY_PRICE_MAX;
-
-        if (isMetalLow && hasMinimumMoney && isPriceAllowed) {
-          purchaseMetal();
-        }
-      }
-
+      _playStep(elapsedSeconds);
+      _lastActiveAt = _clock.now();
       _advanceStory(elapsedSeconds);
     } catch (e) {
       if (kDebugMode) {
@@ -584,14 +589,18 @@ class GameState extends ChangeNotifier implements DomainPorts {
     DateTime? lastOfflineAppliedAt,
   }) {
     final result = OfflineProgressService.apply(
-      engine: _engine,
-      autoSellEnabled: autoSellEnabled,
+      playStep: (seconds, at) => _playStep(seconds, at: at),
+      statistics: _statistics,
       lastActiveAt: lastActiveAt,
       lastOfflineAppliedAt: lastOfflineAppliedAt,
       nowOverride: now,
       researchManager: _researchManager,
     );
-    if (result.didSimulate && result.absenceDuration.inHours >= 1) _backFromAbsence = true;
+    if (result.didSimulate) {
+      if (result.absenceDuration.inHours >= 1) _backFromAbsence = true;
+      _advanceStory();
+      notifyListeners();
+    }
     return result;
   }
 

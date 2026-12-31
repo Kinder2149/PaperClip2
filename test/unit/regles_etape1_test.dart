@@ -196,11 +196,11 @@ void main() {
 
     test('l\'expérience d\'une vente n\'est comptée qu\'une fois', () async {
       final etat = await nouvellePartie();
-      etat.playerManager.updatePaperclips(50);
+      etat.playerManager.updatePaperclips(5);
       etat.tick(elapsedSeconds: 1);
 
-      final reference = LevelSystem()..addSale(50, GameConstants.INITIAL_PRICE);
-      expect(etat.marketManager.totalSalesCount, 50);
+      final reference = LevelSystem()..addSale(5, GameConstants.INITIAL_PRICE);
+      expect(etat.marketManager.totalSalesCount, 5);
       expect(etat.levelSystem.experience, closeTo(reference.experience, 0.001));
       reference.dispose();
       etat.dispose();
@@ -210,7 +210,7 @@ void main() {
   group('Critère 2 : l\'achat d\'un automate s\'affiche aussitôt', () {
     testWidgets('le compteur, l\'argent et le prix suivent sans attendre le tour de jeu', (tester) async {
       final etat = await nouvellePartie();
-      etat.playerManager.updateMoney(20);
+      etat.playerManager.updateMoney(GameConstants.BASE_AUTOCLIPPER_COST);
       final achats = <GameEvent>[];
       etat.addEventListener((e) {
         if (e.type == GameEventType.autoclipperPurchased) achats.add(e);
@@ -218,11 +218,11 @@ void main() {
       await afficher(tester, etat, const ProductionPanel());
       expect(find.text('Automates : 0'), findsOneWidget);
 
-      await tester.tap(find.textContaining('Acheter un automate · 15,00'));
+      await tester.tap(find.textContaining('Acheter un automate · 45,00'));
       await tester.pump();
 
       expect(find.text('Automates : 1'), findsOneWidget);
-      expect(find.textContaining('Acheter un automate · 17,25'), findsOneWidget);
+      expect(find.textContaining('Acheter un automate · 51,75'), findsOneWidget);
       // C'est cet événement qui déclenche la sauvegarde : une fois par achat.
       expect(achats, hasLength(1));
       etat.dispose();

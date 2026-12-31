@@ -167,8 +167,9 @@ void main() {
       final jeu = await ouvrirEcranPrincipal(tester, partie: await partieAvancee());
       await allerA(tester, 'Améliorations');
       expect(find.byType(ResearchPanel), findsOneWidget);
-      expect(valeur(tester, 'Points d\'innovation'), '0');
-      expect(valeur(tester, 'Quantum'), '0');
+      final gagnes = GameConstants.LEVEL_REWARDS[GameConstants.UPGRADES_UNLOCK_LEVEL]!;
+      expect(valeur(tester, 'Points d\'innovation'), '${gagnes.innovation}');
+      expect(valeur(tester, 'Quantum'), '${gagnes.quantum}');
       expect(find.textContaining('se gagnent en recommençant une partie'), findsOneWidget);
       expect(contenuCarte(tester, 'Réputation').color, PaperclipColors.cardMoney);
 
@@ -192,7 +193,7 @@ void main() {
     test('la Réputation augmente la demande, comme les neuf autres améliorations', () async {
       final etat = await partieAvancee();
       final avant = etat.marketManager.calculateDemand(0.25, 0);
-      etat.playerManager.updateMoney(45);
+      etat.playerManager.updateMoney(100);
       expect(etat.purchaseResearch('market_reputation'), isTrue);
       expect(etat.marketManager.calculateDemand(0.25, 0), closeTo(avant * 1.1, avant * 0.001));
 
@@ -290,7 +291,7 @@ void main() {
       final jeu = await ouvrirEcranPrincipal(tester, partie: await partieAvancee());
       jeu.session.stopSession();
       final etat = jeu.etat;
-      etat.playerManager.updateMoney(500);
+      etat.playerManager.updateMoney(599);
       await allerA(tester, 'Améliorations');
       await laisserPasserAnnonces(tester);
       await rafraichir(tester, etat);
@@ -300,9 +301,9 @@ void main() {
       await toucher(tester, achat('Réputation'));
       expect(contenuCarte(tester, 'Réputation').trailing, 'Acquis');
       expect(achat('Réputation'), findsNothing);
-      expect(find.text(GameFormat.money(455), skipOffstage: false), findsOneWidget);
+      expect(find.text(GameFormat.money(499), skipOffstage: false), findsOneWidget);
       expect(achetable(tester, 'Automates rapides I'), isFalse);
-      expect(contenuCarte(tester, 'Automates rapides I').note, 'Il manque ${GameFormat.money(45)}');
+      expect(contenuCarte(tester, 'Automates rapides I').note, 'Il manque ${GameFormat.money(1)}');
 
       etat.playerManager.updateMoney(1000);
       await rafraichir(tester, etat);
@@ -334,13 +335,15 @@ void main() {
       final etat = await partieAvancee();
       etat.playerManager.updateMoney(1000000);
       etat.rareResources.addPointsInnovation(100);
-      etat.rareResources.addQuantum(6);
       for (final id in [
         'prod_efficiency_1', 'prod_efficiency_2', 'prod_speed_1', 'prod_speed_2',
         'prod_precise', 'unlock_agent_production',
       ]) {
         expect(etat.purchaseResearch(id), isTrue, reason: id);
       }
+      // Les niveaux gagnés en chemin rapportent aussi du quantum.
+      etat.rareResources.spendQuantum(etat.quantum);
+      etat.rareResources.addQuantum(6);
       final jeu = await ouvrirEcranPrincipal(tester, partie: etat);
       jeu.session.stopSession();
       await allerA(tester, 'Améliorations');
@@ -348,7 +351,7 @@ void main() {
       await laisserPasserAnnonces(tester);
 
       await toucher(tester, achat('Agent de production', ecran: AgentsPanel));
-      expect(contenuCarte(tester, 'Agent de production', ecran: AgentsPanel).note, 'Au travail, encore 60 min');
+      expect(contenuCarte(tester, 'Agent de production', ecran: AgentsPanel).note, 'Au travail, encore 8 h 00');
       expect(valeur(tester, 'Quantum'), '1');
       expect(valeur(tester, 'Agents au travail'), '1 / 2');
 

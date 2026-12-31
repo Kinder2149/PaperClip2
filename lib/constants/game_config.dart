@@ -57,7 +57,9 @@ class GameConstants {
   //======================================================================
 
   // --- Marché Mondial (nouveau système) ---
-  static const double WORLD_BASE_DEMAND = 500.0;          // Demande mondiale de base (trombones/s)
+  static const double WORLD_BASE_DEMAND = 35.0;           // Demande mondiale de base (trombones/s)
+  // ignore: constant_identifier_names
+  static const double SALES_GROWTH_PER_LEVEL = 1.10;      // Chaque niveau : +10 % de demande sur le précédent
   static const double WORLD_DEMAND_MIN_FACTOR = 0.7;      // Facteur minimum du cycle économique
   static const double WORLD_DEMAND_CYCLE_SECONDS = 300.0; // Durée du cycle économique (5 min)
   static const double COMPETITOR_BASE_PRICE = 0.30;       // Prix concurrent de base
@@ -92,7 +94,11 @@ class GameConstants {
   static const double INITIAL_MONEY = 0.0;
   static const double INITIAL_PRICE = 0.25;
   static const double METAL_PER_PAPERCLIP = 0.1;
-  static const double METAL_PACK_AMOUNT = 100.0;
+  static const double METAL_PACK_AMOUNT = 100.0; // Plus petit lot de métal
+  // ignore: constant_identifier_names
+  static const double METAL_PACK_STORAGE_SHARE = 0.10; // Un lot suit la place : dix achats la remplissent
+  // ignore: constant_identifier_names
+  static const double STORAGE_PER_AUTOCLIPPER = 3000.0; // Place gagnée avec chaque automate
   static const double METAL_EFFICIENCY_BASE = 1.0;
   static const double METAL_EFFICIENCY_INCREMENT = 0.1;
   static const double INITIAL_STORAGE_CAPACITY = 1000.0;
@@ -112,12 +118,12 @@ class GameConstants {
   //======================================================================
   // SECTION: MÉTAL DE LA TERRE
   //======================================================================
-  static const double INITIAL_MARKET_METAL = 80000.0;
+  static const double INITIAL_MARKET_METAL = 10000000.0;
   //======================================================================
   // SECTION: COÛTS ET LIMITES DU JEU
   //======================================================================
   // Coûts de production et limites
-  static const double BASE_AUTOCLIPPER_COST = 15.0;
+  static const double BASE_AUTOCLIPPER_COST = 45.0;
   static const double MIN_PRICE = 0.01;
   static const double MAX_PRICE = 0.50;
 
@@ -146,7 +152,9 @@ class GameConstants {
   // Prix du métal sur le marché
   static const double MIN_METAL_PRICE = 0.10; // Prix minimum du métal
   static const double MAX_METAL_PRICE = 0.50; // Prix maximum du métal
-  static const double METAL_AUTO_BUY_PRICE_MAX = 0.40;
+  // Achat automatique et agent acheteur : sous cette part de la place, ils achètent.
+  // ignore: constant_identifier_names
+  static const double METAL_AUTO_BUY_STOCK_SHARE = 0.30;
 
   // Niveaux de déblocage
   // Niveaux d'ouverture : source unique, à régler ici (LevelSystem, annonces,
@@ -158,6 +166,54 @@ class GameConstants {
   static const int MARKET_UNLOCK_LEVEL = 5; // Onglet Marché
   static const int UPGRADES_UNLOCK_LEVEL = 7; // Onglet Améliorations
   
+  // Expérience demandée : 100 + 50 par niveau, puis de plus en plus au-delà de
+  // l'ouverture des Améliorations.
+  // ignore: constant_identifier_names
+  static const double LEVEL_XP_GROWTH = 1.35;
+  // ignore: constant_identifier_names
+  static const double PRODUCTION_BONUS_PER_LEVEL = 0.05;
+
+  /// Points gagnés en atteignant ces niveaux, à chaque partie.
+  // ignore: constant_identifier_names
+  static const Map<int, ({int innovation, int quantum})> LEVEL_REWARDS = {
+    UPGRADES_UNLOCK_LEVEL: (innovation: 15, quantum: 10),
+    12: (innovation: 10, quantum: 5),
+    18: (innovation: 15, quantum: 10),
+    24: (innovation: 15, quantum: 10),
+    30: (innovation: 20, quantum: 15),
+  };
+
+  // Nouvelle version : quantum et points d'innovation gagnés en recommençant.
+  // « ORDER » : gagné à chaque fois que le total est multiplié par dix.
+  // ignore: constant_identifier_names
+  static const double RESET_QUANTUM_BASE = 20.0;
+  // ignore: constant_identifier_names
+  static const double RESET_CLIPS_THRESHOLD = 1000000.0;
+  // ignore: constant_identifier_names
+  static const double RESET_QUANTUM_PER_CLIPS_ORDER = 15.0;
+  // ignore: constant_identifier_names
+  static const double RESET_MONEY_THRESHOLD = 10000.0;
+  // ignore: constant_identifier_names
+  static const double RESET_QUANTUM_PER_MONEY_ORDER = 8.0;
+  // ignore: constant_identifier_names
+  static const double RESET_QUANTUM_PER_AUTOCLIPPER = 0.2;
+  // ignore: constant_identifier_names
+  static const double RESET_QUANTUM_PER_LEVEL = 0.5;
+  // ignore: constant_identifier_names
+  static const double RESET_FIRST_BONUS = 1.5;
+  // ignore: constant_identifier_names
+  static const double RESET_QUANTUM_MAX = 500.0;
+  // ignore: constant_identifier_names
+  static const double RESET_INNOVATION_BASE = 10.0;
+  // ignore: constant_identifier_names
+  static const double RESET_INNOVATION_PER_RESEARCH = 2.0;
+  // ignore: constant_identifier_names
+  static const double RESET_INNOVATION_PER_LEVEL = 0.5;
+  // ignore: constant_identifier_names
+  static const double RESET_INNOVATION_PER_QUANTUM = 0.1;
+  // ignore: constant_identifier_names
+  static const double RESET_INNOVATION_MAX = 100.0;
+
   // Marché et progression (DEFAULT_MARKET_SATURATION défini dans la section MARCHÉ ET VENTE)
   static const double BASE_DIFFICULTY = 1.0; // Difficulté de base
   static const double WARNING_THRESHOLD = 30.0; // Seuil d'avertissement pour les ressources
@@ -185,7 +241,10 @@ class GameConstants {
   static const Duration PRODUCTION_INTERVAL = Duration(seconds: 1);
   static const Duration METAL_PRICE_UPDATE_INTERVAL = Duration(seconds: 6);
   static const Duration EVENT_MAX_AGE = Duration(days: 1);
-  static const Duration OFFLINE_MAX_DURATION = Duration(minutes: 120);
+  static const Duration OFFLINE_MAX_DURATION = Duration(hours: 12);
+  /// Pas de calcul d'une absence.
+  // ignore: constant_identifier_names
+  static const double OFFLINE_STEP_SECONDS = 10.0;
   static const Duration GAME_LOOP_INTERVAL = Duration(milliseconds: 100);
   static const double TICKS_PER_SECOND = 10.0; // 1000ms / 100ms
   static const double BASE_PRODUCTION_PER_SECOND = 1.0; // 1 trombone par seconde
@@ -216,6 +275,69 @@ class GameConstants {
   static const double DAILY_BONUS_AMOUNT = 10.0;
   // REPUTATION_BONUS_RATE déjà défini plus haut
   
+  //======================================================================
+  // SECTION: AGENTS
+  //======================================================================
+  // ignore: constant_identifier_names
+  static const int AGENT_COST_QUANTUM = 5;
+  // ignore: constant_identifier_names
+  static const int AGENT_DURATION_HOURS = 8;
+  // ignore: constant_identifier_names
+  static const double AGENT_PRODUCTION_BONUS = 0.25;
+  // Minutes entre deux actions, avant formation
+  // ignore: constant_identifier_names
+  static const int AGENT_MARKET_INTERVAL = 5;
+  // ignore: constant_identifier_names
+  static const int AGENT_METAL_INTERVAL = 10;
+  // ignore: constant_identifier_names
+  static const int AGENT_INNOVATION_INTERVAL = 60;
+  // ignore: constant_identifier_names
+  static const int AGENT_QUANTUM_INTERVAL = 60;
+
+  //======================================================================
+  // SECTION: PRIX DES RECHERCHES
+  //======================================================================
+  /// En euros. Les recherches absentes d'ici se paient seulement en points.
+  // ignore: constant_identifier_names
+  static const Map<String, int> RESEARCH_MONEY_COST = {
+    // Production
+    'prod_efficiency_1': 500,
+    'prod_speed_1': 500,
+    'prod_bulk': 5000,
+    'prod_efficiency_2': 10000,
+    'prod_speed_2': 10000,
+    'prod_mass': 150000,
+    'prod_precise': 150000,
+    // Marché
+    'market_reputation': 100,
+    'market_marketing_1': 1500,
+    'market_quality_1': 1500,
+    'market_research': 8000,
+    'market_marketing_2': 25000,
+    'market_quality_2': 25000,
+    'market_domination': 200000,
+    'market_niche': 200000,
+    // Métal
+    'resource_storage_1': 600,
+    'resource_procurement_1': 4000,
+    'resource_auto_buy': 20000,
+    'resource_storage_2': 40000,
+    'resource_procurement_2': 40000,
+    // Permanentes
+    'innovation_catalyst': 2000,
+    'agent_slot_2': 10000,
+    'autoclipper_discount': 15000,
+    'innovation_bonus_1': 20000,
+    'innovation_mastery': 50000,
+    'offline_production': 60000,
+    'reset_bonus_1': 100000,
+    'innovation_bonus_2': 100000,
+    'meta_researcher': 100000,
+    'agent_slot_3': 150000,
+    'reset_bonus_2': 500000,
+    'agent_slot_4': 600000,
+  };
+
   //======================================================================
   // SECTION: MÉTHODES D'UTILITAIRES
   //======================================================================

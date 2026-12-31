@@ -206,6 +206,7 @@ class ProgressionRulesService {
     required int newLevel,
     required List<UnlockableFeature> newFeatures,
     void Function(String message)? notifyUnlock,
+    void Function(int innovation, int quantum)? onLevelReward,
     Future<void> Function()? saveOnImportantEvent,
   }) {
     for (final feature in newFeatures) {
@@ -230,6 +231,13 @@ class ProgressionRulesService {
           // Annoncés par le message du chapitre.
           break;
       }
+    }
+
+    final reward = GameConstants.LEVEL_REWARDS[newLevel];
+    if (reward != null) {
+      onLevelReward?.call(reward.innovation, reward.quantum);
+      notifyUnlock?.call('Étape franchie : +${reward.innovation} points d\'innovation '
+          'et +${reward.quantum} quantum');
     }
 
     if (newLevel % 5 == 0) {

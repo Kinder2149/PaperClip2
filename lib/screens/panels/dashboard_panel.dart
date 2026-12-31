@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
-import 'package:paperclip2/constants/game_config.dart';
 
 /// Panel Dashboard - Vue d'ensemble du jeu
 /// 
@@ -308,7 +307,7 @@ class DashboardPanel extends StatelessWidget {
               children: [
                 _buildActionChip(
                   icon: Icons.shopping_cart,
-                  label: 'Acheter Métal (${(GameConstants.METAL_PACK_AMOUNT * gameState.effectiveMetalUnitPrice).toStringAsFixed(2)}€)',
+                  label: 'Acheter Métal (${gameState.metalLotPrice.toStringAsFixed(2)}€)',
                   onTap: () => _buyMetal(gameState),
                   enabled: gameState.canBuyMetal(),
                 ),

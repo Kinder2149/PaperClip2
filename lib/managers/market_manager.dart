@@ -125,7 +125,7 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
   late StatisticsManager _statisticsManager;
   dynamic _levelSystem;
 
-  final Random _random = Random();
+  final Random _random;
   final Map<String, CachedValue> _cache = {};
 
   // --- Variables marché mondial ---
@@ -176,7 +176,9 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     Clock? clock,
     bool Function()? pauseReader,
     void Function(bool)? pauseRequest,
+    Random? random,
   })  : _clock = (clock ?? SystemClock()),
+        _random = random ?? Random(),
         _pauseReader = pauseReader,
         _pauseRequest = pauseRequest;
 
@@ -365,7 +367,7 @@ class MarketManager extends ChangeNotifier implements JsonLoadable {
     final saturationFactor = 1.0 -
         max(0.0, marketShare - GameConstants.MARKET_SATURATION_THRESHOLD) * saturationSlope;
 
-    // Bonus niveau joueur (+3% ventes par niveau)
+    // Plus le niveau monte, plus le monde veut de trombones
     final levelSalesMultiplier = _levelSystem?.salesMultiplier ?? 1.0;
 
     return _worldDemand * marketShare * marketingMultiplier * reputationFactor * saturationFactor * levelSalesMultiplier;

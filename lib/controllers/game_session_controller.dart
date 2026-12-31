@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart';
 import 'package:paperclip2/models/game_state.dart';
@@ -60,7 +61,11 @@ class GameSessionController with ChangeNotifier {
       final actualIntervalMs = _lastTickTime != null
           ? now.difference(_lastTickTime!).inMilliseconds
           : expectedIntervalMs;
-      final elapsedSeconds = actualIntervalMs / 1000;
+      // Horloge du téléphone changée en cours de partie : ni retour en arrière,
+      // ni bond de plusieurs heures en un seul tour.
+      final elapsedSeconds = actualIntervalMs <= 0
+          ? expectedIntervalMs / 1000
+          : min(actualIntervalMs / 1000, GameConstants.OFFLINE_STEP_SECONDS);
       _lastTickTime = now;
 
       final sw = Stopwatch()..start();

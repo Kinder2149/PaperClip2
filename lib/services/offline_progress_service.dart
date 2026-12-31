@@ -1,6 +1,8 @@
+import 'dart:math' show min;
+
 import 'package:paperclip2/constants/game_config.dart';
-import 'package:paperclip2/gameplay/game_engine.dart';
 import 'package:paperclip2/managers/research_manager.dart';
+import 'package:paperclip2/models/statistics_manager.dart';
 
 class OfflineProgressResult {
   final DateTime lastActiveAt;
@@ -26,8 +28,8 @@ class OfflineProgressResult {
 
 class OfflineProgressService {
   static OfflineProgressResult apply({
-    required GameEngine engine,
-    required bool autoSellEnabled,
+    required void Function(double seconds, DateTime at) playStep,
+    required StatisticsManager statistics,
     required DateTime? lastActiveAt,
     required DateTime? lastOfflineAppliedAt,
     DateTime? nowOverride,
@@ -57,9 +59,11 @@ class OfflineProgressService {
 
     var delta = now.difference(base);
     if (delta.isNegative || delta.inSeconds <= 0) {
+      // Horloge du téléphone reculée : rien à rattraper, et on repart de
+      // maintenant pour que la prochaine absence compte.
       return OfflineProgressResult(
         lastActiveAt: now,
-        lastOfflineAppliedAt: lastOfflineAppliedAt ?? base,
+        lastOfflineAppliedAt: delta.isNegative ? now : lastOfflineAppliedAt ?? base,
         offlineSpecVersion: 'v2',
         didSimulate: false,
         absenceDuration: Duration.zero,
@@ -75,29 +79,23 @@ class OfflineProgressService {
       delta = GameConstants.OFFLINE_MAX_DURATION;
     }
 
-    // Production réelle, y compris les trombones déjà vendus pendant l'absence
-    final initialPaperclips = engine.statistics.totalPaperclipsProduced;
-    final initialMoney = engine.player.money;
+    // Production et ventes réelles, dépenses de métal non déduites
+    final initialPaperclips = statistics.totalPaperclipsProduced;
+    final initialEarned = statistics.totalMoneyEarned;
 
-    // Simulation par pas (<= 10s)
-    // CHANTIER-03 : Appliquer bonus recherche offlineProduction (META6)
+    // CHANTIER-03 : bonus de la recherche « Travail en ton absence »
     final offlineBonus = researchManager?.getResearchBonus('offlineProduction') ?? 0.0;
-    
-    double remainingSeconds = delta.inMilliseconds / 1000.0;
-    const double maxStepSeconds = 10.0;
-    while (remainingSeconds > 0) {
-      final step = remainingSeconds > maxStepSeconds ? maxStepSeconds : remainingSeconds;
-      final adjustedStep = step * (1.0 + offlineBonus);
-      engine.tick(
-        elapsedSeconds: adjustedStep,
-        autoSellEnabled: autoSellEnabled,
-      );
-      remainingSeconds -= step;
+
+    // Au-delà de la limite, ce sont les premières heures qui comptent.
+    final totalSeconds = delta.inMilliseconds / 1000.0;
+    for (var done = 0.0; done < totalSeconds;) {
+      final step = min(GameConstants.OFFLINE_STEP_SECONDS, totalSeconds - done);
+      done += step;
+      playStep(step * (1.0 + offlineBonus), base.add(Duration(milliseconds: (done * 1000).round())));
     }
 
-    final paperclipsProduced =
-        (engine.statistics.totalPaperclipsProduced - initialPaperclips).toDouble();
-    final moneyEarned = engine.player.money - initialMoney;
+    final paperclipsProduced = (statistics.totalPaperclipsProduced - initialPaperclips).toDouble();
+    final moneyEarned = statistics.totalMoneyEarned - initialEarned;
 
     return OfflineProgressResult(
       lastActiveAt: now,

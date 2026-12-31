@@ -32,7 +32,8 @@ class _ResearchPanelState extends State<ResearchPanel> with AutomaticKeepAliveCl
           const CardRow(_InnovationPoints(), QuantumCard()),
           const SizedBox(height: 8),
           Text(
-            'Points d\'innovation et quantum se gagnent en recommençant une partie.',
+            'Points d\'innovation et quantum se gagnent en recommençant une partie, '
+            'et à certains niveaux.',
             style: onCardSoft(context),
           ),
           for (final section in _sections) ..._buildSection(section, nodes),

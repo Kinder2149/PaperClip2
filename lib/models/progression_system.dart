@@ -247,6 +247,7 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
   final DailyXPBonus dailyBonus = DailyXPBonus();
   DomainEventSink _eventSink = const NoOpDomainEventSink();
   double _xpMultiplier = 1.0;
+  double _xpBoostSeconds = 0;
   Map<ProgressionPath, double> _pathProgress = {};
   Map<String, bool> _unlockedMilestones = {};
 
@@ -277,8 +278,9 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
   double get currentComboMultiplier => comboSystem.getComboMultiplier();
   double get totalXpMultiplier => _xpMultiplier * currentComboMultiplier;
   bool get isDailyBonusAvailable => !dailyBonus.claimed;
-  double get productionMultiplier => 1.0 + (level * 0.05);
-  double get salesMultiplier => 1.0 + (level * 0.03);
+  double get productionMultiplier => 1.0 + (level * GameConstants.PRODUCTION_BONUS_PER_LEVEL);
+  double get salesMultiplier =>
+      pow(GameConstants.SALES_GROWTH_PER_LEVEL, level - 1).toDouble();
 
   double get experienceForNextLevel => calculateExperienceRequirement(_level + 1);
   double get experienceProgress => _experience / experienceForNextLevel;
@@ -592,7 +594,7 @@ ${details.tips.map((t) => '• $t').join('\n')}
           description: 'Achète du métal pour ne jamais arrêter la production !',
           howToUse: '''
 1. Ouvre l'onglet Production
-2. Touche « Acheter 100 métal »
+2. Touche le bouton d'achat de métal
 3. Le prix monte quand le métal se fait rare sur Terre''',
           benefits: [
             'La production ne s\'arrête plus faute de métal'
@@ -682,22 +684,10 @@ ${details.tips.map((t) => '• $t').join('\n')}
 
 
   double calculateExperienceRequirement(int level) {
-    double baseXP = 100.0;
-    double linearIncrease = level * 50.0;  // Composante linéaire plus douce
-    double smallExponential = pow(1.05, level).toDouble();  // Conversion explicite en double
-
-    // Facteur de palier pour différentes phases du jeu
-    double tierMultiplier = 1.0;
-
-    // Paliers progressifs
-    if (level > 25) tierMultiplier = 1.2;
-    if (level > 35) tierMultiplier = 1.5;
-
-    // Protection contre les valeurs trop grandes
-    double totalXP = (baseXP + linearIncrease + smallExponential) * tierMultiplier;
-
+    final late = max(0, level - GameConstants.UPGRADES_UNLOCK_LEVEL);
+    final xp = (100.0 + level * 50.0) * pow(GameConstants.LEVEL_XP_GROWTH, late);
     // Arrondi à 1 décimale pour plus de clarté
-    return double.parse(totalXP.toStringAsFixed(1));
+    return double.parse(xp.toStringAsFixed(1));
   }
 
   // La définition de gainExperience a été déplacée en haut de la classe pour éviter les duplications
@@ -789,10 +779,16 @@ ${details.tips.map((t) => '• $t').join('\n')}
       ),
     );
 
-    Future.delayed(duration, () {
-      _xpMultiplier = 1.0;
-      notifyListeners();
-    });
+    _xpBoostSeconds = duration.inSeconds.toDouble();
+  }
+
+  /// Temps de jeu écoulé, en jeu comme en absence : fait finir le bonus d'XP.
+  void elapse(double seconds) {
+    if (_xpBoostSeconds <= 0) return;
+    _xpBoostSeconds -= seconds;
+    if (_xpBoostSeconds > 0) return;
+    _xpMultiplier = 1.0;
+    notifyListeners();
   }
 
   bool claimDailyBonus() {

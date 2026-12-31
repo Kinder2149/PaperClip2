@@ -8,7 +8,7 @@ import 'package:paperclip2/models/game_state.dart';
 /// Agent Innovation Researcher
 /// 
 /// Génère automatiquement des Points Innovation.
-/// Action exécutée toutes les 10 minutes.
+/// Action exécutée toutes les heures.
 /// 
 /// Effet : +1 Point Innovation par action
 class InnovationResearcherAgent implements BaseAgentExecutor {

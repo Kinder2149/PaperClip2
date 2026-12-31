@@ -33,7 +33,6 @@ class ResetManager extends ChangeNotifier {
       totalMoneyEarned: _gameState.statistics.totalMoneyEarned,
       autoClipperCount: _gameState.playerManager.autoClipperCount,
       playerLevel: _gameState.levelSystem.currentLevel,
-      playTimeHours: _gameState.statistics.totalGameTimeSec / 3600.0,
       resetCount: _gameState.resetCount,
       researchesCompleted: _gameState.research.completedResearchCount,
       quantumResearchBonus: _getQuantumResearchBonus(),
@@ -118,7 +117,7 @@ class ResetManager extends ChangeNotifier {
   /// Reset tous les managers dans l'ordre
   Future<void> _resetAllManagers() async {
     // Reset dans l'ordre pour éviter les dépendances
-    _gameState.playerManager.resetForProgression(); // autoclippers → 0, coût → 15€
+    _gameState.playerManager.resetForProgression(); // autoclippers → 0, coût → prix de départ
     _gameState.productionManager.reset();
     _gameState.marketManager.resetForProgression();
     _gameState.levelSystem.resetForProgression();

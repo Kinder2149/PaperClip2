@@ -48,12 +48,9 @@ class Agent {
     this.totalActions = 0,
   });
   
-  /// Vérifie si l'agent est actuellement actif
-  bool get isActive {
-    if (status != AgentStatus.ACTIVE) return false;
-    if (expiresAt == null) return false;
-    return DateTime.now().isBefore(expiresAt!);
-  }
+  /// Vrai jusqu'à ce que AgentManager.tick l'arrête, à l'heure prévue. Au retour
+  /// d'une absence, il a donc travaillé jusqu'au bout de son temps.
+  bool get isActive => status == AgentStatus.ACTIVE && expiresAt != null;
   
   /// Vérifie si l'agent est débloqué
   bool get isUnlocked => status != AgentStatus.LOCKED;

@@ -41,6 +41,7 @@ class GameEngine {
       statistics.updateGameTime(elapsedWholeSeconds);
     }
 
+    level.elapse(elapsedSeconds);
     production.processProduction(elapsedSeconds: elapsedSeconds);
 
     if (autoSellEnabled) {

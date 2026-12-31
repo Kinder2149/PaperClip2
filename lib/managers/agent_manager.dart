@@ -1,6 +1,8 @@
 // lib/managers/agent_manager.dart
 
 import 'package:flutter/foundation.dart';
+import 'package:paperclip2/constants/game_config.dart';
+import 'package:paperclip2/services/runtime/clock.dart';
 import '../models/agent.dart';
 import '../models/research_node.dart';
 import '../managers/rare_resources_manager.dart';
@@ -25,6 +27,7 @@ class AgentManager extends ChangeNotifier {
   final PlayerManager _playerManager;
   final MarketManager _marketManager;
   final ResourceManager _resourceManager;
+  final Clock _clock;
   
   // Tous les agents disponibles
   final Map<String, Agent> _agents = {};
@@ -41,8 +44,9 @@ class AgentManager extends ChangeNotifier {
     this._researchManager,
     this._playerManager,
     this._marketManager,
-    this._resourceManager,
-  ) {
+    this._resourceManager, {
+    Clock? clock,
+  }) : _clock = clock ?? SystemClock() {
     _initializeAgents();
     _initializeExecutors();
     _researchManager.addListener(syncWithResearch);
@@ -66,7 +70,7 @@ class AgentManager extends ChangeNotifier {
       name: 'Agent de production',
       description: 'Les automates vont 25 % plus vite',
       type: AgentType.PRODUCTION,
-      activationCost: 5,
+      activationCost: GameConstants.AGENT_COST_QUANTUM,
       actionIntervalMinutes: 0, // Bonus passif continu
     );
     
@@ -75,35 +79,35 @@ class AgentManager extends ChangeNotifier {
       name: 'Agent de marché',
       description: 'Ajuste le prix de vente toutes les 5 minutes',
       type: AgentType.MARKET,
-      activationCost: 5,
-      actionIntervalMinutes: 5,
+      activationCost: GameConstants.AGENT_COST_QUANTUM,
+      actionIntervalMinutes: GameConstants.AGENT_MARKET_INTERVAL,
     );
     
     _agents['metal_buyer'] = Agent(
       id: 'metal_buyer',
       name: 'Agent acheteur',
-      description: 'Toutes les 10 minutes, achète du métal si le stock est bas',
+      description: 'Toutes les 10 minutes, refait le plein de métal si le stock est bas',
       type: AgentType.RESOURCE,
-      activationCost: 5,
-      actionIntervalMinutes: 10,
+      activationCost: GameConstants.AGENT_COST_QUANTUM,
+      actionIntervalMinutes: GameConstants.AGENT_METAL_INTERVAL,
     );
     
     _agents['innovation_researcher'] = Agent(
       id: 'innovation_researcher',
       name: 'Agent d\'innovation',
-      description: '+1 point d\'innovation toutes les 10 minutes',
+      description: '+1 point d\'innovation par heure',
       type: AgentType.INNOVATION,
-      activationCost: 5,
-      actionIntervalMinutes: 10,
+      activationCost: GameConstants.AGENT_COST_QUANTUM,
+      actionIntervalMinutes: GameConstants.AGENT_INNOVATION_INTERVAL,
     );
     
     _agents['quantum_researcher'] = Agent(
       id: 'quantum_researcher',
       name: 'Agent quantique',
-      description: '+1 quantum toutes les 15 minutes',
+      description: '+1 quantum par heure',
       type: AgentType.INNOVATION,
-      activationCost: 5,
-      actionIntervalMinutes: 15,
+      activationCost: GameConstants.AGENT_COST_QUANTUM,
+      actionIntervalMinutes: GameConstants.AGENT_QUANTUM_INTERVAL,
     );
   }
   
@@ -168,7 +172,9 @@ class AgentManager extends ChangeNotifier {
   // Activation / Désactivation
   // ============================================================================
   
-  /// Active un agent pour 1 heure
+  static const Duration _workTime = Duration(hours: GameConstants.AGENT_DURATION_HOURS);
+
+  /// Active un agent pour la durée prévue dans GameConstants
   bool activateAgent(String agentId) {
     final agent = _agents[agentId];
     if (agent == null) {
@@ -204,11 +210,10 @@ class AgentManager extends ChangeNotifier {
       return false;
     }
     
-    // Activer pour 1 heure
-    final now = DateTime.now();
+    final now = _clock.now();
     agent.status = AgentStatus.ACTIVE;
     agent.activatedAt = now;
-    agent.expiresAt = now.add(const Duration(hours: 1));
+    agent.expiresAt = now.add(_workTime);
     agent.lastActionAt = now;
     
     if (kDebugMode) {
@@ -248,13 +253,19 @@ class AgentManager extends ChangeNotifier {
   /// - Exécuter les actions périodiques
   /// 
   /// Note: gameState est optionnel pour compatibilité, mais nécessaire pour actions réelles
-  void tick(double elapsedSeconds, {dynamic gameState}) {
-    final now = DateTime.now();
+  /// [at] : instant simulé, pendant le calcul d'une absence.
+  void tick(double elapsedSeconds, {dynamic gameState, DateTime? at}) {
+    final now = at ?? _clock.now();
     bool hasChanges = false;
     
     for (var agent in activeAgents.toList()) {
+      // Horloge du téléphone reculée : ni agent éternel, ni agent endormi.
+      final latestEnd = now.add(_workTime);
+      if (agent.expiresAt!.isAfter(latestEnd)) agent.expiresAt = latestEnd;
+      if (agent.lastActionAt?.isAfter(now) ?? false) agent.lastActionAt = now;
+
       // Vérifier expiration
-      if (agent.expiresAt != null && now.isAfter(agent.expiresAt!)) {
+      if (now.isAfter(agent.expiresAt!)) {
         deactivateAgent(agent.id);
         hasChanges = true;
         continue;
@@ -337,7 +348,10 @@ class AgentManager extends ChangeNotifier {
   double getProductionSpeedBonus() {
     final agent = _agents['production_optimizer'];
     if (agent != null && agent.isActive) {
-      return ProductionOptimizerAgent.PRODUCTION_BONUS;
+      // La formation raccourcit l'attente des autres agents ; ici, elle renforce
+      // l'aide dans la même proportion.
+      return GameConstants.AGENT_PRODUCTION_BONUS /
+          (1.0 - _researchManager.getResearchBonus('agentEfficiency'));
     }
     return 0.0;
   }

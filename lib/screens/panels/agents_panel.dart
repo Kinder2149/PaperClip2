@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/models/agent.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/screens/panels/research_panel.dart' show QuantumCard;
@@ -7,7 +8,7 @@ import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
 
-/// Agents : débloqués par une recherche, activés une heure contre du quantum.
+/// Agents : débloqués par une recherche, activés quelques heures contre du quantum.
 class AgentsPanel extends StatefulWidget {
   const AgentsPanel({super.key});
 
@@ -31,8 +32,8 @@ class _AgentsPanelState extends State<AgentsPanel> with AutomaticKeepAliveClient
           const CardRow(QuantumCard(), _Slots()),
           const SizedBox(height: 8),
           Text(
-            'Un agent travaille seul pendant une heure, contre du quantum. '
-            'Le quantum se gagne en recommençant une partie.',
+            'Un agent travaille seul pendant ${GameConstants.AGENT_DURATION_HOURS} heures, même en ton absence, '
+            'contre du quantum. Le quantum se gagne en recommençant une partie, et à certains niveaux.',
             style: onCardSoft(context),
           ),
           for (final agent in agents)
@@ -65,6 +66,9 @@ IconData _icon(AgentType type) => switch (type) {
       AgentType.INNOVATION => Icons.lightbulb,
     };
 
+String _timeLeft(int minutes) =>
+    minutes >= 60 ? '${minutes ~/ 60} h ${'${minutes % 60}'.padLeft(2, '0')}' : '$minutes min';
+
 class _AgentCard extends StatelessWidget {
   final String id;
 
@@ -90,7 +94,7 @@ class _AgentCard extends StatelessWidget {
     if (!view.unlocked) {
       note = 'À débloquer dans Recherche';
     } else if (view.active) {
-      note = 'Au travail, encore ${view.minutes} min';
+      note = 'Au travail, encore ${_timeLeft(view.minutes)}';
       action = OutlinedButton(
         onPressed: () => context.read<GameState>().deactivateAgent(id),
         style: OutlinedButton.styleFrom(
@@ -110,7 +114,7 @@ class _AgentCard extends StatelessWidget {
       }
       action = BuyButton(
         icon: Icons.play_arrow,
-        label: 'Activer 1 heure · ${agent.activationCost} quantum',
+        label: 'Activer ${GameConstants.AGENT_DURATION_HOURS} heures · ${agent.activationCost} quantum',
         onPressed: view.slotFree && view.missing <= 0
             ? () => context.read<GameState>().activateAgent(id)
             : null,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/services/offline_progress_service.dart';
 import 'package:paperclip2/services/format/game_format.dart';
 
@@ -38,6 +39,8 @@ class OfflineProgressDialog extends StatelessWidget {
 
     if (totalMinutes == 0) {
       return '$seconds seconde${seconds > 1 ? 's' : ''}';
+    } else if (totalMinutes >= 60) {
+      return '${duration.inHours} h ${'${totalMinutes % 60}'.padLeft(2, '0')}';
     } else {
       return '$totalMinutes minute${totalMinutes > 1 ? 's' : ''}';
     }
@@ -105,7 +108,7 @@ class OfflineProgressDialog extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      'Production limitée à 120 minutes',
+                      'Production limitée à ${GameConstants.OFFLINE_MAX_DURATION.inHours} heures',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: Colors.orange[700],
                       ),

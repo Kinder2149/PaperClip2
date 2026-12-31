@@ -130,7 +130,7 @@ void main() {
       }
 
       await avancer();
-      etat.playerManager.updateMoney(20);
+      etat.playerManager.updateMoney(GameConstants.BASE_AUTOCLIPPER_COST);
       await rafraichir(tester, etat);
       await tester.tap(find.textContaining('Acheter un automate'));
       await tester.pump();
@@ -379,6 +379,9 @@ void main() {
       expect(find.text('+${bonus.quantum} quantum'), findsOneWidget);
       expect(find.text('+${bonus.innovationPoints} points d\'innovation'), findsOneWidget);
 
+      // Les points déjà gagnés pendant la partie sont gardés.
+      final quantumAvant = etat.quantum;
+      final innovationAvant = etat.pointsInnovation;
       await tester.tap(find.text('Lancer la nouvelle version'));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Tu repars de zéro'), findsOneWidget);
@@ -387,8 +390,8 @@ void main() {
 
       expect(find.byType(EndingScreen), findsNothing);
       expect(etat.resetCount, 1);
-      expect(etat.quantum, bonus.quantum);
-      expect(etat.pointsInnovation, bonus.innovationPoints);
+      expect(etat.quantum, quantumAvant + bonus.quantum);
+      expect(etat.pointsInnovation, innovationAvant + bonus.innovationPoints);
       expect(etat.storyChapter, 1);
       expect(etat.storyMood, 0);
       expect(affiche(tester), storyMessages.first.again);

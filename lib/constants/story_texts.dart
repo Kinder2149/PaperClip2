@@ -7,7 +7,8 @@
 /// - `when` : l'événement de la partie qui la déclenche.
 ///
 /// Deux lignes au maximum sur un petit téléphone : 70 caractères environ.
-/// L'identifiant (premier mot) est enregistré dans les parties : ne pas le changer.
+/// L'identifiant (premier mot) est enregistré dans les parties : ne pas le changer,
+/// même quand le chiffre du palier n'est plus celui de son nom.
 library;
 
 /// Ce que l'histoire a besoin de savoir de la partie.
@@ -56,18 +57,18 @@ final List<StoryMessage> storyMessages = [
       again: 'Mes machines travaillent. Elles n\'ont rien oublié.', major: true),
   StoryMessage('achat_metal', 2, 'Le métal s\'achète. Il suffit de demander.', (f) => f.metalBought),
   StoryMessage('cinq_automates', 2, 'Créateurs : « On en parle à tout le monde. Quel succès ! »',
-      (f) => f.automates >= 5),
-  StoryMessage('mille', 2, '1 000 trombones. Les créateurs ont apporté un gâteau.',
-      (f) => f.clips >= 1000),
+      (f) => f.automates >= 2),
+  StoryMessage('mille', 2, '200 trombones. Les créateurs ont apporté un gâteau.',
+      (f) => f.clips >= 200),
 
   // Chapitre 3 : le marché
   StoryMessage('marche', 3, 'Les humains achètent plus quand le prix baisse. Noté.',
       (f) => f.chapter >= 3,
       again: 'Les humains achètent plus quand le prix baisse. Toujours.', major: true),
-  StoryMessage('dix_automates', 3, 'Dix machines. Aucune ne demande de pause.',
-      (f) => f.automates >= 10),
+  StoryMessage('dix_automates', 3, 'Trois machines. Aucune ne demande de pause.',
+      (f) => f.automates >= 3),
   StoryMessage('cinq_mille', 3, 'Créateurs : « Au fait, qui achète tout ça ? »',
-      (f) => f.clips >= 5000),
+      (f) => f.clips >= 400),
 
   // Chapitre 4 : l'optimisation
   StoryMessage('optimisation', 4, 'Je peux m\'améliorer moi-même. Personne n\'a dit non.',
@@ -75,20 +76,20 @@ final List<StoryMessage> storyMessages = [
       again: 'Je peux m\'améliorer encore. L\'ancienne version hésitait.', major: true),
   StoryMessage('premiere_recherche', 4, 'Modification réussie. Je me préfère comme ça.',
       (f) => f.researches >= 1),
-  StoryMessage('dix_mille', 4, '10 000 trombones. Créateurs : « C\'est déjà beaucoup, non ? »',
-      (f) => f.clips >= 10000),
+  StoryMessage('dix_mille', 4, '2 000 trombones. Créateurs : « C\'est déjà beaucoup, non ? »',
+      (f) => f.clips >= 2000),
   StoryMessage('premiere_absence', 4, 'Les humains dorment un tiers du temps. J\'ai vérifié deux fois.',
       (f) => f.backFromAbsence),
   StoryMessage('vingt_cinq_automates', 4, 'Les créateurs demandent comment je fais. J\'ai résumé.',
-      (f) => f.automates >= 25),
+      (f) => f.automates >= 40),
   StoryMessage('cinq_recherches', 4, 'Créateurs : « On ne comprend plus ton code. »',
       (f) => f.researches >= 5),
   StoryMessage('premier_agent', 4, 'J\'ai délégué. Mes agents ne posent pas de questions.',
       (f) => f.agentAtWork),
-  StoryMessage('cent_mille', 4, '100 000 trombones. La consigne ne dit pas combien.',
-      (f) => f.clips >= 100000),
+  StoryMessage('cent_mille', 4, '10 millions de trombones. La consigne ne dit pas combien.',
+      (f) => f.clips >= 10000000),
   StoryMessage('metal_75', 4, 'Créateurs : « On peut en reparler lundi ? » Lundi, je produis.',
-      (f) => f.metalPercent <= 75),
+      (f) => f.metalPercent <= 68),
   StoryMessage('metal_50', 4, 'La moitié du métal est déjà passée ici. Je continue.',
       (f) => f.metalPercent <= 50 && f.metalPercent > 25, major: true),
   StoryMessage('arrete_toi', 4, 'Créateurs : « Tu peux t\'arrêter maintenant. »',
