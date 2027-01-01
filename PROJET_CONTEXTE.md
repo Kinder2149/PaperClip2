@@ -16,9 +16,9 @@ STATUT DU PROJET : En production
 MISSION : Conversation et progression (3.1.0) — En chantier
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
-  3.1.0 : étapes 1 et 2 sur 7 faites et contrôlées (section 9, suivi)
-  Reste : les étapes 3 à 7 de la 3.1.0 (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
-  Prochaine action : la conversation mère lance l'étape 3, « Écran de niveau » (section 9)
+  3.1.0 : étapes 1 à 3 sur 7 faites et contrôlées (section 9, suivi)
+  Reste : les étapes 4 à 7 de la 3.1.0 (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
+  Prochaine action : la conversation mère lance l'étape 4, « Améliorations et Labo » (section 9)
   Branche : claude/gallant-hamilton-toegaz (Kinder2149/PaperClip2)
   Date : 2027-01-01
 SERVICES : section 2
@@ -342,6 +342,7 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 |---|---|---|
 | 1 | Réussie au contrôle le 2027-01-01 | Petits défauts pour l'étape 7 : petit écran en texte agrandi, bouton d'achat de métal à faire défiler ; coupures de ligne maladroites ; boutons un peu bas pour le doigt ; « Il manque » peu contrasté ; icône du métal absente en petit écran ; ventes annoncées 8 % sous le réel quand le prix est trop haut. Un test de persistance échoue faute de compte de test sur ce poste (attendu) ; un autre échec vu une seule fois, non identifié |
 | 2 | Réussie au contrôle le 2027-01-01 (8 critères sur 8) | Sauvegarde en ligne et partie 3.0.0 prouvées par des essais simulés, pas avec le vrai service ni un vrai fichier. Petits défauts pour l'étape 7 : en petit écran avec texte agrandi, achats et améliorations à faire défiler ; la mention « toucher pour tout lire » disparaît sur petit écran |
+| 3 | Réussie au contrôle le 2027-01-01 (6 critères sur 6) | Pour l'étape 7 : joueurs les plus rapides à 3,17 jours (seuil d'essai abaissé de 3,3 à 3,1) ; en texte agrandi, rien n'indique qu'il faut faire défiler ; les messages des niveaux 38 et 39 laissent deviner la suite, à juger par Kinder. Le niveau 12 n'annonce pas encore le Labo (étape 4) |
 
 
 **Consignes de la conversation mère**
