@@ -121,7 +121,7 @@ class _MetalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final view = context.select<GameState,
-        ({String stock, String use, String? price, bool buying, bool rescue, bool depleted})>(
+        ({String stock, String use, String? price, String? event, bool good, bool buying, bool rescue, bool depleted})>(
       (g) {
         final depleted = g.marketManager.isMetalDepleted;
         return (
@@ -129,6 +129,8 @@ class _MetalCard extends StatelessWidget {
               '${GameFormat.upToOneDecimal(g.playerManager.maxMetalStorage)}',
           use: _use(g),
           price: depleted || g.isStoryOver ? null : _price(g),
+          event: _priceEvent(g),
+          good: g.event?.good ?? false,
           buying: !depleted && !g.isStoryOver && g.isMetalPurchaseVisible,
           rescue: g.needsRescueMetal,
           depleted: depleted && !g.isStoryOver,
@@ -171,7 +173,19 @@ class _MetalCard extends StatelessWidget {
           ),
           if (view.price != null) ...[
             SizedBox(height: compact ? 0 : 4),
-            Text(view.price!, style: onCardSoft(context)),
+            Text.rich(
+              TextSpan(text: view.price, children: [
+                if (view.event != null)
+                  TextSpan(
+                    text: view.event,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: view.good ? tone.goodText : tone.alertText,
+                    ),
+                  ),
+              ]),
+              style: onCardSoft(context),
+            ),
           ],
           if (view.depleted) ...[
             const SizedBox(height: 6),
@@ -209,8 +223,17 @@ class _MetalCard extends StatelessWidget {
     return 'Automates à l\'arrêt : plus de métal';
   }
 
+  static String? _priceEvent(GameState g) {
+    final event = g.event;
+    final left = g.eventLeft();
+    if (left == null || event?.target != EventTarget.metalPrice) return null;
+    return EventTexts.metalPrice(good: event!.good, left: GameFormat.countdown(left));
+  }
+
   static String _price(GameState g) {
     final price = GameFormat.money(GameConstants.METAL_PACK_AMOUNT * g.effectiveMetalUnitPrice);
+    // L'événement explique alors le prix, à la place de la Terre.
+    if (_priceEvent(g) != null) return '$price les 100 · ';
     final rise =
         ((g.marketManager.marketMetalPrice / GameConstants.MIN_METAL_PRICE - 1) * 100).round();
     return rise > 0

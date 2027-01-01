@@ -207,6 +207,20 @@ class GameConstants {
   // ignore: constant_identifier_names
   static const double HERITAGE_BONUS = 0.10;
 
+  // Événements annoncés par Camille : secondes de jeu entre deux débuts.
+  // ignore: constant_identifier_names
+  static const int EVENT_MIN_LEVEL = MARKET_UNLOCK_LEVEL;
+  // ignore: constant_identifier_names
+  static const double EVENT_INTERVAL_MIN = 300.0;
+  // ignore: constant_identifier_names
+  static const double EVENT_INTERVAL_MAX = 480.0;
+  /// Au moins ce temps entre le niveau d'ouverture et le premier.
+  // ignore: constant_identifier_names
+  static const double EVENT_FIRST_DELAY = 60.0;
+  /// Au retour d'une absence, ou quand aucun ne convenait.
+  // ignore: constant_identifier_names
+  static const double EVENT_RETRY_DELAY = 30.0;
+
   // Prix optimaux
   static const double OPTIMAL_PRICE_LOW = 0.25;
   static const double OPTIMAL_PRICE_HIGH = 0.35;

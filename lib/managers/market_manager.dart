@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'dart:math';
 import 'package:paperclip2/constants/game_config.dart';
+import 'package:paperclip2/constants/story_texts.dart' show EventTarget;
 import '../models/statistics_manager.dart';
 import 'research_manager.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
@@ -84,6 +85,9 @@ class MarketManager extends ChangeNotifier {
   dynamic _levelSystem;
 
   final Random _random;
+
+  /// Ce que l'événement en cours multiplie.
+  double Function(EventTarget) eventFactor = (_) => 1.0;
 
   // --- Variables marché mondial ---
   double _worldDemand = GameConstants.WORLD_BASE_DEMAND;
@@ -242,7 +246,8 @@ class MarketManager extends ChangeNotifier {
         GameConstants.COMPETITOR_PRICE_AMPLITUDE * (1.0 - _volatilityReduction);
     final priceSine = sin(2 * pi * time / GameConstants.COMPETITOR_PRICE_CYCLE_SECONDS);
     return (GameConstants.COMPETITOR_BASE_PRICE * (1.0 + amplitude * priceSine) + noise)
-        .clamp(0.12, 0.50);
+            .clamp(0.12, 0.50) *
+        eventFactor(EventTarget.competitorPrice);
   }
 
   /// Part de marché obtenue à ce prix face au prix concurrent courant.
@@ -301,7 +306,7 @@ class MarketManager extends ChangeNotifier {
     // Plus le niveau monte, plus le monde veut de trombones
     final levelSalesMultiplier = _levelSystem?.salesMultiplier ?? 1.0;
 
-    return (worldDemand ?? _worldDemand) * marketShare * marketingMultiplier * reputationFactor * saturationFactor * levelSalesMultiplier;
+    return (worldDemand ?? _worldDemand) * marketShare * marketingMultiplier * reputationFactor * saturationFactor * levelSalesMultiplier * eventFactor(EventTarget.demand);
   }
 
   /// Demande moyenne par seconde attendue à ce prix pendant la minute qui

@@ -63,6 +63,14 @@ class GameFormat {
     return minutes == 0 ? 'moins d\'une minute' : '$minutes min';
   }
 
+  /// Temps restant, à la seconde : « 2 min 40 », « 3 min », « 45 s ».
+  static String countdown(Duration value) {
+    final seconds = (value.inMilliseconds / 1000).ceil();
+    if (seconds < 60) return '$seconds s';
+    final rest = seconds % 60;
+    return '${seconds ~/ 60} min${rest == 0 ? '' : ' ${'$rest'.padLeft(2, '0')}'}';
+  }
+
   static String date(DateTime value) => DateFormat('dd/MM/yyyy').format(value.toLocal());
 
   static String dateTime(DateTime value) => DateFormat("dd/MM/yyyy 'à' HH:mm").format(value.toLocal());

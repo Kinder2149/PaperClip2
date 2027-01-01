@@ -16,10 +16,13 @@ class ChatMessage {
   final bool opensVersion;
 
   /// Pour un message qui annonce un effet sur la partie : son nom, ce qu'il
-  /// change, et l'instant où il s'arrête. Affichés dans l'historique.
+  /// change, et l'instant où il s'arrête.
   final String? title;
   final String? effect;
   final DateTime? until;
+
+  /// Cet effet est un bonus, ou un malus.
+  final bool? good;
 
   const ChatMessage(
     this.from,
@@ -30,6 +33,7 @@ class ChatMessage {
     this.title,
     this.effect,
     this.until,
+    this.good,
   });
 
   Map<String, dynamic> toJson() => {
@@ -41,6 +45,7 @@ class ChatMessage {
         if (title != null) 'title': title,
         if (effect != null) 'effect': effect,
         if (until != null) 'until': until!.toUtc().toIso8601String(),
+        if (good != null) 'good': good,
       };
 
   /// Rien si l'élément est abîmé.
@@ -52,6 +57,7 @@ class ChatMessage {
     final level = json['level'];
     final title = json['title'];
     final effect = json['effect'];
+    final good = json['good'];
     return ChatMessage(
       from,
       text,
@@ -61,6 +67,7 @@ class ChatMessage {
       title: title is String ? title : null,
       effect: effect is String ? effect : null,
       until: DateTime.tryParse('${json['until']}'),
+      good: good is bool ? good : null,
     );
   }
 }
@@ -130,6 +137,9 @@ class Story {
     endingSeen = false;
   }
 
+  /// Le dernier message a eu le temps d'être lu, [elapsedSeconds] plus tard.
+  bool isRead(double elapsedSeconds) => !isCatchingUp && _shownFor + elapsedSeconds >= minSeconds;
+
   /// Ajoute un message à la conversation, et lui laisse le temps d'être lu.
   void post(ChatMessage message) {
     _writeReply(level: message.level);
@@ -148,10 +158,13 @@ class Story {
   }
 
   void _append(ChatMessage message) {
-    _thread = List.unmodifiable([
-      ..._thread.skip(_thread.length >= maxThread ? _thread.length - maxThread + 1 : 0),
-      message,
-    ]);
+    final kept = [..._thread];
+    while (kept.length >= maxThread) {
+      // Les annonces passées d'abord : l'histoire reste entière plus longtemps.
+      final oldEvent = kept.indexWhere((m) => m.title != null);
+      kept.removeAt(oldEvent < 0 ? 0 : oldEvent);
+    }
+    _thread = List.unmodifiable([...kept, message]);
   }
 
   /// Le métal s'est épuisé pendant l'absence : garde les messages qui devaient

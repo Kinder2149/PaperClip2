@@ -23,6 +23,7 @@ import 'statistics_manager.dart';
 import '../services/auto_save_service.dart';
 import '../services/save_game.dart';
 import '../services/offline_progress_service.dart';
+import '../services/format/game_format.dart';
 import '../services/progression/progression_rules_service.dart';
 import '../services/persistence/game_persistence_mapper.dart';
 import '../services/pricing/pricing_advice_service.dart';
@@ -32,6 +33,7 @@ import '../gameplay/events/game_event.dart';
 import '../services/runtime/clock.dart';
 import '../core/constants/constantes.dart';
 import 'package:paperclip2/constants/story_texts.dart';
+import 'camille_events.dart';
 import 'story.dart';
 import 'research_node.dart';
 
@@ -77,6 +79,7 @@ class GameState extends ChangeNotifier {
 
   // État global
   final Story _story = Story();
+  late final EventSchedule _events = EventSchedule(_random ?? Random());
   bool _backFromAbsence = false;
   LevelUps? _levelUps;
 
@@ -200,7 +203,9 @@ class GameState extends ChangeNotifier {
 
   double get effectiveMetalUnitPrice {
     final researchDiscount = _researchManager.getResearchBonus('metalPurchaseDiscount');
-    return _marketManager.marketMetalPrice * (1.0 - researchDiscount);
+    return _marketManager.marketMetalPrice *
+        (1.0 - researchDiscount) *
+        _events.factor(EventTarget.metalPrice);
   }
 
   double get effectiveAutoclipperCost => _productionManager.calculateAutoclipperCost();
@@ -340,6 +345,7 @@ class GameState extends ChangeNotifier {
   /// conversation.
   void restartStory() {
     _story.restart(again: true, keepThread: true);
+    _events.reset();
     _levelUps = null;
     _backFromAbsence = false;
   }
@@ -394,6 +400,89 @@ class GameState extends ChangeNotifier {
     // Un message qu'on ne peut pas lire attend.
     if (_isAbsent || isStoryHidden) return;
     if (_story.advance(_storyFacts, elapsedSeconds)) saveOnImportantEvent();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Événements annoncés par Camille
+  // ---------------------------------------------------------------------------
+
+  /// Celui dont l'effet dure encore.
+  CamilleEvent? get event => _events.current;
+
+  /// Temps restant à l'événement qui s'arrête à [until], par défaut celui en
+  /// cours ; rien s'il est terminé.
+  Duration? eventLeft([DateTime? until]) {
+    final end = _events.until;
+    if (end == null || (until != null && !until.isAtSameMomentAs(end))) return null;
+    final left = end.difference(now);
+    return left > Duration.zero ? left : null;
+  }
+
+  EventFacts get _eventFacts {
+    final earned = rates.earned;
+    final money = _playerManager.money;
+    final metal = _playerManager.metal;
+    const pack = GameConstants.METAL_PACK_AMOUNT;
+    return (
+      level: _levelSystem.level,
+      automates: _playerManager.autoClipperCount,
+      producing: _productionManager.canProducePaperclip,
+      selling: autoSellEnabled,
+      metalPercent: _marketManager.remainingMetalRatio * 100,
+      price: _playerManager.sellPrice,
+      competitor: _marketManager.competitorPrice,
+      money: money,
+      gift: max(20.0, (earned * 120).roundToDouble()),
+      bill: min(earned * 60, money * 0.10).floorToDouble(),
+      scrap: (_playerManager.maxMetalStorage * 0.10).floorToDouble(),
+      // Sans vider la Terre : c'est au joueur de le faire.
+      scrapRoom: min(_playerManager.maxMetalStorage - metal, _marketManager.marketMetalStock - pack),
+      // Il fabrique encore, et pourrait racheter du métal même plus cher.
+      solid: _productionManager.canProducePaperclip &&
+          (metal >= pack || money * 0.90 >= 1.5 * pack * effectiveMetalUnitPrice),
+    );
+  }
+
+  void _startEventWhenDue(double elapsedSeconds) {
+    if (!_events.elapse(elapsedSeconds, _levelSystem.level)) return;
+    // Il attend qu'on puisse le lire, et que la partie ne soit ni bloquée ni finie.
+    if (isStoryHidden ||
+        needsRescueMetal ||
+        _marketManager.isMetalDepleted ||
+        !_story.isRead(elapsedSeconds)) {
+      return;
+    }
+    final facts = _eventFacts;
+    final event = _events.pick(facts);
+    if (event == null) return;
+    final until = _events.start(event, now);
+    final auto = facts.metalPercent <= camilleSilentAt;
+    _story.post(ChatMessage(
+      Speaker.camille,
+      _events.text(event, auto: auto),
+      auto: auto,
+      level: facts.level,
+      title: event.title,
+      effect: switch (event.target) {
+        EventTarget.money => _applyMoney(event.good ? facts.gift : -facts.bill),
+        EventTarget.metal => _applyScrap(facts.scrap),
+        _ => event.effect,
+      },
+      until: until,
+      good: event.good,
+    ));
+    saveOnImportantEvent(always: true);
+  }
+
+  String _applyMoney(double amount) {
+    _playerManager.updateMoney(_playerManager.money + amount);
+    return EventTexts.money(GameFormat.money(amount.abs()), good: amount > 0);
+  }
+
+  String _applyScrap(double amount) {
+    _playerManager.updateMetal(_playerManager.metal + amount);
+    _marketManager.updateMarketStock(_marketManager.marketMetalStock - amount);
+    return EventTexts.metal(GameFormat.upToOneDecimal(amount));
   }
 
   void setAutoSellEnabled(bool value) {
@@ -656,6 +745,9 @@ class GameState extends ChangeNotifier {
         eventBus: _eventBus,
       );
 
+      _marketManager.eventFactor = _events.factor;
+      _productionManager.eventFactor = _events.factor;
+
       // Lier les managers entre eux
       _resourceManager.setPlayerManager(_playerManager);
       _resourceManager.setMarketManager(_marketManager);
@@ -671,6 +763,7 @@ class GameState extends ChangeNotifier {
   ///
   /// [seconds] : temps vécu par l'usine ; [at] : instant simulé d'une absence.
   void _playStep(double seconds, {DateTime? at}) {
+    _events.endIfOver(at ?? now);
     _engine.tick(elapsedSeconds: seconds, autoSellEnabled: autoSellEnabled);
     _agentManager.tick(seconds, gameState: this, at: at);
     if (_playerManager.autoMetalBuyerEnabled && isMetalLow) purchaseMetal();
@@ -687,6 +780,7 @@ class GameState extends ChangeNotifier {
       _statistics.updateGameTime(_playedSeconds.floor());
       _playedSeconds -= _playedSeconds.floor();
       _lastActiveAt = _clock.now();
+      _startEventWhenDue(elapsedSeconds);
       _advanceStory(elapsedSeconds);
     } catch (e) {
       if (kDebugMode) {
@@ -722,7 +816,10 @@ class GameState extends ChangeNotifier {
       _sendLevelMessages(levelBefore + 1, _levelSystem.level);
       if (result.absenceDuration.inHours >= 1) _backFromAbsence = true;
       // Quelques secondes dans un autre écran ne font sauter aucun message.
-      if (result.absenceDuration.inMinutes >= 1) _story.catchUp(_storyFacts);
+      if (result.absenceDuration.inMinutes >= 1) {
+        _story.catchUp(_storyFacts);
+        _events.afterAbsence();
+      }
       _advanceStory();
       notifyListeners();
     }
@@ -767,6 +864,7 @@ class GameState extends ChangeNotifier {
     _oldGame = null;
 
     _story.restart();
+    _events.reset();
     _levelUps = null;
     _backFromAbsence = false;
   }
@@ -1033,6 +1131,7 @@ class GameState extends ChangeNotifier {
       'resetHistory': _resetHistory.map((e) => e.toJson()).toList(),
       'resetCount': _resetCount,
       'story': _story.toJson(),
+      'events': _events.toJson(),
       'levelUps': LevelUps.toJson(_levelUps),
       'oldGame': _oldGame?.toJson(),
       'game': {
@@ -1091,6 +1190,7 @@ class GameState extends ChangeNotifier {
       _resourceManager.fromJson(Map<String, dynamic>.from(core['resourceManager'] as Map));
     }
 
+    _events.fromJson(core['events']);
     _levelUps = LevelUps.fromJson(core['levelUps']);
     if (core['levelSystem'] is Map) {
       _levelSystem.fromJson(Map<String, dynamic>.from(core['levelSystem'] as Map));

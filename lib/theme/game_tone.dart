@@ -58,6 +58,10 @@ class GameTone extends ThemeExtension<GameTone> {
   Color get chatAi => _mix(PaperclipColors.chatAi, 0xFF37474F, 0xFF52657A);
   Color get chatCamille => _mix(Colors.white, 0xFFFFFFFF, 0xFF1F1214);
 
+  Color get chatBonus => _mix(PaperclipColors.cardMoney, 0xFFC9DDD0, 0xFF1F3A2B);
+  Color get chatMalus => _mix(PaperclipColors.chatMalus, 0xFFE8D0D3, 0xFF4A2226);
+  Color get goodText => _mix(PaperclipColors.goodText, 0xFF1F5130, 0xFFB9E6C0);
+
   /// Bouton éteint : encore lisible sur fond sombre.
   Color get disabledFill =>
       Color.lerp(text.withValues(alpha: 0.12), const Color(0xFF39424E), dark)!;

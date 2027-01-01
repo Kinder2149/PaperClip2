@@ -225,8 +225,18 @@ void main() {
         final ia = message.from == Speaker.ai;
         expect(ia ? zone.right : zone.left, ia ? 412 - 14 : 14, reason: message.text);
         final ton = GameTone.forMood(etat.storyMood);
-        expect(couleur, ia ? ton.chatAi : ton.chatCamille);
-        expect(find.bySemanticsLabel(RegExp('^${ia ? 'Toi' : 'Camille'}\n${RegExp.escape(message.text)}')),
+        expect(
+            couleur,
+            ia
+                ? ton.chatAi
+                : switch (message.good) {
+                    null => ton.chatCamille,
+                    true => ton.chatBonus,
+                    false => ton.chatMalus,
+                  });
+        // Un événement donne d'abord son nom.
+        final debut = [ia ? 'Toi' : 'Camille', ?message.title, message.text].join('\n');
+        expect(find.bySemanticsLabel(RegExp('^${RegExp.escape(debut)}')),
             findsWidgets);
         cotes.add(message.from);
       }
@@ -340,16 +350,19 @@ void main() {
       ecouter(etat);
       final relance = await recharger(commeEn300(etat));
       expect(relance.statistics.totalPaperclipsProduced, etat.statistics.totalPaperclipsProduced);
-      // Ni les alertes ni les messages de niveau n'existaient ; tout le reste
+      // Ni les alertes, ni les événements, ni les messages de niveau n'existaient ; tout le reste
       // revient, réponses comprises.
       final alertes = {for (final a in camilleAlerts) ...a.texts};
-      final attendus = textes(etat).where((t) => !alertes.contains(t) && !t.startsWith('Niveau ')).toList();
+      final attendus = [
+        for (final m in etat.conversation)
+          if (m.title == null && !alertes.contains(m.text) && !m.text.startsWith('Niveau ')) m.text,
+      ];
       expect(attendus.length, greaterThan(15));
       expect(textes(relance), attendus);
 
       final avant = relance.conversation.length;
       ecouter(relance);
-      final nouveaux = textes(relance).skip(avant).toList();
+      final nouveaux = [for (final m in relance.conversation.skip(avant)) m.text];
       expect(nouveaux.where(attendus.contains), isEmpty);
       etat.dispose();
       relance.dispose();
@@ -493,7 +506,9 @@ void main() {
             etat.conversation.skip(silence).where((m) => m.from == Speaker.camille).toList();
         expect(camille.where((m) => m.auto).length, greaterThanOrEqualTo(3));
         expect([for (final m in camille) if (!m.auto) m.text], ['S\'il te plaît.']);
-        expect(textes(etat).toSet().length, textes(etat).length, reason: 'rien en double');
+        // Un même événement, lui, peut revenir.
+        final recit = [for (final m in etat.conversation) if (m.title == null) m.text];
+        expect(recit.toSet().length, recit.length, reason: 'rien en double');
         etat.dispose();
       }
     });
@@ -525,6 +540,7 @@ void main() {
 
   testWidgets('un message peut porter un titre, un effet et une durée', (tester) async {
     final etat = await nouvellePartie();
+    final fin = DateTime.now().add(const Duration(minutes: 2, seconds: 50));
     final histoire = Story()
       ..post(ChatMessage(Speaker.camille, 'Ils en veulent partout !',
           title: 'Commande d\'une école',
@@ -534,10 +550,14 @@ void main() {
       ..post(ChatMessage(Speaker.camille, 'Une aciérie a fermé. Désolé.',
           title: 'Pénurie de métal',
           effect: 'Métal +50 %',
-          until: DateTime.now().add(const Duration(minutes: 2, seconds: 50)),
+          until: fin,
           level: 9));
     final json = etat.toSnapshot().toJson();
-    (json['core'] as Map)['story'] = histoire.toJson();
+    (json['core'] as Map)
+      ..['story'] = histoire.toJson()
+      ..['events'] = {
+        'current': 'metal_cher', 'until': fin.toUtc().toIso8601String(), 'wait': 300, 'last': 'metal_cher',
+      };
     final relance = await recharger(json);
     final jeu = await ouvrirEcranPrincipal(tester, partie: relance);
     jeu.session.stopSession();
@@ -545,7 +565,7 @@ void main() {
     await passer(tester, 2);
     expect(find.text('Commande d\'une école'), findsOneWidget);
     expect(find.text('Demande +50 % · terminé'), findsOneWidget);
-    expect(find.text('Métal +50 % · encore 2 min'), findsOneWidget);
+    expect(find.textContaining('Métal +50 % · encore 2 min'), findsOneWidget);
     expect(find.text('Niveau 9'), findsOneWidget);
     etat.dispose();
     await jeu.fermer(tester);

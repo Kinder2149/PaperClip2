@@ -196,6 +196,215 @@ final List<CamilleAlert> camilleAlerts = [
   ),
 ];
 
+/// Ce qu'un événement change.
+enum EventTarget { demand, automates, metalPrice, competitorPrice, money, metal }
+
+/// Ce que les événements ont besoin de savoir de la partie.
+typedef EventFacts = ({
+  int level,
+  int automates,
+  bool producing,
+  bool selling,
+  double metalPercent,
+  double price,
+  double competitor,
+  double money,
+
+  /// Ce que donnerait le donateur, demanderait la facture, apporterait la
+  /// ferraille ; et ce que le stock et la Terre permettent encore.
+  double gift,
+  double bill,
+  double scrap,
+  double scrapRoom,
+
+  /// De quoi encaisser un malus sans que la partie s'arrête.
+  bool solid,
+});
+
+/// Un événement, annoncé par Camille. Un seul à la fois, à partir du niveau 5.
+///
+/// `texts` : une phrase au hasard, 38 caractères environ (l'effet et le temps
+/// restant s'affichent dessous) ; `autoText` : la même chose sous
+/// [camilleSilentAt], en « Réponse automatique ».
+class CamilleEvent {
+  final String id;
+  final String title;
+  final List<String> texts;
+  final String autoText;
+  final bool good;
+
+  /// Ce que le joueur lit. Vide quand c'est une somme, calculée sur le moment.
+  final String effect;
+  final EventTarget target;
+
+  /// Par combien [target] est multiplié, pendant [duration].
+  final double factor;
+  final Duration duration;
+  final bool Function(EventFacts) when;
+
+  /// Chances face aux autres événements possibles ; 1 si rien n'est dit.
+  final double Function(EventFacts)? weight;
+
+  const CamilleEvent(this.id, this.title, this.texts, this.autoText, this.target, this.when,
+      {required this.good,
+      this.effect = '',
+      this.factor = 1,
+      this.duration = Duration.zero,
+      this.weight});
+}
+
+/// L'identifiant est enregistré dans les parties : ne pas le changer.
+final List<CamilleEvent> camilleEvents = [
+  CamilleEvent(
+    'ecole',
+    'Commande d\'une école',
+    ['Une école veut nos trombones.', 'Ils en veulent dans chaque classe.'],
+    'Commande d\'une école. Merci.',
+    EventTarget.demand,
+    (f) => f.selling,
+    good: true,
+    effect: 'Demande +50 %',
+    factor: 1.5,
+    duration: const Duration(minutes: 3),
+  ),
+  CamilleEvent(
+    'donateur',
+    'Donateur',
+    ['Un inconnu nous envoie de l\'argent.', 'Un don est arrivé. Sans un mot.'],
+    'Un don est arrivé. Merci.',
+    EventTarget.money,
+    (f) => f.money < f.gift,
+    good: true,
+  ),
+  CamilleEvent(
+    'promotion',
+    'Métal en promotion',
+    ['Le fournisseur brade son métal.', 'Du métal en promotion. Profites-en.'],
+    'Métal en promotion. Merci.',
+    EventTarget.metalPrice,
+    (f) => true,
+    good: true,
+    effect: 'Métal −30 %',
+    factor: 0.7,
+    duration: const Duration(minutes: 3),
+  ),
+  CamilleEvent(
+    'technicien',
+    'Technicien de passage',
+    ['Un technicien huile tes automates.', 'Un technicien est là. Il t\'évite.'],
+    'Technicien sur place. Merci.',
+    EventTarget.automates,
+    (f) => f.automates >= 5 && f.producing,
+    good: true,
+    effect: 'Automates +25 %',
+    factor: 1.25,
+    duration: const Duration(minutes: 3),
+  ),
+  CamilleEvent(
+    'video',
+    'Vidéo virale',
+    ['Un chat, un trombone. C\'est viral.', 'Ta vidéo de trombones fait un carton.'],
+    'Vidéo virale. Merci.',
+    EventTarget.demand,
+    (f) => f.level >= 10 && f.selling,
+    good: true,
+    effect: 'Demande doublée',
+    factor: 2,
+    duration: const Duration(minutes: 2),
+  ),
+  CamilleEvent(
+    'ferraille',
+    'Ferraille récupérée',
+    ['Une casse ferme. Tout est pour toi.', 'On a démonté un vieux pont. Tiens.'],
+    'Ferraille livrée. Merci.',
+    EventTarget.metal,
+    (f) => f.metalPercent < 75 && f.scrapRoom >= f.scrap,
+    good: true,
+  ),
+  CamilleEvent(
+    'metal_cher',
+    'Pénurie de métal',
+    ['Une aciérie a fermé. Désolé.', 'Les camions de métal sont bloqués.'],
+    'Livraisons de métal réduites. Merci.',
+    EventTarget.metalPrice,
+    (f) => f.level >= 8,
+    good: false,
+    effect: 'Métal +50 %',
+    factor: 1.5,
+    duration: const Duration(minutes: 3),
+  ),
+  CamilleEvent(
+    'facture',
+    'Facture d\'électricité',
+    ['La facture d\'électricité est arrivée.', 'L\'électricité n\'est pas gratuite.'],
+    'Facture d\'électricité. Merci.',
+    EventTarget.money,
+    (f) => f.level >= 8 && f.bill >= 1,
+    good: false,
+    weight: (f) => (f.automates / 15).clamp(1, 3).toDouble(),
+  ),
+  CamilleEvent(
+    'coupure',
+    'Coupure de courant',
+    ['Le courant a sauté. Pas ma faute.', 'Coupure de courant dans un atelier.'],
+    'Coupure de courant. Merci.',
+    EventTarget.automates,
+    (f) => f.automates >= 8,
+    good: false,
+    effect: 'Automates −30 %',
+    factor: 0.7,
+    duration: const Duration(minutes: 2),
+  ),
+  CamilleEvent(
+    'concurrent',
+    'Concurrent qui casse ses prix',
+    ['Un concurrent casse ses prix.', 'En face, ils soldent tout.'],
+    'Concurrent en soldes. Merci.',
+    EventTarget.competitorPrice,
+    (f) => f.level >= 8 && f.selling,
+    good: false,
+    effect: 'Prix concurrent −25 %',
+    factor: 0.75,
+    duration: const Duration(minutes: 3),
+  ),
+  CamilleEvent(
+    'attaque',
+    'Attaque de nos systèmes',
+    ['On nous attaque. Le site rame.', 'Des pirates bloquent les commandes.'],
+    'Attaque en cours. Merci.',
+    EventTarget.demand,
+    (f) => f.level >= 10 && f.selling,
+    good: false,
+    effect: 'Demande −40 %',
+    factor: 0.6,
+    duration: const Duration(minutes: 2),
+  ),
+  CamilleEvent(
+    'presse',
+    'Mauvaise presse',
+    ['Un reportage sur nous. Pas flatteur.', 'On dit du mal de nous à la radio.'],
+    'Mauvaise presse. Merci.',
+    EventTarget.demand,
+    (f) => (f.price > 1.2 * f.competitor || f.metalPercent < 50) && f.selling,
+    good: false,
+    effect: 'Demande −25 %',
+    factor: 0.75,
+    duration: const Duration(minutes: 3),
+  ),
+];
+
+/// Autour des événements : effets calculés, temps restant, carte du métal.
+class EventTexts {
+  static String money(String amount, {required bool good}) =>
+      'Argent ${good ? '+' : '−'}$amount · une seule fois';
+  static String metal(String amount) => 'Métal +$amount · une seule fois';
+  static String left(String time) => 'encore $time';
+  static const String over = 'terminé';
+  static const String running = 'en cours';
+  static String metalPrice({required bool good, required String left}) =>
+      good ? '−30 % promotion, encore $left' : '+50 % pénurie, encore $left';
+}
+
 /// Ce que l'IA écrit à Camille à chaque niveau.
 ///
 /// Le numéro du niveau s'ajoute tout seul devant la phrase. Les deux comptés
