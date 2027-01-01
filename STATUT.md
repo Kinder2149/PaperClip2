@@ -2,19 +2,18 @@
 
 ```
 STATUT DU PROJET : En production
-MISSION : Sécuriser les comptes de test — En attente de ton test
+MISSION : Conversation et progression (3.1.0) — En cours
 REPRISE
-  Fait : 2.3.0 en production sur le Play Store (dit par Kinder le 2026-12-31) ; branche Android 16 fusionnée dans main
-  Reste : Kinder change les mots de passe de test exposés, puis valide la mission. Non vérifiés : succès et classements Play Games. À savoir : le paquet construit le 2026-12-30 embarquait un .env en mode développement
-  Prochaine action : Kinder change les mots de passe de test exposés
-  Branche : main (Kinder2149/PaperClip2)
-  Date : 2026-12-31
+  Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
+  3.1.0 : étape 1 sur 7 faite et contrôlée (section 9, suivi)
+  Reste : les étapes 2 à 7 de la 3.1.0 (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
+  Prochaine action : la conversation mère lance l'étape 2, « Conversation » (section 9)
+  Branche : claude/gallant-hamilton-toegaz (Kinder2149/PaperClip2)
+  Date : 2027-01-01
 SERVICES : section 2
 IDÉES PARQUÉES :
   - Google Play Games (achievements, leaderboards) à tester en production
-  - Onboarding utilisateur (tutoriel de première utilisation)
   - Rafraîchir graphify-out/
-  - Traiter ou supprimer les fichiers morts hors lib/ (constants/game_config.dart, game_state.dart)
 ```
 
-Envoyé le 2026-12-31 20:04
+Envoyé le 2027-01-01 16:51
