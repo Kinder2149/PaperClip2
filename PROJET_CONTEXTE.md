@@ -13,11 +13,11 @@
 
 ```
 STATUT DU PROJET : En production
-MISSION : Refonte ClipFactory — En attente de ton test
+MISSION : Sécuriser les comptes de test — En attente de ton test
 REPRISE
-  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites ; première vérification finale passée, ses défauts corrigés (2 bloquants, 7 gênants, 8 mineurs ; version 3.0.0, code 20) ; seconde vérification échouée sur a32b0f7, second tour de corrections fait le 2027-01-01 (un seul chemin de démarrage et de retour au jeu, absences, message de mise à jour, choix entre deux parties, profil, défauts mineurs) ; tout est vérifié par tests automatiques, captures et parties simulées, non essayé sur téléphone
-  Reste : test interne (paquet 3.0.0 construit sur le PC fixe), validation de Kinder. Deux défauts gênants à corriger avant la production (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide)
-  Prochaine action : test interne du paquet 3.0.0 par Kinder (section 9, F6). Troisième vérification réussie et fusion dans main le 2027-01-01 (accord écrit de Kinder)
+  Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
+  Reste : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
+  Prochaine action : test interne du paquet 3.0.0 par Kinder (section 9, F6)
   Branche : main (Kinder2149/PaperClip2)
   Date : 2027-01-01
 SERVICES : section 2
