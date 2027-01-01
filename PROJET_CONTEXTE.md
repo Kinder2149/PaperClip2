@@ -264,6 +264,73 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 - Mineurs : nom d'entreprise long illisible sur l'écran de choix ; nom avec « & » refusé sans explication.
 - Paquet 3.0.0 (code 20) : construit le 2027-01-01 depuis `main` avec un `.env` de production, ainsi qu'un APK ; vérifiés : version, cible Android 16, signature. Non essayé sur téléphone. Reste F6 et F7.
 
+### Conversation et progression (3.1.0) : plan PROPOSÉ, pas encore validé par Kinder
+
+> Écrit le 2027-01-01 à partir des retours de Kinder. Maquette : `media/2027-01-01_maquette-conversation.png`. Tant que ce titre dit « PROPOSÉ », aucun code. Une étape par session neuve, dans l'ordre.
+
+**Constats mesurés (simulateur, joueur de référence, partie de 4 jours)**
+- La quantité de métal proposée change 132 fois par partie : elle suit la place disponible et retombe à 100 dès que l'argent manque. C'est la cause de la confusion.
+- Le prix du métal n'est pas aléatoire : il monte de 10 € à 50 € les 100 à mesure que la Terre se vide, mais rien ne le dit.
+- Une absence fait gagner jusqu'à 11 niveaux d'un coup ; la partie finit au niveau 42. Le temps réellement joué est d'environ 2 h 15, par passages de 5 à 10 minutes.
+- Base saine : 276 tests réussis avec Flutter 3.41.4. Avec Flutter 3.50.3, 8 tests échouent sans que le jeu soit modifié : ne pas utiliser cette version.
+
+**Décisions proposées**
+
+| N° | Sujet | Décision |
+|---|---|---|
+| D1 | Conversation | Fil du jeu entre l'IA (le joueur) et un seul humain, Camille, qui remplace « les créateurs ». Les deux derniers messages en haut des onglets (un seul sur petit écran) ; un appui ouvre tout l'historique, gardé dans la sauvegarde. Aucun champ de saisie. Les messages existants sont répartis entre les deux voix |
+| D2 | Qui parle quand | L'IA : un message par niveau, affiché sur l'écran de niveau. Camille : réactions, alertes (plus de métal, ventes coupées, paliers de métal de la Terre) et événements |
+| D3 | Silence de Camille | L'histoire figée est gardée : Camille cesse d'écrire sous 18 % de métal. Ensuite, alertes et événements arrivent en « Réponse automatique de Camille » ; le « S'il te plaît » reste son dernier vrai message |
+| D4 | Écran de niveau | Plein écran à chaque niveau : nouveauté s'il y en a une, prime, augmentations, message à Camille. Plusieurs niveaux d'un coup : un seul écran (« Niveaux 7 à 17 »), primes additionnées, messages des niveaux qui ouvrent quelque chose et du dernier. Après « Bon retour ». « Continuer » s'active après une seconde, contre les appuis involontaires. Il remplace les annonces de niveau |
+| D5 | Prime | 10 € au niveau 2, puis ×1,35 par niveau, arrondie ; 45 € au niveau 3 (premier automate, comme aujourd'hui) |
+| D6 | Augmentations | Par niveau : production +5 points et demande +10 % (déjà en place, invisibles), place pour le métal +5 points (nouveau) |
+| D7 | Métal | La quantité est choisie par le joueur (100, 1 000, 10 000, Plein) et ne change jamais seule ; le choix est gardé. « Plein » remplit la place, dans la limite de l'argent et du métal restant. Argent insuffisant : bouton grisé et « Il manque … ». Prix aux 100 et raison de sa hausse toujours affichés. Achat automatique et agent acheteur gardent leur calcul actuel |
+| D8 | Taux | Production : trombones par seconde, métal consommé par seconde, durée restante du stock, gains par seconde. Marché : fabriqués, vendus, stock et sa variation, gains, et une phrase de conseil |
+| D9 | Bonus actifs | Carte dépliable dans Production et Marché : chaque source (niveau, recherches, permanentes, agents, événement) avec sa valeur, et le temps restant quand elle est temporaire |
+| D10 | Améliorations | Seulement les recherches en euros, en trois menus déroulants avec icône : Marché, Production, Métal. Chacun affiche les recherches acquises et celles à portée. Un seul ouvert à la fois |
+| D11 | Labo | Quatrième onglet : points d'innovation, quantum, agents, formation, recherches permanentes. Ouvert au niveau 12, avec les points de l'ancien niveau 7 ajoutés à ceux du niveau 12 (25 et 15). Ouvert dès le départ pour qui a déjà recommencé ou reçu le bonus d'ancien joueur. Points et quantum n'apparaissent nulle part avant |
+| D12 | Événements | Un seul à la fois, à partir du niveau 5, toutes les 5 à 8 minutes de jeu réel, 2 à 3 minutes chacun. Le premier est un bonus ; jamais deux malus de suite ; jamais de malus qui bloque une partie. Aucun ne commence pendant une absence ; celui en cours s'y termine |
+
+**Les douze événements (D12)**
+
+| Événement | Effet | Arrive quand |
+|---|---|---|
+| Commande d'une école | demande +50 %, 3 min | niveau 5 |
+| Donateur | 2 minutes de gains, 20 € au moins | niveau 5, peu d'argent |
+| Métal en promotion | métal −30 %, 3 min | niveau 5 |
+| Technicien de passage | automates +25 %, 3 min | 5 automates |
+| Vidéo virale | demande doublée, 2 min | niveau 10 |
+| Ferraille récupérée | 10 % de la place en métal, pris sur la Terre | moins de 75 % de métal sur Terre |
+| Pénurie de métal | métal +50 %, 3 min | niveau 8 |
+| Facture d'électricité | 1 minute de gains, 10 % de l'argent au plus | niveau 8, plus probable avec beaucoup d'automates |
+| Coupure de courant | automates −30 %, 2 min | 8 automates |
+| Concurrent qui casse ses prix | prix concurrent −25 %, 3 min | niveau 8 |
+| Attaque de nos systèmes | demande −40 %, 2 min | niveau 10 |
+| Mauvaise presse | demande −25 %, 3 min | prix trop haut, ou moins de 50 % de métal sur Terre |
+
+**Décisions figées du 2026-12-31 modifiées par ce plan** : trois onglets → quatre ; agents dans Améliorations → Labo ; messages courts en haut → conversation avec historique. Tout le reste est gardé : cinq chapitres, fin, couleurs qui s'éteignent, « Produire » toujours visible, partie de 3 à 5 jours, aucun nouveau paquet.
+
+**Hors du plan** : les deux défauts de sauvegarde à plusieurs téléphones (liste « reste à faire avant la production »), Google Play Games, le regroupement des 79 services.
+
+| N° | Étape | Décisions | Niveau de modèle | Critères visibles |
+|---|---|---|---|---|
+| 1 | Métal clair et taux | D7, D8 | moyen | la quantité ne change que si le joueur la change, et reste après fermeture ; le prix aux 100 et la raison de sa hausse sont lisibles ; Production et Marché montrent tous les taux de D8 ; les chiffres affichés correspondent à ce qui se passe en une minute de jeu ; « Produire » reste visible sur petit écran |
+| 2 | Conversation | D1, D2 (Camille), D3 | fort | les derniers messages sont en haut de chaque onglet ; un appui ouvre tout l'historique, dans l'ordre ; on distingue au premier regard l'IA de Camille ; l'historique revient après fermeture et après passage par la sauvegarde en ligne ; une partie 3.0.0 s'ouvre sans perte ; aucune saisie possible ; manquer de métal déclenche un message de Camille, sans répétition ; sous 18 % de métal, seules des réponses automatiques arrivent, sauf le « S'il te plaît » |
+| 3 | Écran de niveau | D2 (IA), D4, D5, D6 | fort | chaque niveau montre son écran, sa prime réellement reçue et ses augmentations réellement appliquées ; une nuit d'absence donne un seul écran ; recharger la partie ne redonne aucune prime ; taper vite sur « Produire » ne ferme pas l'écran ; le message envoyé se retrouve dans la conversation ; chaque niveau de 2 à 45 a son propre message |
+| 4 | Améliorations et Labo | D10, D11 | fort | trois menus déroulants avec icône ; une recherche achetée met à jour les compteurs ; le Labo affiche « Niveau 12 » avec un cadenas puis s'ouvre ; aucun point ni quantum visible avant ; un joueur qui a recommencé y accède dès le départ ; tous les agents et recherches d'aujourd'hui restent accessibles |
+| 5 | Événements | D12 | fort | chaque événement arrive par un message de Camille avec effet et durée ; son effet se voit sur les taux et s'arrête à l'heure dite ; premier événement favorable ; jamais deux malus de suite ; aucun malus ne bloque une partie ; fermer puis rouvrir le jeu ne relance ni n'efface l'événement ; aucun ne commence pendant une absence |
+| 6 | Bonus actifs | D9 | moyen | acheter une recherche l'ajoute aussitôt à la liste ; un agent ou un événement y apparaît avec son temps restant puis disparaît ; les valeurs affichées, combinées, donnent le taux affiché |
+| 7 | Rythme et textes | toutes | fort | joueur de référence : fin en 3 à 5 jours, premier automate en 1 à 2 minutes, Marché dans le premier quart d'heure, Labo le premier jour ; chaque nouvelle version plus rapide que la précédente ; une partie complète jouée sans erreur ; tous les textes relus ensemble : tutoiement, ton de l'histoire, fin non dévoilée, rien de coupé sur petit écran |
+
+**Consignes de la conversation mère**
+1. Elle ne code pas : elle confie chaque étape à un sous-agent neuf, une à la fois, dans l'ordre. Niveau « fort » : Opus ; « moyen » : Sonnet.
+2. Chaque sous-agent reçoit : cette section, la maquette, son étape, ses critères, le bilan des étapes précédentes. Il lit la section 5 et la section 6, modifie l'existant avant de créer, garde tous les tests verts et ajoute ceux de son étape.
+3. Après chaque étape : un second sous-agent neuf, qui n'a pas vu le travail, contrôle chaque critère sur des captures de l'écran (360×640 et 412×915, textes normaux et agrandis). Échec : correction, puis nouveau contrôle.
+4. Étape réussie : la mère enregistre, envoie la branche, note le résultat ici et passe à la suivante sans attendre Kinder.
+5. Arrêts autorisés seulement : contradiction grave avec une décision figée ; clé, paiement ou conditions ; action irréversible ; deux échecs de suite au contrôle d'une même étape.
+6. Après l'étape 7 : vérification finale par un sous-agent neuf sur tous les critères, documentation, version 3.1.0 (code 21), bilan en langage fonctionnel (critère, réussi ou échoué) avec captures. Puis demande à Kinder de son accord écrit pour fusionner. Jamais de fusion avant.
+7. Outils : Flutter 3.41.4 (à installer), copie de `env.example` en `.env`, `flutter pub get`, `dart run build_runner build`. Ne pas enregistrer les fichiers modifiés par ces commandes. Le paquet signé se construit sur le PC fixe.
+
 ### Publication de ClipFactory : marche à suivre (écrite le 2026-12-29)
 
 **Sur le portable, sans attendre le PC fixe**
