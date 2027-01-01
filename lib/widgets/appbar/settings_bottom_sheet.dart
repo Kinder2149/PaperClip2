@@ -2,11 +2,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
+import 'package:paperclip2/constants/game_config.dart';
+import 'package:paperclip2/services/background_music.dart';
+import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/screens/welcome_screen.dart';
 import 'package:paperclip2/screens/profile_screen.dart';
 import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
 import 'package:paperclip2/services/auth/firebase_auth_service.dart';
 import 'package:paperclip2/widgets/save_button.dart';
+import 'package:paperclip2/services/app_bootstrap_controller.dart';
+import 'package:paperclip2/services/google/google_bootstrap.dart';
+import 'package:paperclip2/services/notification_manager.dart';
 
 // Bottom sheet Paramètres réutilisable pour l'interface principale
 Future<void> showSettingsBottomSheet(BuildContext context) async {
@@ -56,6 +62,8 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
                     ),
                   ),
                   const Divider(),
+                  _MusicSwitch(enterpriseName: gameState.enterpriseName),
+                  const SizedBox(height: 8),
                   Card(
                     elevation: 0,
                     color: Colors.grey[50],
@@ -76,32 +84,31 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
                           subtitle: Builder(builder: (context) {
                             final enterpriseId = gameState.enterpriseId;
                             if (enterpriseId == null || enterpriseId.isEmpty) {
-                              return const Text('Dernière sauvegarde: Jamais');
+                              return const Text('Dernière sauvegarde : Jamais');
                             }
                             return FutureBuilder(
                               future: LocalSaveGameManager.getInstance().then((mgr) => mgr.loadSave(enterpriseId)),
                               builder: (context, snapshot) {
                                 if (snapshot.connectionState == ConnectionState.waiting) {
-                                  return const Text('Dernière sauvegarde: …');
+                                  return const Text('Dernière sauvegarde : …');
                                 }
                                 final save = snapshot.data;
                                 if (save == null) {
-                                  return const Text('Dernière sauvegarde: Jamais');
+                                  return const Text('Dernière sauvegarde : Jamais');
                                 }
                                 final dt = save.lastSaveTime;
                                 final diff = DateTime.now().difference(dt);
                                 String humanized;
                                 if (diff.inSeconds < 60) {
-                                  humanized = 'il y a ${diff.inSeconds}s';
+                                  humanized = 'à l\'instant';
                                 } else if (diff.inMinutes < 60) {
-                                  humanized = 'il y a ${diff.inMinutes}m';
+                                  humanized = 'il y a ${diff.inMinutes} min';
                                 } else if (diff.inHours < 24) {
-                                  humanized = 'il y a ${diff.inHours}h';
+                                  humanized = 'il y a ${diff.inHours} h';
                                 } else {
-                                  final d = dt.toLocal();
-                                  humanized = '${d.year}-${d.month.toString().padLeft(2,'0')}-${d.day.toString().padLeft(2,'0')} ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';
+                                  humanized = 'le ${GameFormat.dateTime(dt)}';
                                 }
-                                return Text('Dernière sauvegarde: $humanized');
+                                return Text('Dernière sauvegarde : $humanized');
                               },
                             );
                           }),
@@ -132,7 +139,21 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
                     builder: (context, snapshot) {
                       final isConnected = FirebaseAuthService.instance.currentUser != null;
                       
-                      if (!isConnected) return const SizedBox.shrink();
+                      if (!isConnected) {
+                        return Card(
+                          elevation: 0,
+                          color: Colors.deepPurple[50],
+                          child: ListTile(
+                            leading: const Icon(Icons.login, color: Colors.deepPurple),
+                            title: const Text(
+                              'Se connecter avec Google',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: const Text('Pour retrouver ton entreprise sur un autre téléphone'),
+                            onTap: () => _signInWithGoogle(context),
+                          ),
+                        );
+                      }
                       
                       return Column(
                         children: [
@@ -171,14 +192,28 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
                       title: const Text('Informations'),
                       children: [
                         ListTile(
+                          leading: const Icon(Icons.business_outlined),
+                          title: const Text('Entreprise'),
+                          subtitle: Text([
+                            gameState.enterpriseName,
+                            if (gameState.enterpriseCreatedAt != null)
+                              'créée le ${GameFormat.date(gameState.enterpriseCreatedAt!)}',
+                            if (gameState.enterpriseId != null) 'ID ${gameState.enterpriseId}',
+                          ].join('\n')),
+                        ),
+                        ListTile(
                           leading: const Icon(Icons.timer_outlined),
                           title: const Text('Temps de jeu'),
-                          subtitle: Text(gameState.formattedPlayTime),
+                          subtitle: Text(GameFormat.duration(Duration(seconds: gameState.statistics.totalGameTimeSec))),
                         ),
                         ListTile(
                           leading: const Icon(Icons.stars_outlined),
                           title: const Text('Niveau'),
                           subtitle: Text('${gameState.level.level}'),
+                        ),
+                        const ListTile(
+                          leading: Icon(Icons.info),
+                          title: Text('Version ${GameConstants.APP_VERSION}'),
                         ),
                       ],
                     ),
@@ -193,7 +228,56 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
   );
 }
 
+Future<void> _signInWithGoogle(BuildContext context) async {
+  final bootstrap = context.read<AppBootstrapController>();
+  final google = context.read<GoogleServicesBundle>();
+  Navigator.pop(context);
+  try {
+    await bootstrap.requestGoogleSignIn();
+  } catch (_) {
+    NotificationManager.instance.showNotification(
+      message: 'La connexion à Google n\'a pas abouti. Réessaie.',
+      level: NotificationLevel.WARNING,
+    );
+    return;
+  }
+  try {
+    await google.identity.signIn();
+  } catch (_) {} // Facultatif : ne sert qu'à l'affichage du profil.
+  NotificationManager.instance.showNotification(
+    message: 'Connecté avec Google',
+    level: NotificationLevel.SUCCESS,
+  );
+}
+
+class _MusicSwitch extends StatefulWidget {
+  final String enterpriseName;
+
+  const _MusicSwitch({required this.enterpriseName});
+
+  @override
+  State<_MusicSwitch> createState() => _MusicSwitchState();
+}
+
+class _MusicSwitchState extends State<_MusicSwitch> {
+  @override
+  Widget build(BuildContext context) {
+    final music = context.read<BackgroundMusicService>();
+    return SwitchListTile(
+      secondary: Icon(music.isPlaying ? Icons.volume_up : Icons.volume_off),
+      title: const Text('Musique'),
+      value: music.isPlaying,
+      onChanged: (value) async {
+        await music.setPlayingState(value);
+        await music.saveGameMusicState(widget.enterpriseName, value);
+        if (mounted) setState(() {});
+      },
+    );
+  }
+}
+
 void _showNewGameConfirmation(BuildContext context) {
+  final enterpriseName = context.read<GameState>().enterpriseName;
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
@@ -204,14 +288,15 @@ void _showNewGameConfirmation(BuildContext context) {
           Text('Nouvelle partie'),
         ],
       ),
-      content: const Column(
+      content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Êtes-vous sûr de vouloir créer une nouvelle partie ?'),
-          SizedBox(height: 8),
+          const Text('Veux-tu vraiment créer une nouvelle partie ?'),
+          const SizedBox(height: 8),
           Text(
-            'La progression actuelle sera perdue s\'il n\'est pas sauvegardé.',
-            style: TextStyle(fontStyle: FontStyle.italic, color: Colors.red),
+            'Ta nouvelle entreprise remplacera « $enterpriseName ». '
+            'Rien n\'est effacé avant ta confirmation à l\'écran suivant.',
+            style: const TextStyle(fontStyle: FontStyle.italic, color: Colors.red),
           ),
         ],
       ),
@@ -225,7 +310,7 @@ void _showNewGameConfirmation(BuildContext context) {
             Navigator.pop(context); // ferme le dialogue
             Navigator.pop(context); // ferme la bottom sheet
             Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (context) => const WelcomeScreen()),
+              MaterialPageRoute(builder: (context) => const WelcomeScreen(startOver: true)),
               (route) => false,
             );
           },

@@ -3,21 +3,16 @@
 
 import 'dart:async'; // Pour StreamController, Future et TimeoutException
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'noop_shared_preferences.dart'; // Notre fallback pour SharedPreferences
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
 import 'package:paperclip2/utils/logger.dart';
 
 import 'package:paperclip2/constants/game_config.dart';
-import 'package:paperclip2/services/persistence/game_data_compat.dart';
 import 'package:paperclip2/constants/storage_keys.dart';
 // Toutes les constantes de stockage sont maintenant dans game_config.dart
 import 'package:paperclip2/models/save_metadata.dart';
 import 'package:paperclip2/models/save_game.dart';
-import 'package:paperclip2/services/save_system/save_game_manager.dart';
 import 'package:paperclip2/services/save_system/data_sanitizer.dart';
 import 'package:paperclip2/services/save_system/save_validator.dart';
 
@@ -37,13 +32,10 @@ import 'package:paperclip2/services/save_system/save_validator.dart';
 ///
 /// **Note :** Implémentation interne légitime. Ne pas supprimer.
 /// Pour les services de haut niveau, utiliser `GamePersistenceOrchestrator` ou `SaveManagerAdapter`.
-class LocalSaveGameManager implements SaveGameManager {
+class LocalSaveGameManager {
   static const String _metadataPrefix = StorageKeys.saveMetadataPrefix;
   static const String _saveDataPrefix = StorageKeys.saveDataPrefix;
   
-  // Constantes pour la persistance des sauvegardes
-  static const int _maxSaveAge = 365; // Durée maximale en jours avant archivage
-  static const int _backupExpiration = 30; // Durée en jours avant suppression des backups
   static const int _cleanupInterval = 7; // Nettoyage automatique tous les 7 jours
   static const String _lastCleanupKey = 'last_saves_cleanup_timestamp'; // Clé pour stocker la dernière date de nettoyage
   
@@ -64,7 +56,6 @@ class LocalSaveGameManager implements SaveGameManager {
   late SharedPreferences _prefs;
   
   /// Timer pour l'auto-sauvegarde
-  Timer? _autoSaveTimer;
   
   /// ID de la sauvegarde active (actuellement chargée)
   String? _activeSaveId;
@@ -101,6 +92,10 @@ class LocalSaveGameManager implements SaveGameManager {
       return _instance!;
     }
   }
+  
+  /// Comme après une fermeture complète de l'application.
+  @visibleForTesting
+  static void resetForTesting() => _instance = null;
   
   /// Initialise le gestionnaire de sauvegardes
   Future<void> _initialize() async {
@@ -147,7 +142,7 @@ class LocalSaveGameManager implements SaveGameManager {
       } catch (_) {}
       
       _logger.info('🚀 Gestionnaire de sauvegardes initialisé');
-    } catch (e, stackTrace) {
+    } catch (e) {
       _logger.error('❌ Erreur init gestionnaire | $e');
       // Déjà marqué comme initialisé au début de la méthode
     }  
@@ -169,17 +164,9 @@ class LocalSaveGameManager implements SaveGameManager {
       // Filtrer les clés avec le préfixe de métadonnées
       final metadataKeys = allKeys.where((key) => key.startsWith(_metadataPrefix)).toList();
       
-      // (logs verbeux supprimés)
-      
-      // Limiter le nombre de clés à traiter si trop nombreuses (protection contre les bugs mémoire)
-      final keysToProcess = metadataKeys.length > 50 ? metadataKeys.sublist(0, 50) : metadataKeys;
-      
-      if (keysToProcess.length < metadataKeys.length) {
-        _logger.warn('Trop de sauvegardes, traitement limité à ${keysToProcess.length} sauvegardes sur ${metadataKeys.length}');
-      }
-      
-      // Traiter chaque clé de métadonnées
-      for (final key in keysToProcess) {
+      // Toutes, sans limite : une clé ignorée ne serait jamais nettoyée, et ce
+      // pourrait être la partie elle-même.
+      for (final key in metadataKeys) {
         try {
           final String? jsonData = _prefs.getString(key);
           if (jsonData != null) {
@@ -209,17 +196,7 @@ class LocalSaveGameManager implements SaveGameManager {
       // Le cache reste vide mais l'app peut continuer
     }
   }
-  
-  @override
-  String? get activeSaveId => _activeSaveId;
-  
-  @override
-  set activeSaveId(String? id) {
-    _activeSaveId = id;
-    _logger.info('Sauvegarde active définie: $id');
-  }
-  
-  @override
+
   Future<List<SaveMetadata>> listSaves() async {
     await _ensureInitialized();
     
@@ -228,9 +205,6 @@ class LocalSaveGameManager implements SaveGameManager {
       _logPrefixes();
       
       // (logs verbeux supprimés)
-      
-      // Vérifier les clés disponibles dans SharedPreferences
-      final allKeys = _prefs.getKeys();
       
       // Si le cache est vide, le recharger
       if (_metadataCache.isEmpty) {
@@ -250,7 +224,6 @@ class LocalSaveGameManager implements SaveGameManager {
     }
   }
   
-  @override
   Future<SaveGame?> loadSave(String saveId) async {
     await _ensureInitialized();
     
@@ -322,7 +295,6 @@ class LocalSaveGameManager implements SaveGameManager {
     }
   }
 
-  @override
   Future<bool> saveGame(SaveGame save) async {
     await _ensureInitialized();
     
@@ -388,7 +360,6 @@ class LocalSaveGameManager implements SaveGameManager {
     }
   }
 
-  @override
   Future<bool> deleteSave(String saveId) async {
     await _ensureInitialized();
     
@@ -417,218 +388,6 @@ class LocalSaveGameManager implements SaveGameManager {
     }
   }
 
-  @override
-  Future<bool> exportSave(String saveId, String path) async {
-    await _ensureInitialized();
-    
-    try {
-      _logger.info('Export de la sauvegarde: $saveId');
-      
-      // Charger la sauvegarde
-      final save = await loadSave(saveId);
-      if (save == null) {
-        return false;
-      }
-      
-      // Charger les métadonnées
-      final metadata = await getSaveMetadata(saveId);
-      if (metadata == null) {
-        // Continuer sans métadonnées
-      }
-      
-      // Préparer la structure d'export
-      final Map<String, dynamic> exportData = {
-        'id': save.id,
-        'name': save.name,
-        'version': save.version,
-        'timestamp': save.lastSaveTime.toIso8601String(),
-        'exportDate': DateTime.now().toIso8601String(),
-        'gameData': save.gameData,
-        'metadata': metadata?.toJson(),
-      };
-      
-      // Enregistrer dans le fichier spécifié
-      final file = File(path);
-      await file.writeAsString(jsonEncode(exportData));
-      _logger.info('Sauvegarde exportée vers fichier: $path');
-      
-      return true;
-    } catch (e) {
-      _logger.severe('Erreur lors de l\'export de la sauvegarde $saveId: $e');
-      return false;
-    }
-  }
-
-  @override
-  Future<SaveGame?> importSave(dynamic sourceData, {String? newName, bool overwriteIfExists = false}) async {
-    await _ensureInitialized();
-    
-    try {
-      _logger.info('Import d\'une sauvegarde');
-      
-      // Traiter les différents formats de données source
-      Map<String, dynamic> importData;
-      
-      if (sourceData is String) {
-        // C'est une chaîne JSON ou un chemin de fichier
-        if (sourceData.startsWith('{') || sourceData.startsWith('[')) {
-          // C'est probablement une chaîne JSON
-          importData = jsonDecode(sourceData);
-        } else {
-          // C'est probablement un chemin de fichier
-          final file = File(sourceData);
-          if (!await file.exists()) {
-            return null;
-          }
-          final content = await file.readAsString();
-          importData = jsonDecode(content);
-        }
-      } else if (sourceData is Map<String, dynamic>) {
-        // C'est déjà un objet Map
-        importData = sourceData;
-      } else {
-        return null;
-      }
-      
-      // Valider les données importées
-      final validationResult = await SaveValidator.validate(importData);
-      if (!validationResult.isValid && validationResult.severity == ValidationSeverity.critical) {
-        _logger.severe('Validation critique échouée pour l\'import: ${validationResult.errors.join(", ")}');
-        return null;
-      }
-      
-      // Extraire l'ID et vérifier s'il existe déjà
-      String saveId = importData['id'] as String? ?? const Uuid().v4();
-      
-      final exists = await saveExists(saveId);
-      if (exists && !overwriteIfExists) {
-        // Générer un nouvel ID si une sauvegarde avec cet ID existe déjà
-        saveId = const Uuid().v4();
-      }
-      
-      // Extraire ou créer les propriétés nécessaires
-      final String saveName = newName ?? importData['name'] as String? ?? 'Sauvegarde importée';
-      final String version = importData['version'] as String? ?? '2.0';
-      final DateTime timestamp = DateTime.parse(
-        importData['timestamp'] as String? ?? DateTime.now().toIso8601String()
-      );
-      
-      // Extraire les données de jeu
-      Map<String, dynamic> gameData;
-      if (importData.containsKey('gameData') && importData['gameData'] is Map) {
-        gameData = Map<String, dynamic>.from(importData['gameData'] as Map);
-      } else {
-        // Ancienne structure où les données de jeu sont directement à la racine
-        gameData = Map<String, dynamic>.from(importData);
-        // Exclure les métadonnées qui ne font pas partie des données de jeu
-        gameData.remove('id');
-        gameData.remove('name');
-        gameData.remove('version');
-        gameData.remove('timestamp');
-        gameData.remove('exportDate');
-        gameData.remove('metadata');
-      }
-      
-      // Créer l'objet SaveGame
-      final SaveGame importedSave = SaveGame(
-        id: saveId,
-        name: saveName,
-        lastSaveTime: timestamp,
-        gameData: gameData,
-        version: version,
-      );
-      
-      // Sauvegarder la sauvegarde importée
-      final saveSuccess = await saveGame(importedSave);
-      if (!saveSuccess) {
-        _logger.severe('Échec de la sauvegarde de l\'import');
-        return null;
-      }
-      
-      // Créer les métadonnées si elles existent dans les données importées
-      SaveMetadata? metadata;
-      if (importData.containsKey('metadata') && importData['metadata'] != null) {
-        try {
-          final metadataMap = Map<String, dynamic>.from(importData['metadata'] as Map);
-          metadataMap['id'] = saveId; // S'assurer que l'ID est correct
-          metadataMap['name'] = saveName; // S'assurer que le nom est correct
-          metadata = SaveMetadata.fromJson(metadataMap);
-        } catch (e) {
-          // Continuer sans métadonnées
-        }
-      }
-      
-      // Si aucune métadonnée n'a été importée, en créer une nouvelle
-      metadata ??= SaveMetadata.createNew(
-        id: saveId,
-        name: saveName,
-      );
-      
-      // Sauvegarder les métadonnées
-      await updateSaveMetadata(saveId, metadata);
-      
-      _logger.info('Sauvegarde importée avec succès: $saveId');
-      return importedSave;
-    } catch (e) {
-      _logger.severe('Erreur lors de l\'import d\'une sauvegarde: $e');
-      return null;
-    }
-  }
-
-  @override
-  Future<SaveGame> createNewSave({
-    String? name,
-    Map<String, dynamic>? initialData,
-  }) async {
-    await _ensureInitialized();
-    
-    try {
-      _logger.info('Création d\'une nouvelle sauvegarde');
-      
-      // Générer un ID unique
-      final String id = const Uuid().v4();
-      
-      // Créer un nom par défaut si non spécifié
-      final String saveName = name ?? 'Nouveau monde ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}';
-      
-      // Créer des données de jeu initiales ou utiliser celles fournies
-      final Map<String, dynamic> gameData = initialData ?? _createDefaultGameData();
-      
-      // Créer l'objet SaveGame
-      final SaveGame newSave = SaveGame(
-        id: id,
-        name: saveName,
-        lastSaveTime: DateTime.now(),
-        gameData: gameData,
-        version: '2.0', // Version actuelle
-      );
-      
-      // Sauvegarder les données
-      final saveSuccess = await saveGame(newSave);
-      if (!saveSuccess) {
-        throw Exception('Échec de la sauvegarde des données initiales');
-      }
-      
-      // Créer et sauvegarder les métadonnées
-      final metadata = SaveMetadata.createNew(
-        id: id,
-        name: saveName,
-      );
-      
-      await updateSaveMetadata(id, metadata);
-      
-      // Désactiver comme sauvegarde active
-      _activeSaveId = id;
-      
-      _logger.info('Nouvelle sauvegarde créée avec succès: $id ($saveName)');
-      return newSave;
-    } catch (e) {
-      _logger.severe('Erreur lors de la création d\'une nouvelle sauvegarde: $e');
-      throw Exception('Impossible de créer une nouvelle sauvegarde: $e');
-    }
-  }
-
-  @override
   Future<bool> updateSaveMetadata(String saveId, SaveMetadata metadata) async {
     await _ensureInitialized();
     
@@ -658,7 +417,6 @@ class LocalSaveGameManager implements SaveGameManager {
     }
   }
 
-  @override
   Future<SaveMetadata?> getSaveMetadata(String saveId) async {
     await _ensureInitialized();
     
@@ -684,33 +442,6 @@ class LocalSaveGameManager implements SaveGameManager {
     } catch (e) {
       _logger.warning('Erreur lors de la récupération des métadonnées pour $saveId: $e');
       return null;
-    }
-  }
-
-  @override
-  Future<void> enableAutoSave({
-    required Duration interval,
-    required String saveId,
-  }) async {
-    await _ensureInitialized();
-
-    await disableAutoSave();
-
-    _logger.warning(
-      "LocalSaveGameManager.enableAutoSave() est désactivé (Option A). "
-      "L'auto-save périodique est exclusivement géré par AutoSaveService. "
-      "Appel ignoré pour saveId=\"$saveId\", interval=${interval.inSeconds}s.",
-    );
-
-    _activeSaveId = saveId;
-  }
-
-  @override
-  Future<void> disableAutoSave() async {
-    if (_autoSaveTimer != null) {
-      _logger.info('Désactivation de l\'auto-sauvegarde');
-      _autoSaveTimer!.cancel();
-      _autoSaveTimer = null;
     }
   }
 
@@ -763,116 +494,12 @@ class LocalSaveGameManager implements SaveGameManager {
     }
   }
 
-  /// Obtient le chemin complet vers le fichier de sauvegarde pour l'ID spécifié
-  /// 
-  /// Cette méthode est utilisée pour accéder aux fichiers de sauvegarde sur le disque,
-  /// en complément du stockage dans SharedPreferences
-  Future<String> _getSaveFilePath(String saveId) async {
-    final directory = await getApplicationDocumentsDirectory();
-    // Assurons-nous que le dossier 'saves' existe
-    final saveDir = Directory('${directory.path}/saves');
-    if (!await saveDir.exists()) {
-      await saveDir.create(recursive: true);
-    }
-    return '${directory.path}/saves/$saveId.save';
-  }
-
-  @override
-  Future<bool> saveExists(String saveId) async {
-    await _ensureInitialized();
-    final saveFile = await _getSaveFilePath(saveId);
-    final file = File(saveFile);
-    return file.exists();
-  }
-
   // Cette méthode a été consolidée avec l'implémentation plus haut dans le fichier pour éviter la duplication
-
-  @override
-  Future<SaveGame?> duplicateSave(String sourceId, {String? newName}) async {
-    await _ensureInitialized();
-    
-    try {
-      _logger.info('Duplication de la sauvegarde $sourceId');
-      
-      // Charger la sauvegarde source
-      final source = await loadSave(sourceId);
-      if (source == null) {
-        _logger.warning('Sauvegarde source non trouvée: $sourceId');
-        return null;
-      }
-      
-      // Générer un nouvel ID
-      final String newId = const Uuid().v4();
-      
-      // Créer un nom pour la copie
-      final String duplicateName = newName ?? '${source.name} (Copie)';
-      
-      // Créer une nouvelle sauvegarde avec les mêmes données
-      final SaveGame duplicate = SaveGame(
-        id: newId,
-        name: duplicateName,
-        lastSaveTime: DateTime.now(), // Horodatage actuel pour la copie
-        gameData: Map<String, dynamic>.from(source.gameData), // Copie profonde
-        version: source.version,
-      );
-      
-      // Sauvegarder la copie
-      final saveSuccess = await saveGame(duplicate);
-      if (!saveSuccess) {
-        _logger.warning('Échec de la sauvegarde de la copie');
-        return null;
-      }
-      
-      _logger.info('Sauvegarde dupliquée avec succès: $sourceId -> $newId');
-      return duplicate;
-    } catch (e) {
-      _logger.severe('Erreur lors de la duplication de la sauvegarde $sourceId: $e');
-      return null;
-    }
-  }
 
   /// S'assure que le gestionnaire est initialisé avant d'effectuer des opérations
   Future<void> _ensureInitialized() async {
     if (!_initialized) {
       await _initialize();
-    }
-  }
-
-  /// Effectue une auto-sauvegarde pour la sauvegarde active
-  Future<void> _performAutoSave() async {
-    if (_activeSaveId == null) {
-      _logger.warning('Auto-sauvegarde annulée: aucune sauvegarde active');
-      return;
-    }
-    
-    try {
-      _logger.fine('Exécution de l\'auto-sauvegarde pour ${_activeSaveId}');
-      
-      // Charger la sauvegarde active
-      final save = await loadSave(_activeSaveId!);
-      if (save == null) {
-        _logger.warning('Auto-sauvegarde impossible: sauvegarde active ${_activeSaveId} non trouvée');
-        return;
-      }
-      
-      // Mettre à jour l'horodatage
-      final updatedSave = SaveGame(
-        id: save.id,
-        name: save.name,
-        lastSaveTime: DateTime.now(),
-        gameData: save.gameData,
-        version: save.version,
-      );
-      
-      // Sauvegarder
-      final success = await saveGame(updatedSave);
-      if (success) {
-        _logger.fine('Auto-sauvegarde réussie pour ${_activeSaveId}');
-      } else {
-        _logger.warning('Échec de l\'auto-sauvegarde pour ${_activeSaveId}');
-      }
-    } catch (e) {
-      _logger.warning('Erreur lors de l\'auto-sauvegarde: $e');
     }
   }
 
@@ -983,63 +610,6 @@ class LocalSaveGameManager implements SaveGameManager {
     return displayData;
   }
 
-  /// Crée des données de jeu par défaut pour une nouvelle partie
-  Map<String, dynamic> _createDefaultGameData() {
-    return {
-      'playerManager': {
-        'money': 0.0,
-        'metal': 100.0,
-        'paperclips': 0.0,
-        'autoClipperCount': 0,
-        'megaClipperCount': 0,
-        'sellPrice': 0.25,
-        'upgrades': {},
-      },
-      'marketManager': {
-        'marketMetalStock': 1000.0,
-        'reputation': 1.0,
-        'dynamics': {},
-      },
-      'levelSystem': {
-        'experience': 0.0,
-        'level': 1,
-        'currentPath': 0,
-        'xpMultiplier': 1.0,
-      },
-    };
-  }
-  
-  /// Compresse des données à l'aide de GZip
-  String compressData(String data) {
-    final List<int> encoded = utf8.encode(data);
-    final List<int> compressed = gzip.encode(encoded);
-    return base64Encode(compressed);
-  }
-  
-  /// Décompresse des données précédemment compressées avec GZip
-  String decompressData(String compressed) {
-    final List<int> decoded = base64Decode(compressed);
-    final List<int> decompressed = gzip.decode(decoded);
-    return utf8.decode(decompressed);
-  }
-  
-  /// Validation rapide d'une sauvegarde (vérification de l'intégrité)
-  Future<bool> quickValidate(String saveId) async {
-    try {
-      final metadata = await getSaveMetadata(saveId);
-      if (metadata == null) {
-        return false;
-      }
-      
-      final saveKey = _saveDataPrefix + saveId;
-      final saveExists = _prefs.containsKey(saveKey);
-      return saveExists;
-    } catch (e) {
-      _logger.warning('Erreur lors de la validation rapide de la sauvegarde $saveId: $e');
-      return false;
-    }
-  }
-  
   /// Vérifie si un nettoyage périodique est nécessaire et l'exécute si c'est le cas
   Future<void> _checkAndRunPeriodicCleanup() async {
     try {
@@ -1203,92 +773,7 @@ class LocalSaveGameManager implements SaveGameManager {
       return report;
     }
   }
-  
-  /// Force l'exécution immédiate du nettoyage des sauvegardes orphelines
-  /// Cette méthode peut être appelée manuellement, par exemple depuis un écran de paramètres
-  Future<Map<String, dynamic>> forceCleanupOrphanedSaves() async {
-    final result = await cleanupOrphanedSaves();
-    await _prefs.setString(_lastCleanupKey, DateTime.now().toIso8601String());
-    return result;
-  }
-  
-  /// Force le rechargement du cache des métadonnées
-  /// Cette méthode est utilisée par SaveManagerAdapter pour s'assurer d'avoir les données les plus récentes
-  Future<void> reloadMetadataCache() async {
-    await _loadMetadataCache(forceReload: true);
-  }
-  
-  /// REFACTORING: Méthodes backup intégrées (précédemment dans SaveManagerAdapter)
-  
-  /// Crée une sauvegarde de secours pour un GameState donné
-  Future<bool> createBackup(dynamic gameState) async {
-    try {
-      final currentTime = DateTime.now();
-      
-      // Récupérer enterpriseId depuis GameState
-      final baseKey = gameState.enterpriseId;
-      if (baseKey == null || baseKey.isEmpty) {
-        if (kDebugMode) {
-          _logger.warn('[BACKUP] createBackup: enterpriseId manquant');
-        }
-        return false;
-      }
-      
-      final backupName = '$baseKey${GameConstants.BACKUP_DELIMITER}${currentTime.millisecondsSinceEpoch}';
-      
-      // Créer snapshot depuis GameState
-      final rawSnapshot = gameState.toSnapshot();
-      final Map<String, dynamic> meta = Map<String, dynamic>.from(rawSnapshot.metadata);
-      final String nowIso = currentTime.toIso8601String();
-      
-      // Normaliser metadata
-      final createdAtRaw = meta['createdAt'];
-      if (createdAtRaw is! String || DateTime.tryParse(createdAtRaw) == null) {
-        final savedAt = meta['savedAt'];
-        meta['createdAt'] = (savedAt is String && DateTime.tryParse(savedAt) != null) ? savedAt : nowIso;
-      }
-      meta['lastModified'] = nowIso;
-      if (meta['version'] is! int) {
-        meta['version'] = GameConstants.CURRENT_SAVE_FORMAT_VERSION;
-      }
-      
-      // Créer GameSnapshot avec import dynamique pour éviter dépendance circulaire
-      final snapshotJson = {
-        'metadata': meta,
-        'core': rawSnapshot.core,
-        'market': rawSnapshot.market,
-        'production': rawSnapshot.production,
-        'stats': rawSnapshot.stats,
-      };
-      
-      final gameData = {
-        'gameSnapshot': snapshotJson,
-      };
-      
-      final saveGame = SaveGame(
-        name: backupName,
-        lastSaveTime: currentTime,
-        gameData: gameData,
-        version: GameConstants.VERSION,
-      );
-      
-      final mgr = await LocalSaveGameManager.getInstance();
-      final success = await mgr.saveGame(saveGame);
-      
-      if (success) {
-        // Appliquer rétention après création
-        await applyBackupRetention(enterpriseId: baseKey);
-      }
-      
-      return success;
-    } catch (e) {
-      if (kDebugMode) {
-        _logger.error('[BACKUP] createBackup: ERREUR: $e');
-      }
-      return false;
-    }
-  }
-  
+
   /// Liste les backups pour un enterpriseId donné
   Future<List<SaveMetadata>> listBackupsForEnterprise(String enterpriseId) async {
     final all = await listSaves();
@@ -1333,70 +818,6 @@ class LocalSaveGameManager implements SaveGameManager {
     
     return deleted;
   }
-  
-  /// Restaure une sauvegarde depuis un backup
-  Future<bool> restoreFromBackup(String backupName, dynamic gameState) async {
-    try {
-      // Résoudre backupName → backupId
-      final allMetadatas = await listSaves();
-      final matchingBackup = allMetadatas.where((m) => m.name == backupName).toList();
-      if (matchingBackup.isEmpty) {
-        if (kDebugMode) {
-          _logger.warn('[BACKUP] restoreFromBackup: backup introuvable: $backupName');
-        }
-        return false;
-      }
-      
-      matchingBackup.sort((a, b) => b.lastModified.compareTo(a.lastModified));
-      final backupMeta = matchingBackup.first;
-      final backupId = backupMeta.id;
-      
-      // Charger backup
-      final backupSave = await loadSave(backupId);
-      if (backupSave == null) {
-        if (kDebugMode) {
-          _logger.warn('[BACKUP] restoreFromBackup: échec chargement backup: $backupId');
-        }
-        return false;
-      }
-      
-      final extractedGameData = backupSave.gameData;
-      
-      // Vérifier enterpriseId cible
-      final targetId = gameState.enterpriseId;
-      if (targetId == null || targetId.isEmpty) {
-        if (kDebugMode) {
-          _logger.warn('[BACKUP] restoreFromBackup: enterpriseId cible manquant');
-        }
-        return false;
-      }
-      
-      final targetMeta = await getSaveMetadata(targetId);
-      if (targetMeta == null) {
-        if (kDebugMode) {
-          _logger.warn('[BACKUP] restoreFromBackup: cible introuvable: $targetId');
-        }
-        return false;
-      }
-      
-      // Construire sauvegarde restaurée
-      final newSave = SaveGame(
-        id: targetId,
-        name: targetMeta.name,
-        lastSaveTime: DateTime.now(),
-        gameData: extractedGameData,
-        version: backupMeta.version,
-        isRestored: true,
-      );
-      
-      return await saveGame(newSave);
-    } catch (e) {
-      if (kDebugMode) {
-        _logger.error('[BACKUP] restoreFromBackup: ERREUR: $e');
-      }
-      return false;
-    }
-  }
-  
+
   // Cette méthode a été déplacée plus haut dans le fichier pour éviter la duplication
 }

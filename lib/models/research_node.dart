@@ -33,14 +33,6 @@ class ResearchEffect {
     'params': params,
   };
   
-  factory ResearchEffect.fromJson(Map<String, dynamic> json) {
-    return ResearchEffect(
-      type: ResearchEffectType.values.firstWhere(
-        (e) => e.toString() == json['type']
-      ),
-      params: Map<String, dynamic>.from(json['params']),
-    );
-  }
 }
 
 /// Nœud de recherche dans l'arbre
@@ -99,25 +91,4 @@ class ResearchNode {
     'researchedAt': researchedAt?.toIso8601String(),
   };
   
-  factory ResearchNode.fromJson(Map<String, dynamic> json) {
-    return ResearchNode(
-      id: json['id'],
-      name: json['name'],
-      description: json['description'],
-      category: ResearchCategory.values.firstWhere(
-        (e) => e.toString() == json['category']
-      ),
-      innovationPointsCost: json['innovationPointsCost'],
-      quantumCost: json['quantumCost'] ?? 0,
-      moneyCost: json['moneyCost'] ?? 0,
-      prerequisites: List<String>.from(json['prerequisites'] ?? []),
-      exclusiveWith: List<String>.from(json['exclusiveWith'] ?? []),
-      effect: ResearchEffect.fromJson(json['effect']),
-      isUnlocked: json['isUnlocked'] ?? false,
-      isResearched: json['isResearched'] ?? false,
-      researchedAt: json['researchedAt'] != null
-          ? DateTime.parse(json['researchedAt'])
-          : null,
-    );
-  }
 }

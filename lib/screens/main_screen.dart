@@ -2,56 +2,30 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter/services.dart';
 
-// Import de notre nouvelle AppBar
-import '../widgets/appbar/game_appbar.dart';
-import 'package:paperclip2/widgets/layout/app_scaffold.dart';
-
-// Imports des modèles
 import 'package:paperclip2/models/game_state.dart';
-import 'package:paperclip2/constants/game_config.dart'; // Importé depuis constants au lieu de models
+import 'package:paperclip2/constants/game_config.dart';
+import 'package:paperclip2/widgets/layout/app_scaffold.dart';
 import '../models/event_system.dart';
-import '../models/progression_system.dart';
-import '../models/statistics_manager.dart';
-import '../models/level_system.dart';
-
-import '../services/notification_manager.dart';
-import '../services/progression/progression_rules_service.dart';
-import '../services/upgrades/upgrade_effects_calculator.dart';
-import '../services/persistence/game_persistence_orchestrator.dart';
-import '../services/save_system/local_save_game_manager.dart';
-import '../services/auth/firebase_auth_service.dart';
-
-// Imports des services
+import '../services/theme_service.dart';
 import '../services/background_music.dart';
+import '../services/notification_manager.dart';
+import '../services/offline_progress_service.dart' show OfflineProgressResult;
 import 'package:paperclip2/services/runtime/runtime_actions.dart';
-
-// Imports des widgets
 import '../widgets/indicators/notification_widgets.dart';
-import '../widgets/save_button.dart';
-import 'package:games_services/games_services.dart';
-import 'package:paperclip2/services/google/google_bootstrap.dart';
-import 'package:paperclip2/services/google/identity/google_identity_service.dart';
-import 'package:paperclip2/services/google/identity/identity_status.dart';
-import 'package:paperclip2/widgets/appbar/settings_bottom_sheet.dart';
 import '../widgets/dialogs/offline_progress_dialog.dart';
+import '../widgets/dialogs/old_game_dialog.dart';
 import '../services/game_runtime_coordinator.dart';
+import '../theme/game_tone.dart';
+import '../widgets/story/story_card.dart';
+import 'ending_screen.dart';
 
-// Imports des écrans encore utilisés
-import 'event_log_screen.dart';
-import 'welcome_screen.dart';
-import 'new_metal_production_screen.dart';
-
-// Imports des panneaux
-import 'panels/dashboard_panel.dart';
 import 'panels/production_panel.dart';
 import 'panels/market_panel.dart';
 import 'panels/research_panel.dart';
 import 'panels/agents_panel.dart';
 import 'panels/progression_panel.dart';
 import 'panels/statistics_panel.dart';
-import 'panels/settings_panel.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({Key? key}) : super(key: key);
@@ -62,49 +36,31 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _selectedIndex = 0;
-  late final PageController _pageController;
-  late final List<Widget> _panels;
   BackgroundMusicService? _backgroundMusicService;
+  /// Messages à montrer, l'un après l'autre.
+  final ValueNotifier<List<GameNotification>> _messages = ValueNotifier(const []);
+  bool _endingOpen = false;
+
+  /// Bilans d'absence encore à montrer.
+  final List<OfflineProgressResult> _absences = [];
+  bool _welcoming = false;
+  late final GameRuntimeCoordinator _runtime = context.read<GameRuntimeCoordinator>();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    NotificationManager.instance.gameScreen = _showMessage;
     
     // Configurer le callback pour afficher la notification offline
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       
-      try {
-        final coordinator = context.read<GameRuntimeCoordinator>();
-        coordinator.setOfflineProgressCallback((result) {
-          // Seuil minimum: 60 secondes d'absence
-          if (result.absenceDuration.inSeconds >= 60) {
-            if (!mounted) return;
-            OfflineProgressDialog.show(context, result);
-          }
-        });
-      } catch (_) {}
-      
+      _runtime.setOfflineProgressCallback((result) {
+        if (mounted) setState(() => _absences.add(result));
+      });
       context.read<RuntimeActions>().startSession();
     });
-    
-    // Initialiser PageController
-    _pageController = PageController(initialPage: _selectedIndex);
-    
-    // Liste des 8 panneaux
-    _panels = [
-      const DashboardPanel(),
-      const ProductionPanel(),
-      const MarketPanel(),
-      const ResearchPanel(),
-      const AgentsPanel(),
-      const ProgressionPanel(),
-      const StatisticsPanel(),
-      const SettingsPanel(),
-    ];
-    // Retirer PlaceholderLockedScreen de la liste initiale
-    _initializeGame();
     _playBackgroundMusic();
   }
 
@@ -114,28 +70,48 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _backgroundMusicService ??= context.read<BackgroundMusicService>();
   }
 
-  Future<void> _initializeGame() async {
-    final gameState = context.read<GameState>();
-    await Future.delayed(Duration.zero);
-    
-    // Activer la musique par défaut
-    await _playBackgroundMusic();
+  /// Accueille le joueur, un message après l'autre : la mise à jour, puis
+  /// « Bon retour ». Ceux de l'IA attendent que tout soit fermé.
+  void _welcomeWhenDue() {
+    if (_welcoming) return;
+    _welcoming = true;
+    final game = context.read<GameState>()..isStoryHidden = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      while (true) {
+        if (!mounted) break;
+        if (!(ModalRoute.of(context)?.isCurrent ?? true)) break;
+        if (game.oldGameToAnnounce != null) {
+          // Fermé sans le joueur : il reste à lire.
+          if (!await OldGameDialog.open(context)) break;
+        } else if (_absences.isNotEmpty) {
+          await OfflineProgressDialog.show(context, _absences.removeAt(0));
+        } else {
+          break;
+        }
+      }
+      game.isStoryHidden = false;
+      _welcoming = false;
+      if (mounted) setState(() {});
+    });
+  }
+
+  bool _showMessage(GameNotification message) {
+    // Une autre page est ouverte par-dessus : le message s'affiche là-bas.
+    if (!mounted || !(ModalRoute.of(context)?.secondaryAnimation?.isDismissed ?? true)) {
+      return false;
+    }
+    if (_messages.value.every((m) => m.message != message.message)) {
+      _messages.value = [..._messages.value, message];
+    }
+    return true;
   }
 
   Future<void> _playBackgroundMusic() async {
     final backgroundMusicService = context.read<BackgroundMusicService>();
+    final enterpriseName = context.read<GameState>().enterpriseName;
     await backgroundMusicService.initialize();
-    await backgroundMusicService.play();
-  }
-
-  Future<void> _toggleMusic() async {
-    final backgroundMusicService = context.read<BackgroundMusicService>();
-    if (backgroundMusicService.isPlaying) {
-      await backgroundMusicService.pause();
-    } else {
-      await backgroundMusicService.play();
-    }
-    setState(() {});
+    // Coupée par le joueur, elle le reste.
+    if (mounted) await backgroundMusicService.loadGameMusicState(enterpriseName);
   }
 
   @override
@@ -147,1119 +123,249 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _backgroundMusicService?.dispose();
-    _pageController.dispose();
+    _runtime.setOfflineProgressCallback(null);
+    final manager = NotificationManager.instance;
+    if (manager.gameScreen == _showMessage) manager.gameScreen = null;
+    _messages.dispose();
+    // Mise en pause seulement : le lecteur resservira en revenant dans le jeu.
+    _backgroundMusicService?.pause();
     super.dispose();
   }
 
-  String _formatTimePlayed(int seconds) {
-    int hours = seconds ~/ 3600;
-    int minutes = (seconds % 3600) ~/ 60;
-    int remainingSeconds = seconds % 60;
-    return '${hours}h ${minutes}m ${remainingSeconds}s';
-  }
-
-  Widget _buildPageView() {
-    return PageView(
-      controller: _pageController,
-      onPageChanged: (index) {
-        setState(() {
-          _selectedIndex = index;
-        });
-      },
-      children: _panels,
+  void _openProgression() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const _ProgressionScreen()),
     );
   }
 
-  List<NavigationDestination> _buildNavigationDestinations() {
-    return [
-      const NavigationDestination(
-        icon: Icon(Icons.dashboard_outlined),
-        selectedIcon: Icon(Icons.dashboard),
-        label: 'Dashboard',
+  /// Ouvre la scène de fin d'elle-même, une fois, quand rien d'autre n'est ouvert.
+  void _openEndingWhenDue() {
+    if (_endingOpen) return;
+    _endingOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) await EndingScreen.open(context);
+      _endingOpen = false;
+    });
+  }
+
+  void _openTab(int index, _Locks locks) {
+    if (index == 1 && !locks.market) {
+      _announceLock('Le Marché s\'ouvre au niveau ${GameConstants.MARKET_UNLOCK_LEVEL}.');
+    } else if (index == 2 && !locks.upgrades) {
+      _announceLock('Les Améliorations s\'ouvrent au niveau ${GameConstants.UPGRADES_UNLOCK_LEVEL}.');
+    } else {
+      setState(() => _selectedIndex = index);
+    }
+  }
+
+  void _announceLock(String message) {
+    // Réponse à un appui : devant les messages en attente, à la place de la précédente.
+    _messages.value = [
+      GameNotification(
+        message: message,
+        level: NotificationLevel.INFO,
+        duration: const Duration(seconds: 3),
       ),
-      const NavigationDestination(
-        icon: Icon(Icons.factory_outlined),
-        selectedIcon: Icon(Icons.factory),
-        label: 'Production',
-      ),
-      const NavigationDestination(
-        icon: Icon(Icons.shopping_cart_outlined),
-        selectedIcon: Icon(Icons.shopping_cart),
-        label: 'Marché',
-      ),
-      const NavigationDestination(
-        icon: Icon(Icons.upgrade_outlined),
-        selectedIcon: Icon(Icons.upgrade),
-        label: 'Recherche',
-      ),
-      const NavigationDestination(
-        icon: Icon(Icons.smart_toy_outlined),
-        selectedIcon: Icon(Icons.smart_toy),
-        label: 'Agents',
-      ),
-      const NavigationDestination(
-        icon: Icon(Icons.trending_up_outlined),
-        selectedIcon: Icon(Icons.trending_up),
-        label: 'Progression',
-      ),
-      const NavigationDestination(
-        icon: Icon(Icons.bar_chart_outlined),
-        selectedIcon: Icon(Icons.bar_chart),
-        label: 'Statistiques',
-      ),
-      const NavigationDestination(
-        icon: Icon(Icons.settings_outlined),
-        selectedIcon: Icon(Icons.settings),
-        label: 'Paramètres',
-      ),
+      ..._messages.value.where((m) => m.message != message),
     ];
   }
 
-  void _showLevelInfoDialog(BuildContext context, LevelSystem levelSystem) {
-    showDialog(
-      context: context,
-      builder: (context) =>
-          AlertDialog(
-            title: Text('Niveau ${levelSystem.level}'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildTab(int index) {
+    switch (index) {
+      case 1:
+        return const MarketPanel();
+      case 2:
+        return const _UpgradesTab();
+      default:
+        return const ProductionPanel();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Pas de Consumer<GameState> ici : chaque zone s'abonne à ce qu'elle affiche.
+    final locks = context.select<GameState, _Locks>(
+      (g) => (market: g.isMarketUnlocked, upgrades: g.isUpgradesUnlocked),
+    );
+    final open = [true, locks.market, locks.upgrades];
+    // Onglet refermé par un recommencement : on reste sur Production ensuite.
+    if (!open[_selectedIndex]) _selectedIndex = 0;
+    final index = _selectedIndex;
+    final mood = context.select<GameState, int>((g) => g.storyMood);
+    final endingDue = context.select<GameState, bool>((g) => g.isEndingDue);
+    final oldGameDue = context.select<GameState, bool>((g) => g.oldGameToAnnounce != null);
+    if (ModalRoute.isCurrentOf(context) ?? true) {
+      if (oldGameDue || _absences.isNotEmpty) {
+        _welcomeWhenDue();
+      } else if (endingDue && !_welcoming) {
+        _openEndingWhenDue();
+      }
+    }
+
+    return AnimatedTheme(
+      duration: const Duration(seconds: 2),
+      data: ThemeService().getGameTheme(GameTone.forMood(mood)),
+      // Builder : les réglages ouverts depuis la barre héritent du thème.
+      // Messager à part : un message resté d'un autre écran ne couvre pas le jeu.
+      child: ScaffoldMessenger(
+        child: Builder(builder: (context) {
+          return AppScaffold(
+            onBadgePressed: _openProgression,
+            body: Column(
               children: [
-                Text('XP: ${levelSystem.experience}/${levelSystem
-                    .experienceForNextLevel}'),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: LinearProgressIndicator(
-                    value: levelSystem.experienceProgress,
-                    backgroundColor: Colors.grey[200],
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                        Colors.green),
-                    minHeight: 10,
+                const StoryCard(),
+                Expanded(
+                  // Les annonces passent sous le message de l'IA, sans le couvrir.
+                  child: Stack(
+                    children: [
+                      _buildTab(index),
+                      // Sous les sous-onglets des Améliorations.
+                      _Announcements(_messages, top: index == 2 ? 58 : 10),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text('Multiplicateur: x${levelSystem.productionMultiplier
-                    .toStringAsFixed(1)}'),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Fermer'),
-              ),
-            ],
-          ),
-    );
-  }
-
-  String _getLastSaveTimeText(GameState gameState) {
-    final lastSave = gameState.lastSaveTime;
-    if (lastSave == null) return 'Jamais';
-
-    final now = DateTime.now();
-    final difference = now.difference(lastSave);
-
-    if (difference.inMinutes < 1) {
-      return 'À l\'instant';
-    } else if (difference.inHours < 1) {
-      return 'Il y a ${difference.inMinutes} min';
-    } else if (difference.inDays < 1) {
-      return 'Il y a ${difference.inHours}h';
-    }
-    return '${lastSave.day}/${lastSave.month} ${lastSave.hour}:${lastSave.minute}';
-  }
-
-  // Formatteur indépendant pour un DateTime (utilisé par FutureBuilder)
-  String _formatRelativeSaveTime(DateTime lastSave) {
-    final now = DateTime.now();
-    final difference = now.difference(lastSave);
-    if (difference.inMinutes < 1) return 'À l\'instant';
-    if (difference.inHours < 1) return 'Il y a ${difference.inMinutes} min';
-    if (difference.inDays < 1) return 'Il y a ${difference.inHours}h';
-    return '${lastSave.day}/${lastSave.month} ${lastSave.hour}:${lastSave.minute}';
-  }
-
-  void _showStatistics(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          constraints: const BoxConstraints(maxHeight: 600),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Statistiques',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const Divider(),
-              Expanded(
-                child: Selector<GameState, StatisticsManager>(
-                  selector: (context, gameState) => gameState.statistics,
-                  builder: (context, statistics, _) {
-                    return AnimatedBuilder(
-                      animation: statistics,
-                      builder: (context, child) {
-                        final stats = statistics.getAllStats();
-                        return SingleChildScrollView(
-                          child: Column(
-                            children: [
-                              _buildStatSection('Production', stats['production']!),
-                              const SizedBox(height: 16),
-                              _buildStatSection('Économie', stats['economy']!),
-                              const SizedBox(height: 16),
-                              _buildStatSection('Progression', stats['progression']!),
-                            ],
-                          ),
-                        );
-                      },
-                    );
-                  },
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: (i) => _openTab(i, locks),
+              destinations: [
+                const NavigationDestination(
+                  icon: Icon(Icons.factory),
+                  label: 'Production',
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatSection(String title, Map<String, dynamic> stats) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.deepPurple,
-              ),
-            ),
-            const Divider(),
-            ...stats.entries.map((entry) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(entry.key),
-                  Text(
-                    entry.value.toString(),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-            )),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showAboutInfo(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.info_outline),
-            const SizedBox(width: 8),
-            const Text('À propos'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Version ${GameConstants.VERSION}'),
-            const SizedBox(height: 8),
-            const Text('Un jeu incrémental de production de trombones.'),
-            const SizedBox(height: 16),
-            const Text('Fonctionnalités:'),
-            const Text('• Production de trombones'),
-            const Text('• Gestion du marché'),
-            const Text('• Système d\'améliorations'),
-            const Text('• Événements dynamiques'),
-            const SizedBox(height: 16),
-            const Text('Développé avec ❤️ par Kinder2149'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Fermer'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Consumer<GameState>(
-      builder: (context, gameState, child) {
-        final backgroundMusicService = context.watch<BackgroundMusicService>();
-
-        final appBar = PreferredSize(
-          preferredSize: const Size.fromHeight(kToolbarHeight),
-          child: GameAppBar(
-            selectedIndex: _selectedIndex,
-            onSettingsPressed: () => showSettingsBottomSheet(context),
-          ),
-        );
-
-        if (gameState.isInCrisisMode) {
-          return AppScaffold(
-            appBarSelectedIndex: _selectedIndex,
-            body: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              transitionBuilder: (Widget child, Animation<double> animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0.0, 0.1),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                );
-              },
-              child: gameState.crisisTransitionComplete
-                  ? Stack(
-                      children: [
-                        gameState.showingCrisisView
-                            ? const NewMetalProductionScreen()
-                            : _buildPageView(),
-                        Positioned(
-                          top: 16,
-                          right: 16,
-                          child: Card(
-                            color: Colors.red.withOpacity(0.9),
-                            child: const Padding(
-                              padding: EdgeInsets.all(8.0),
-                              child: Text(
-                                'Mode Crise Actif',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  : const NewMetalProductionScreen(),
-            ),
-            bottomNavigationBar: gameState.crisisTransitionComplete
-                ? SafeArea(
-                    child: NavigationBar(
-                      height: 52,
-                      labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-                      selectedIndex: _selectedIndex,
-                      onDestinationSelected: (index) {
-                        setState(() => _selectedIndex = index);
-                        _pageController.animateToPage(
-                          index,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                        );
-                      },
-                      destinations: _buildNavigationDestinations(),
-                    ),
-                  )
-                : null,
-            floatingActionButton: FloatingActionButton(
-              onPressed: () => gameState.toggleCrisisInterface(),
-              backgroundColor: gameState.crisisTransitionComplete
-                  ? Colors.deepPurple
-                  : Colors.blue,
-              child: Icon(
-                gameState.showingCrisisView
-                    ? Icons.shopping_cart
-                    : Icons.factory,
-                color: Colors.white,
-              ),
+                _destination(Icons.shopping_cart, 'Marché', locks.market,
+                    GameConstants.MARKET_UNLOCK_LEVEL),
+                _destination(Icons.upgrade, 'Améliorations', locks.upgrades,
+                    GameConstants.UPGRADES_UNLOCK_LEVEL),
+              ],
             ),
           );
-        }
-
-        return AppScaffold(
-          appBarSelectedIndex: _selectedIndex,
-          body: Stack(
-            children: [
-              _buildPageView(),
-              Consumer<EventManager>(
-                builder: (context, eventManager, _) {
-                  final notification = eventManager.notificationStream.value;
-                  if (notification == null) return const SizedBox.shrink();
-                  return AnimatedNotificationOverlay(
-                    event: notification,
-                    onDismiss: () {
-                      eventManager.notificationStream.value = null;
-                    },
-                  );
-                },
-              ),
-            ],
-          ),
-          bottomNavigationBar: SafeArea(
-            child: Container(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  NavigationBar(
-                    height: 52,
-                    labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-                    selectedIndex: _selectedIndex,
-                    onDestinationSelected: (index) {
-                      setState(() => _selectedIndex = index);
-                      _pageController.animateToPage(
-                        index,
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeInOut,
-                      );
-                    },
-                    destinations: _buildNavigationDestinations(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  String _getTitleForIndex(int index) {
-    switch (index) {
-      case 0:
-        return 'Production';
-      case 1:
-        return 'Marché';
-      case 2:
-        return 'Améliorations';
-      default:
-        return 'PaperClip Game';
-    }
-  }
-
-  Widget _buildLevelIndicator(LevelSystem levelSystem) {
-    return GestureDetector(
-      onTap: () => _showLevelInfoDialog(context, levelSystem),
-      child: Container(
-        width: 60,
-        height: 40,
-        decoration: BoxDecoration(
-          color: Colors.deepPurple.shade800,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            SizedBox(
-              width: 32,
-              height: 32,
-              child: CircularProgressIndicator(
-                value: levelSystem.experienceProgress,
-                backgroundColor: Colors.grey[700],
-                valueColor: const AlwaysStoppedAnimation<Color>(Colors.green),
-                strokeWidth: 3,
-              ),
-            ),
-            Text(
-              '${levelSystem.level}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
+        }),
       ),
     );
   }
 
-  Widget _buildNotificationButton() {
-    return ValueListenableBuilder<int>(
-      valueListenable: EventManager.instance.unreadCount,
-      builder: (context, unreadCount, child) {
-        return Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.notifications, color: Colors.white),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => const EventLogScreen()),
-                );
-              },
-            ),
-            if (unreadCount > 0)
-              Positioned(
-                right: 5,
-                top: 5,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  constraints: const BoxConstraints(
-                    minWidth: 16,
-                    minHeight: 16,
-                  ),
-                  child: Text(
-                    unreadCount.toString(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
+  NavigationDestination _destination(IconData icon, String label, bool open, int level) {
+    return NavigationDestination(
+      icon: Icon(open ? icon : Icons.lock_outline),
+      label: open ? label : 'Niveau $level',
+      tooltip: open ? label : '$label : niveau $level',
     );
   }
-
-  void _showSettingsMenu(BuildContext context) {
-    final gameState = context.read<GameState>();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        minChildSize: 0.3,
-        maxChildSize: 0.9,
-        expand: false,
-        builder: (context, scrollController) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(
-                top: Radius.circular(20)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Barre de glissement
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-
-              // Contenu scrollable
-              Expanded(
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  children: [
-                    // En-tête
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
-                        children: const [
-                          Icon(Icons.settings, size: 24),
-                          SizedBox(width: 8),
-                          Text(
-                            'Paramètres',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const Divider(),
-
-                    // Section Sauvegardes (en premier)
-                    Card(
-                      elevation: 0,
-                      color: Colors.grey[50],
-                      child: ExpansionTile(
-                        leading: const Icon(Icons.save_outlined),
-                        title: const Text('Sauvegardes'),
-                        initiallyExpanded: true,
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.add_circle_outline),
-                            title: const Text('Nouvelle partie'),
-                            onTap: () => _showNewGameConfirmation(context),
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
-                            leading: const Icon(Icons.save),
-                            title: const Text('Sauvegarder'),
-                            subtitle: Builder(builder: (context) {
-                              final enterpriseId = gameState.enterpriseId;
-                              if (enterpriseId == null || enterpriseId.isEmpty) {
-                                return const Text('Dernière sauvegarde: Jamais');
-                              }
-                              return FutureBuilder(
-                                future: LocalSaveGameManager.getInstance().then((mgr) => mgr.loadSave(enterpriseId)),
-                                builder: (context, snapshot) {
-                                  if (snapshot.connectionState == ConnectionState.waiting) {
-                                    return const Text('Dernière sauvegarde: …');
-                                  }
-                                  final save = snapshot.data;
-                                  if (save == null) {
-                                    return const Text('Dernière sauvegarde: Jamais');
-                                  }
-                                  final text = _formatRelativeSaveTime(save.lastSaveTime);
-                                  return Text('Dernière sauvegarde: $text');
-                                },
-                              );
-                            }),
-                            onTap: () {
-                              Navigator.pop(context);
-                              SaveButton.saveGame(context);
-                            },
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
-                            leading: const Icon(Icons.home),
-                            title: const Text('Retour au menu principal'),
-                            onTap: () {
-                              Navigator.pop(context);
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(
-                                  builder: (context) => const WelcomeScreen(),
-                                ),
-                                (route) => false,
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    const SizedBox(height: 8),
-
-                    // Section Informations (inclut Statistiques et Version)
-                    Card(
-                      elevation: 0,
-                      color: Colors.grey[50],
-                      child: ExpansionTile(
-                        leading: const Icon(Icons.info_outline),
-                        title: const Text('Informations'),
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.timer_outlined),
-                            title: const Text('Temps de jeu'),
-                            subtitle: Text(gameState.formattedPlayTime),
-                          ),
-                          ListTile(
-                            leading: const Icon(Icons.stars_outlined),
-                            title: const Text('Niveau'),
-                            subtitle: Text('${gameState.level.level}'),
-                          ),
-                          ListTile(
-                            leading: const Icon(Icons.inventory_2_outlined),
-                            title: const Text('Trombones produits'),
-                            subtitle: Row(
-                              children: [
-                                Text('${gameState.totalPaperclipsProduced} / ${GameConstants.GLOBAL_PROGRESS_TARGET.toStringAsFixed(0)}'),
-                                const SizedBox(width: 8),
-                                _buildProgressIndicator(context, gameState),
-                              ],
-                            ),
-                            onTap: () => _showProgressDetails(context, gameState),
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
-                            leading: const Icon(Icons.analytics),
-                            title: const Text('Statistiques'),
-                            subtitle: const Text('Voir les statistiques détaillées'),
-                            onTap: () => _showStatistics(context),
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
-                            leading: const Icon(Icons.info),
-                            title: Text('Version ${GameConstants.VERSION}'),
-                            onTap: () => _showAboutInfo(context),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    // Section Audio
-                    Card(
-                      elevation: 0,
-                      color: Colors.grey[50],
-                      child: Consumer<BackgroundMusicService>(
-                        builder: (context, musicService, _) =>
-                            SwitchListTile(
-                              secondary: Icon(
-                                musicService.isPlaying
-                                    ? Icons.volume_up
-                                    : Icons.volume_off,
-                              ),
-                              title: const Text('Musique'),
-                              value: musicService.isPlaying,
-                              onChanged: (value) => _toggleMusic(),
-                            ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    // Compte & Classements
-                    Card(
-                      elevation: 0,
-                      color: Colors.grey[50],
-                      child: ExpansionTile(
-                        leading: const Icon(Icons.account_circle_outlined),
-                        title: const Text('Compte & Classements'),
-                        children: [
-                          Consumer<GoogleIdentityService>(
-                            builder: (context, identity, _) {
-                              final isSignedIn = identity.status == IdentityStatus.signedIn;
-                              final displayName = (identity.displayName ?? '').trim();
-                              final avatarUrl = identity.avatarUrl;
-                              return Column(
-                                children: [
-                                  ListTile(
-                                    leading: const Icon(Icons.account_circle),
-                                    title: Text(isSignedIn
-                                        ? (displayName.isNotEmpty ? displayName : 'Connecté à Google Play Games')
-                                        : 'Se connecter à Google Play Games'),
-                                    trailing: (avatarUrl != null && avatarUrl.startsWith('http'))
-                                        ? CircleAvatar(radius: 14, backgroundImage: NetworkImage(avatarUrl))
-                                        : null,
-                                    onTap: () async {
-                                      try {
-                                        if (!isSignedIn) {
-                                          await identity.signIn();
-                                          if (context.mounted) {
-                                            NotificationManager.instance.showNotification(
-                                              message: 'Connexion Google réussie',
-                                              level: NotificationLevel.SUCCESS,
-                                            );
-                                          }
-                                        } else {
-                                          await identity.signOut();
-                                          if (context.mounted) {
-                                            NotificationManager.instance.showNotification(
-                                              message: 'Déconnexion Google effectuée',
-                                              level: NotificationLevel.INFO,
-                                            );
-                                          }
-                                        }
-                                      } catch (e) {
-                                        if (context.mounted) {
-                                          NotificationManager.instance.showNotification(
-                                            message: 'Erreur Google: $e',
-                                            level: NotificationLevel.ERROR,
-                                          );
-                                        }
-                                      }
-                                    },
-                                  ),
-                                  const Divider(height: 1),
-                                  ListTile(
-                                    leading: const Icon(Icons.emoji_events_outlined),
-                                    title: const Text('Réussites'),
-                                    subtitle: const Text('Afficher les succès Google Play Games'),
-                                    onTap: () async {
-                                      Navigator.pop(context);
-                                      try {
-                                        await Achievements.showAchievements();
-                                      } catch (e) {
-                                        if (context.mounted) {
-                                          NotificationManager.instance.showNotification(
-                                            message: 'Affichage réussites impossible: $e',
-                                            level: NotificationLevel.ERROR,
-                                          );
-                                        }
-                                      }
-                                    },
-                                  ),
-                                  const Divider(height: 1),
-                                  ListTile(
-                                    leading: const Icon(Icons.leaderboard_outlined),
-                                    title: const Text('Classements'),
-                                    subtitle: const Text('Afficher les classements Google Play Games'),
-                                    onTap: () async {
-                                      Navigator.pop(context);
-                                      try {
-                                        await Leaderboards.showLeaderboards();
-                                      } catch (e) {
-                                        if (context.mounted) {
-                                          NotificationManager.instance.showNotification(
-                                            message: 'Affichage classements impossible: $e',
-                                            level: NotificationLevel.ERROR,
-                                          );
-                                        }
-                                      }
-                                    },
-                                  ),
-                                  const Divider(height: 1),
-                                  ListTile(
-                                    leading: const Icon(Icons.sync),
-                                    title: const Text('Synchroniser maintenant'),
-                                    subtitle: const Text('Forcer l’envoi des succès et scores'),
-                                    onTap: () async {
-                                      Navigator.pop(context);
-                                      try {
-                                        await context.read<GoogleServicesBundle>().achievements.tryFlush();
-                                        await context.read<GoogleServicesBundle>().leaderboards.tryFlush();
-                                        if (context.mounted) {
-                                          NotificationManager.instance.showNotification(
-                                            message: 'Synchronisation lancée',
-                                            level: NotificationLevel.INFO,
-                                          );
-                                        }
-                                      } catch (e) {
-                                        if (context.mounted) {
-                                          NotificationManager.instance.showNotification(
-                                            message: 'Erreur de synchronisation: $e',
-                                            level: NotificationLevel.ERROR,
-                                          );
-                                        }
-                                      }
-                                    },
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Section Cloud (CORRECTION AUTH-CLOUD-FIABILISATION: cloud automatique si Firebase connecté)
-                    Card(
-                      elevation: 0,
-                      color: Colors.grey[50],
-                      child: Builder(
-                        builder: (context) {
-                          // Cloud automatiquement actif si Firebase connecté
-                          final firebaseUser = FirebaseAuthService.instance.currentUser;
-                          final isSignedIn = firebaseUser != null;
-                          
-                          return Column(
-                            children: [
-                              // Indicateur statut cloud (non modifiable - automatique)
-                              ListTile(
-                                leading: Icon(isSignedIn ? Icons.cloud : Icons.cloud_off),
-                                title: const Text('Cloud'),
-                                subtitle: Text(isSignedIn 
-                                  ? 'Synchronisation automatique active' 
-                                  : 'Connectez-vous pour activer le cloud'),
-                                trailing: isSignedIn ? const Icon(Icons.check_circle, color: Colors.green) : null,
-                              ),
-                              const Divider(height: 1),
-                              // Bouton sync manuelle
-                              ListTile(
-                                leading: const Icon(Icons.cloud_upload_outlined),
-                                title: const Text('Synchroniser maintenant'),
-                                subtitle: const Text('Forcer l\'envoi des sauvegardes locales vers le cloud'),
-                                enabled: isSignedIn,
-                                onTap: isSignedIn
-                                    ? () async {
-                                        try {
-                                          final enterpriseId = context.read<GameState>().enterpriseId;
-                                          if (enterpriseId == null || enterpriseId.isEmpty) {
-                                            NotificationManager.instance.showNotification(
-                                              message: 'Aucune entreprise active à synchroniser',
-                                              level: NotificationLevel.INFO,
-                                            );
-                                            return;
-                                          }
-                                          final uid = FirebaseAuthService.instance.currentUser?.uid;
-                                          if (uid == null || uid.isEmpty) {
-                                            throw Exception('UID Firebase manquant - authentification requise');
-                                          }
-                                          await GamePersistenceOrchestrator.instance.pushCloudFromSaveId(enterpriseId: enterpriseId, uid: uid);
-                                          if (context.mounted) {
-                                            NotificationManager.instance.showNotification(
-                                              message: '✅ Monde synchronisé avec le cloud',
-                                              level: NotificationLevel.SUCCESS,
-                                            );
-                                          }
-                                        } catch (e) {
-                                          if (context.mounted) {
-                                            final errorMsg = e.toString().contains('PLAYER_ID_REQUIRED')
-                                                ? '⚠️ Connexion requise pour synchroniser avec le cloud'
-                                                : e.toString().contains('NOT_AUTHENTICATED')
-                                                ? '⚠️ Veuillez vous connecter pour activer le cloud'
-                                                : '❌ Échec synchronisation: ${e.toString().split(':').last.trim()}';
-                                            NotificationManager.instance.showNotification(
-                                              message: errorMsg,
-                                              level: NotificationLevel.ERROR,
-                                            );
-                                          }
-                                        }
-                                      }
-                                    : null,
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-
-                    // Section À propos (sans bouton Version, déplacé dans Informations)
-                    Card(
-                      elevation: 0,
-                      color: Colors.grey[50],
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment
-                                  .start,
-                              children: [
-                                Text('${GameConstants.APP_NAME}'),
-                                const SizedBox(height: 8),
-                                const Text(
-                                    'Un jeu de gestion incrémentale de production de trombones.'),
-                                const SizedBox(height: 8),
-                                const Text(
-                                    'Développé avec ❤️ par Kinder2149'),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Méthode pour afficher la confirmation de nouvelle partie
-  void _showNewGameConfirmation(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.warning),
-            SizedBox(width: 8),
-            Text('Nouvelle partie'),
-          ],
-        ),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Êtes-vous sûr de vouloir créer une nouvelle partie ?'),
-            SizedBox(height: 8),
-            Text('La progression actuelle sera perdue s\'il n\'est pas sauvegardé.',
-                 style: TextStyle(fontStyle: FontStyle.italic, color: Colors.red)),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context); // Fermer le dialogue
-              Navigator.pop(context); // Fermer les paramètres
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(
-                  builder: (context) => const WelcomeScreen(),
-                ),
-                (route) => false,
-              );
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Nouvelle partie'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Méthode pour la gestion de la sauvegarde
-  // Construit l'indicateur de progression pour la vue dans les paramètres
-  Widget _buildProgressIndicator(BuildContext context, GameState gameState) {
-    // Calcul du progrès global
-    final double progressValue = _calculateGlobalProgress(gameState);
-    
-    return Container(
-      width: 28,
-      height: 28,
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? Colors.blue.shade900
-            : Colors.blue.shade700,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black26,
-            blurRadius: 1,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(
-              value: progressValue,
-              backgroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.grey[800]
-                  : Colors.grey[300],
-              valueColor: AlwaysStoppedAnimation<Color>(
-                _getProgressColor(progressValue, Theme.of(context).brightness)
-              ),
-              strokeWidth: 2,
-            ),
-          ),
-          Text(
-            '${(progressValue * 100).toInt()}%',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 8,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Calcul de la progression globale du jeu
-  double _calculateGlobalProgress(GameState gameState) {
-    // Version simple: basée sur le nombre de trombones produits par rapport à un objectif
-    double maxPaperclips = GameConstants.GLOBAL_PROGRESS_TARGET;
-    double currentPaperclips = gameState.statistics.totalPaperclipsProduced.toDouble();
-    
-    // Limiter à 1.0 (100%)
-    return (currentPaperclips / maxPaperclips).clamp(0.0, 1.0);
-  }
-
-  // Couleurs selon le pourcentage de progression
-  Color _getProgressColor(double progress, Brightness brightness) {
-    if (progress < 0.3) {
-      return brightness == Brightness.dark ? Colors.redAccent : Colors.red;
-    } else if (progress < 0.6) {
-      return brightness == Brightness.dark ? Colors.amberAccent : Colors.amber;
-    } else {
-      return brightness == Brightness.dark ? Colors.greenAccent : Colors.green;
-    }
-  }
-
-  // Affichage des détails de progression
-  void _showProgressDetails(BuildContext context, GameState gameState) {
-    final progress = _calculateGlobalProgress(gameState);
-    
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.insights),
-            SizedBox(width: 8),
-            Text('Progression Globale'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Progression: ${(progress * 100).toInt()}%'),
-            const SizedBox(height: 8),
-            Text(
-              'Trombones produits: ${gameState.statistics.totalPaperclipsProduced} / ${GameConstants.GLOBAL_PROGRESS_TARGET.toStringAsFixed(0)}'
-            ),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: progress,
-              backgroundColor: Colors.grey[200],
-              valueColor: AlwaysStoppedAnimation<Color>(
-                _getProgressColor(progress, Theme.of(context).brightness)
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Continuez à produire des trombones pour progresser dans le jeu!',
-              style: TextStyle(fontStyle: FontStyle.italic),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Fermer'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Méthode _handleSave supprimée car remplacée par SaveButton.saveGame
 }
 
-class PlaceholderLockedScreen extends StatelessWidget {
-  const PlaceholderLockedScreen({Key? key}) : super(key: key);
+typedef _Locks = ({bool market, bool upgrades});
+
+/// Annonces du jeu, une seule à la fois : les événements, puis les messages.
+class _Announcements extends StatelessWidget {
+  final ValueNotifier<List<GameNotification>> messages;
+  final double top;
+
+  const _Announcements(this.messages, {required this.top});
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    final events = context.read<EventManager>().notificationStream;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([events, messages]),
+        builder: (context, _) {
+          final event = events.value;
+          final message = messages.value.firstOrNull;
+          if (event == null && message == null) return const SizedBox.shrink();
+          // La clé donne à chaque annonce son propre bandeau, ouvert de zéro.
+          return Stack(
+            children: [
+              if (event != null)
+                AnimatedNotificationOverlay(
+                  key: ValueKey(event.id),
+                  event: event,
+                  top: top,
+                  onDismiss: () {
+                    if (events.value == event) events.value = null;
+                  },
+                )
+              else
+                AnimatedNotificationOverlay(
+                  key: ObjectKey(message),
+                  event: _asEvent(message!),
+                  top: top,
+                  duration: message.duration,
+                  onDismiss: () =>
+                      messages.value = messages.value.where((m) => m != message).toList(),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Première ligne en titre, le reste en dessous.
+  static NotificationEvent _asEvent(GameNotification message) {
+    final lines = message.message.split('\n');
+    final (priority, icon) = switch (message.level) {
+      NotificationLevel.ERROR => (NotificationPriority.CRITICAL, Icons.error_outline),
+      NotificationLevel.WARNING => (NotificationPriority.HIGH, Icons.warning_amber),
+      NotificationLevel.SUCCESS => (NotificationPriority.MEDIUM, Icons.check_circle_outline),
+      NotificationLevel.INFO => (NotificationPriority.MEDIUM, Icons.info_outline),
+    };
+    return NotificationEvent(
+      title: lines.first,
+      description: lines.skip(1).join(' '),
+      icon: icon,
+      priority: priority,
+      type: EventType.INFO,
+    );
+  }
+}
+
+/// Recherches et agents.
+class _UpgradesTab extends StatelessWidget {
+  const _UpgradesTab();
+
+  @override
+  Widget build(BuildContext context) {
+    return const DefaultTabController(
+      length: 2,
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.lock, size: 64, color: Colors.grey),
-          SizedBox(height: 16),
-          Text(
-            'Débloqué au niveau 7',
-            style: TextStyle(fontSize: 18),
-          ),
+          TabBar(tabs: [Tab(text: 'Recherche'), Tab(text: 'Agents')]),
+          Expanded(child: TabBarView(children: [ResearchPanel(), AgentsPanel()])),
         ],
+      ),
+    );
+  }
+}
+
+/// Ouvert en touchant le badge de niveau.
+class _ProgressionScreen extends StatelessWidget {
+  const _ProgressionScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final mood = context.select<GameState, int>((g) => g.storyMood);
+    return Theme(
+      // La barre suit l'histoire ; les pages de chiffres restent claires.
+      data: ThemeService().getGameTheme(GameTone.forMood(mood)).copyWith(
+            scaffoldBackgroundColor: GameTone.bright.background,
+          ),
+      child: DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Mon parcours'),
+            bottom: const TabBar(
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white70,
+              indicatorColor: Colors.white,
+              tabs: [Tab(text: 'Progression'), Tab(text: 'Statistiques')],
+            ),
+          ),
+          body: const TabBarView(children: [ProgressionPanel(), StatisticsPanel()]),
+        ),
       ),
     );
   }

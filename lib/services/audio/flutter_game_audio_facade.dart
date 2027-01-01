@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:paperclip2/services/audio/game_audio_port.dart';
 import 'package:paperclip2/services/background_music.dart';
 
@@ -12,9 +14,8 @@ class FlutterGameAudioFacade implements GameAudioPort {
   }
 
   @override
-  Future<void> setBgmEnabled(bool enabled) async {
-    await _backgroundMusicService.setPlayingState(enabled);
-  }
+  void setInBackground(bool inBackground) =>
+      unawaited(_backgroundMusicService.setInBackground(inBackground));
 
   @override
   Future<void> playSfx(String cue) async {
@@ -23,10 +24,4 @@ class FlutterGameAudioFacade implements GameAudioPort {
     return;
   }
 
-  @override
-  Future<void> setVolume(double volume) async {
-    // Pas d'API de volume exposée par BackgroundMusicService actuellement.
-    // No-op permissif.
-    return;
-  }
 }

@@ -1,6 +1,4 @@
 import 'package:paperclip2/constants/game_config.dart';
-import 'package:paperclip2/models/save_game.dart';
-import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
 
 import 'game_persistence_service.dart';
 import 'game_snapshot.dart';
@@ -14,102 +12,13 @@ class LocalGamePersistenceService implements GamePersistenceService {
   /// Clé utilisée dans le gameData pour stocker le snapshot sérialisé.
   static const String snapshotKey = 'gameSnapshot';
 
-  // CHANTIER-01: Version 3 pour entreprise unique
-  static const int _latestSupportedSchemaVersion = 3;
+  /// À partir de cette version, la partie vient du nouveau jeu (refonte
+  /// ClipFactory). Les versions publiées avant refusent de la charger.
+  static const int newGameSchemaVersion = 4;
+
+  static const int _latestSupportedSchemaVersion = newGameSchemaVersion;
 
   const LocalGamePersistenceService();
-
-  @override
-  Future<void> saveSnapshot(GameSnapshot snapshot, {required String slotId}) async {
-    // S'assurer que le système de sauvegarde est prêt
-    final mgr = await LocalSaveGameManager.getInstance();
-
-    SaveGame? existing;
-    try {
-      // ID-first: slotId correspond à l'identifiant technique (enterpriseId)
-      existing = await mgr.loadSave(slotId);
-    } catch (_) {
-      // Si la sauvegarde n'existe pas encore, on en créera une nouvelle.
-      existing = null;
-    }
-
-    final now = DateTime.now();
-    Map<String, dynamic> gameData = existing?.gameData ?? <String, dynamic>{};
-
-    // Enforcer l'intégrité minimale des métadonnées Monde dans le snapshot
-    final normalizedSnapshot = _ensureWorldMetadata(snapshot, slotId: slotId, now: now);
-
-    // Injecter / remplacer le snapshot
-    gameData[snapshotKey] = normalizedSnapshot.toJson();
-
-    final saveGame = SaveGame(
-      // ID-first strict: l'identifiant persistant doit être l'enterpriseId (slotId)
-      id: existing?.id ?? slotId,
-      name: existing?.name ?? slotId,
-      gameData: gameData,
-      lastSaveTime: now,
-      version: existing?.version,
-    );
-
-    await mgr.saveGame(saveGame);
-  }
-
-  /// Variante ID-first: sauvegarder un snapshot pour une entreprise identifiée par `enterpriseId`.
-  Future<void> saveSnapshotById(GameSnapshot snapshot, {required String enterpriseId}) async {
-    await saveSnapshot(snapshot, slotId: enterpriseId);
-  }
-
-
-  @override
-  Future<GameSnapshot?> loadSnapshot({required String slotId}) async {
-    final mgr = await LocalSaveGameManager.getInstance();
-
-    SaveGame? saveGame;
-    try {
-      // ID-first: resolver par identifiant unique
-      saveGame = await mgr.loadSave(slotId);
-    } catch (_) {
-      // Aucune sauvegarde disponible pour ce slot
-      return null;
-    }
-
-    final data = saveGame?.gameData;
-    if (data == null) {
-      return null;
-    }
-    if (!data.containsKey(snapshotKey)) {
-      return null;
-    }
-
-    final raw = data[snapshotKey];
-    if (raw is Map) {
-      final snap = GameSnapshot.fromJson(Map<String, dynamic>.from(raw));
-      // À la lecture locale, garantir également la présence de l'enterpriseId si absent
-      // sans altérer le stockage tant qu'aucune sauvegarde n'est faite.
-      try {
-        return _ensureWorldMetadata(snap, slotId: slotId, now: DateTime.now());
-      } catch (_) {
-        return snap;
-      }
-    }
-    if (raw is String) {
-      final snap = GameSnapshot.fromJsonString(raw);
-      try {
-        return _ensureWorldMetadata(snap, slotId: slotId, now: DateTime.now());
-      } catch (_) {
-        return snap;
-      }
-    }
-
-    // Format inattendu
-    return null;
-  }
-
-  /// Variante ID-first: charger un snapshot pour une entreprise identifiée par `enterpriseId`.
-  Future<GameSnapshot?> loadSnapshotById({required String enterpriseId}) async {
-    return loadSnapshot(slotId: enterpriseId);
-  }
-
 
   @override
   Future<GameSnapshot> migrateSnapshot(GameSnapshot snapshot) async {
@@ -168,24 +77,4 @@ class LocalGamePersistenceService implements GamePersistenceService {
     );
   }
 
-
-  /// Normalise les métadonnées minimales dans le snapshot (createdAt, updatedAt, gameVersion).
-  GameSnapshot _ensureWorldMetadata(GameSnapshot snapshot, {required String slotId, required DateTime now}) {
-    final md = Map<String, dynamic>.from(snapshot.metadata);
-
-    // createdAt immuable: si absent, créer maintenant
-    md['createdAt'] ??= now.toIso8601String();
-    // updatedAt = now (monotone non décroissant, garanti par flux d'écriture atomique)
-    md['updatedAt'] = now.toIso8601String();
-    // gameVersion par défaut
-    md['gameVersion'] ??= GameConstants.VERSION;
-
-    return GameSnapshot(
-      metadata: md,
-      core: snapshot.core,
-      market: snapshot.market,
-      production: snapshot.production,
-      stats: snapshot.stats,
-    );
-  }
 }

@@ -1,60 +1,56 @@
 import 'package:flutter/widgets.dart';
 
-import 'package:paperclip2/models/game_state.dart';
-
-typedef AppLifecycleNowProvider = DateTime Function();
-typedef AppLifecycleSavePort = Future<void> Function({required String reason});
-typedef AppLifecycleResumePort = void Function();
-
+/// Ce que fait le joueur avec l'application, d'après les états d'Android.
+///
+/// Selon les versions, un départ donne « inactive, paused » ou « inactive,
+/// hidden, paused », et un retour repasse par « hidden, inactive » avant
+/// « resumed ». Un volet ouvert ou un appel donne seulement « inactive ».
 class AppLifecycleHandler with WidgetsBindingObserver {
-  GameState? _gameState;
-  AppLifecycleSavePort _onLifecycleSave;
-  AppLifecycleResumePort _onLifecycleResume;
-  final AppLifecycleNowProvider _now;
+  Future<void> Function({required String reason}) _onSave;
+  VoidCallback _onLeave = () {};
+  VoidCallback _onReturn = () {};
+  bool _isAway = false;
+  bool _hasFocus = true;
 
-  AppLifecycleHandler({
-    AppLifecycleSavePort? onLifecycleSave,
-    AppLifecycleNowProvider? now,
-    AppLifecycleResumePort? onLifecycleResume,
-  })  : _onLifecycleSave = onLifecycleSave ?? (({required String reason}) async {}),
-        _now = now ?? DateTime.now,
-        _onLifecycleResume = onLifecycleResume ?? (() {});
+  AppLifecycleHandler({Future<void> Function({required String reason})? onLifecycleSave})
+      : _onSave = onLifecycleSave ?? (({required String reason}) async {});
 
-  void setOnLifecycleResume(AppLifecycleResumePort cb) {
-    _onLifecycleResume = cb;
-  }
+  /// L'application n'est plus à l'écran, jusqu'au vrai retour.
+  bool get isAway => _isAway;
 
-  void setOnLifecycleSave(AppLifecycleSavePort cb) {
-    // Permet au Coordinator de gérer la persistance et les métadonnées runtime
-    // sans coupler cette classe au domaine.
-    _onLifecycleSave = cb;
-  }
+  /// Rien ne cache l'application, même en partie.
+  bool get hasFocus => _hasFocus;
 
-  void register(GameState gameState) {
-    _gameState = gameState;
+  /// [onSave] : simple perte de focus, le jeu continue.
+  void register({
+    required Future<void> Function({required String reason}) onSave,
+    required VoidCallback onLeave,
+    required VoidCallback onReturn,
+  }) {
+    _onSave = onSave;
+    _onLeave = onLeave;
+    _onReturn = onReturn;
+    unregister();
     WidgetsBinding.instance.addObserver(this);
   }
 
-  void unregister() {
-    WidgetsBinding.instance.removeObserver(this);
-    _gameState = null;
-  }
+  void unregister() => WidgetsBinding.instance.removeObserver(this);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final gameState = _gameState;
-    if (gameState == null || gameState.enterpriseName == null) {
-      return;
-    }
-
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
-      _onLifecycleSave(reason: 'app_lifecycle_${state.name}');
-      return;
-    }
-
-    if (state == AppLifecycleState.resumed) {
-      _onLifecycleResume();
-      return;
+    _hasFocus = state == AppLifecycleState.resumed;
+    switch (state) {
+      case AppLifecycleState.inactive:
+        if (!_isAway) _onSave(reason: 'app_lifecycle_inactive');
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        if (_isAway) return;
+        _isAway = true;
+        _onLeave();
+      case AppLifecycleState.resumed:
+        _isAway = false;
+        _onReturn();
     }
   }
 }

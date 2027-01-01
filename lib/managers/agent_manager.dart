@@ -1,12 +1,12 @@
 // lib/managers/agent_manager.dart
 
 import 'package:flutter/foundation.dart';
+import 'package:paperclip2/constants/game_config.dart';
+import 'package:paperclip2/services/runtime/clock.dart';
 import '../models/agent.dart';
+import '../models/research_node.dart';
 import '../managers/rare_resources_manager.dart';
 import '../managers/research_manager.dart';
-import '../managers/player_manager.dart';
-import '../managers/market_manager.dart';
-import '../managers/resource_manager.dart';
 import '../agents/production_optimizer_agent.dart';
 import '../agents/market_analyst_agent.dart';
 import '../agents/metal_buyer_agent.dart';
@@ -21,9 +21,7 @@ import '../agents/base_agent_executor.dart';
 class AgentManager extends ChangeNotifier {
   final RareResourcesManager _rareResourcesManager;
   final ResearchManager _researchManager;
-  final PlayerManager _playerManager;
-  final MarketManager _marketManager;
-  final ResourceManager _resourceManager;
+  final Clock _clock;
   
   // Tous les agents disponibles
   final Map<String, Agent> _agents = {};
@@ -31,16 +29,15 @@ class AgentManager extends ChangeNotifier {
   // Exécuteurs d'actions agents
   late final Map<String, BaseAgentExecutor> _executors;
   
-  // Nombre maximum de slots actifs (2 de base, extensible à 4)
-  int _maxSlots = 2;
+  // Deux agents en même temps, plus un par recherche « Équipe élargie »
+  static const int _baseSlots = 2;
+  int _maxSlots = _baseSlots;
   
   AgentManager(
     this._rareResourcesManager,
-    this._researchManager,
-    this._playerManager,
-    this._marketManager,
-    this._resourceManager,
-  ) {
+    this._researchManager, {
+    Clock? clock,
+  }) : _clock = clock ?? SystemClock() {
     _initializeAgents();
     _initializeExecutors();
     _researchManager.addListener(syncWithResearch);
@@ -61,47 +58,47 @@ class AgentManager extends ChangeNotifier {
   void _initializeAgents() {
     _agents['production_optimizer'] = Agent(
       id: 'production_optimizer',
-      name: 'Production Optimizer',
-      description: '+25% vitesse autoclippers pendant 1h',
+      name: 'Agent de production',
+      description: 'Les automates vont 25 % plus vite',
       type: AgentType.PRODUCTION,
-      activationCost: 5,
+      activationCost: GameConstants.AGENT_COST_QUANTUM,
       actionIntervalMinutes: 0, // Bonus passif continu
     );
     
     _agents['market_analyst'] = Agent(
       id: 'market_analyst',
-      name: 'Market Analyst',
-      description: 'Ajuste prix automatiquement selon demande',
+      name: 'Agent de marché',
+      description: 'Ajuste le prix de vente toutes les 5 minutes',
       type: AgentType.MARKET,
-      activationCost: 5,
-      actionIntervalMinutes: 5,
+      activationCost: GameConstants.AGENT_COST_QUANTUM,
+      actionIntervalMinutes: GameConstants.AGENT_MARKET_INTERVAL,
     );
     
     _agents['metal_buyer'] = Agent(
       id: 'metal_buyer',
-      name: 'Metal Buyer',
-      description: 'Achète métal quand stock bas',
+      name: 'Agent acheteur',
+      description: 'Toutes les 10 minutes, refait le plein de métal si le stock est bas',
       type: AgentType.RESOURCE,
-      activationCost: 5,
-      actionIntervalMinutes: 10,
+      activationCost: GameConstants.AGENT_COST_QUANTUM,
+      actionIntervalMinutes: GameConstants.AGENT_METAL_INTERVAL,
     );
     
     _agents['innovation_researcher'] = Agent(
       id: 'innovation_researcher',
-      name: 'Innovation Researcher',
-      description: '+1 PI toutes les 10 min',
+      name: 'Agent d\'innovation',
+      description: '+1 point d\'innovation par heure',
       type: AgentType.INNOVATION,
-      activationCost: 5,
-      actionIntervalMinutes: 10,
+      activationCost: GameConstants.AGENT_COST_QUANTUM,
+      actionIntervalMinutes: GameConstants.AGENT_INNOVATION_INTERVAL,
     );
     
     _agents['quantum_researcher'] = Agent(
       id: 'quantum_researcher',
-      name: 'Quantum Researcher',
-      description: '+1 Quantum toutes les 15 min',
+      name: 'Agent quantique',
+      description: '+1 quantum par heure',
       type: AgentType.INNOVATION,
-      activationCost: 5,
-      actionIntervalMinutes: 15,
+      activationCost: GameConstants.AGENT_COST_QUANTUM,
+      actionIntervalMinutes: GameConstants.AGENT_QUANTUM_INTERVAL,
     );
   }
   
@@ -147,28 +144,10 @@ class AgentManager extends ChangeNotifier {
     }
     
     // Débloquer slots selon recherche
-    int newMaxSlots = 2; // Base
-    
-    try {
-      final slot3Node = _researchManager.allNodes.firstWhere(
-        (n) => n.id == 'agent_slot_3',
-      );
-      if (slot3Node.isResearched) {
-        newMaxSlots = 3;
-      }
-      
-      final slot4Node = _researchManager.allNodes.firstWhere(
-        (n) => n.id == 'agent_slot_4',
-      );
-      if (slot4Node.isResearched) {
-        newMaxSlots = 4;
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('[AgentManager] Research nodes not found yet: $e');
-      }
-      // Garder newMaxSlots = 2 par défaut
-    }
+    final newMaxSlots = _baseSlots +
+        _researchManager.researchedNodes
+            .where((n) => n.effect.type == ResearchEffectType.UNLOCK_SLOT)
+            .length;
     
     if (newMaxSlots != _maxSlots) {
       _maxSlots = newMaxSlots;
@@ -184,7 +163,9 @@ class AgentManager extends ChangeNotifier {
   // Activation / Désactivation
   // ============================================================================
   
-  /// Active un agent pour 1 heure
+  static const Duration _workTime = Duration(hours: GameConstants.AGENT_DURATION_HOURS);
+
+  /// Active un agent pour la durée prévue dans GameConstants
   bool activateAgent(String agentId) {
     final agent = _agents[agentId];
     if (agent == null) {
@@ -220,11 +201,10 @@ class AgentManager extends ChangeNotifier {
       return false;
     }
     
-    // Activer pour 1 heure
-    final now = DateTime.now();
+    final now = _clock.now();
     agent.status = AgentStatus.ACTIVE;
     agent.activatedAt = now;
-    agent.expiresAt = now.add(const Duration(hours: 1));
+    agent.expiresAt = now.add(_workTime);
     agent.lastActionAt = now;
     
     if (kDebugMode) {
@@ -264,13 +244,19 @@ class AgentManager extends ChangeNotifier {
   /// - Exécuter les actions périodiques
   /// 
   /// Note: gameState est optionnel pour compatibilité, mais nécessaire pour actions réelles
-  void tick(double elapsedSeconds, {dynamic gameState}) {
-    final now = DateTime.now();
+  /// [at] : instant simulé, pendant le calcul d'une absence.
+  void tick(double elapsedSeconds, {dynamic gameState, DateTime? at}) {
+    final now = at ?? _clock.now();
     bool hasChanges = false;
     
     for (var agent in activeAgents.toList()) {
+      // Horloge du téléphone reculée : ni agent éternel, ni agent endormi.
+      final latestEnd = now.add(_workTime);
+      if (agent.expiresAt!.isAfter(latestEnd)) agent.expiresAt = latestEnd;
+      if (agent.lastActionAt?.isAfter(now) ?? false) agent.lastActionAt = now;
+
       // Vérifier expiration
-      if (agent.expiresAt != null && now.isAfter(agent.expiresAt!)) {
+      if (now.isAfter(agent.expiresAt!)) {
         deactivateAgent(agent.id);
         hasChanges = true;
         continue;
@@ -353,17 +339,14 @@ class AgentManager extends ChangeNotifier {
   double getProductionSpeedBonus() {
     final agent = _agents['production_optimizer'];
     if (agent != null && agent.isActive) {
-      return ProductionOptimizerAgent.PRODUCTION_BONUS;
+      // La formation raccourcit l'attente des autres agents ; ici, elle renforce
+      // l'aide dans la même proportion.
+      return GameConstants.AGENT_PRODUCTION_BONUS /
+          (1.0 - _researchManager.getResearchBonus('agentEfficiency'));
     }
     return 0.0;
   }
-  
-  /// Vérifie si un agent spécifique est actif
-  bool hasActiveAgent(String agentId) {
-    final agent = _agents[agentId];
-    return agent != null && agent.isActive;
-  }
-  
+
   // ============================================================================
   // Persistance
   // ============================================================================
@@ -376,7 +359,7 @@ class AgentManager extends ChangeNotifier {
   
   /// Restaure l'état depuis JSON
   void fromJson(Map<String, dynamic> json) {
-    _maxSlots = json['maxSlots'] ?? 2;
+    _maxSlots = json['maxSlots'] ?? _baseSlots;
     
     final agentsData = json['agents'] as Map<String, dynamic>?;
     if (agentsData != null) {
@@ -391,16 +374,15 @@ class AgentManager extends ChangeNotifier {
     notifyListeners();
   }
   
-  /// Réinitialise tous les agents (pour reset progression)
+  /// Remise à zéro complète, déblocages et compteurs compris (nouvelle entreprise)
   void reset() {
+    _maxSlots = _baseSlots;
     for (var agent in _agents.values) {
-      if (agent.status == AgentStatus.ACTIVE) {
-        agent.status = AgentStatus.UNLOCKED;
-      }
+      agent.status = AgentStatus.LOCKED;
       agent.activatedAt = null;
       agent.expiresAt = null;
       agent.lastActionAt = null;
-      // totalActions conservé pour statistiques lifetime
+      agent.totalActions = 0;
     }
     
     notifyListeners();

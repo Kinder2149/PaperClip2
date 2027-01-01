@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:paperclip2/models/game_state.dart';
-import '../services/game_runtime_coordinator.dart';
 import '../services/notification_manager.dart';
 import '../services/persistence/game_persistence_orchestrator.dart';
 import '../utils/logger.dart';
@@ -82,47 +81,6 @@ class SaveButton extends StatefulWidget {
       if (kDebugMode) {
         _slogger.debug('[SAVE] Erreur de sauvegarde: $e');
       }
-    }
-  }
-
-  /// Méthode utilitaire statique pour sauvegarder une partie avec un nom spécifique
-  /// sans avoir à instancier le widget
-  /// Retourne true en cas de succès, false en cas d'échec
-  static Future<bool> saveGameWithName(BuildContext context, String saveName) async {
-    final gameState = Provider.of<GameState>(context, listen: false);
-    if (!gameState.isInitialized || gameState.enterpriseId == null || gameState.enterpriseId!.isEmpty) {
-      NotificationManager.instance.showNotification(
-        message: "Erreur: Jeu non initialisé ou ID d'entreprise manquant",
-        level: NotificationLevel.ERROR,
-      );
-      return false;
-    }
-
-    try {
-      // ID-first: ignorer le nom fourni et sauvegarder par identifiant de partie
-      await GamePersistenceOrchestrator.instance.requestManualSave(
-        gameState,
-        reason: 'ui_save_button_with_name',
-      );
-      if (context.mounted) {
-        NotificationManager.instance.showNotification(
-          message: 'Entreprise sauvegardée !',
-          level: NotificationLevel.SUCCESS,
-        );
-      }
-      return true;
-    } catch (e) {
-      if (context.mounted) {
-        NotificationManager.instance.showNotification(
-          message: 'Erreur lors de la sauvegarde: $e',
-          level: NotificationLevel.ERROR,
-          duration: const Duration(seconds: 5),
-        );
-      }
-      if (kDebugMode) {
-        _slogger.debug('[SAVE] Erreur de sauvegarde: $e');
-      }
-      return false;
     }
   }
 

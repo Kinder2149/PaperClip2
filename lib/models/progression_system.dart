@@ -2,7 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
-import 'dart:math' show pow, max;
+import 'dart:math' show pow, max, min;
 import 'package:paperclip2/utils/logger.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import '../services/xp/xp_config.dart';
@@ -10,7 +10,6 @@ import 'package:paperclip2/domain/events/domain_event.dart';
 import 'package:paperclip2/domain/events/domain_event_type.dart';
 import 'package:paperclip2/domain/ports/domain_event_sink.dart';
 import 'package:paperclip2/domain/ports/no_op_domain_event_sink.dart';
-import 'json_loadable.dart';
 
 class UnlockDetails {
   final String name;
@@ -64,7 +63,6 @@ class ProgressionBonus {
 class XPComboSystem {
   int _comboCount = 0;
   Timer? _comboTimer;
-  DateTime _lastComboTime = DateTime.now();
 
   int get comboCount => _comboCount;
   int get currentCombo => _comboCount;
@@ -73,9 +71,6 @@ class XPComboSystem {
   double _comboMultiplierValue = 1.0;
   double get comboMultiplier => _comboMultiplierValue;
   set comboMultiplier(double value) => _comboMultiplierValue = value;
-  
-  Timer? get comboTimer => _comboTimer;
-  DateTime get lastComboTime => _lastComboTime;
 
   void setComboCount(int count) {
     _comboCount = count;
@@ -92,7 +87,6 @@ class XPComboSystem {
 
   void _resetComboTimer() {
     _comboTimer?.cancel();
-    _lastComboTime = DateTime.now();
     _comboTimer = Timer(const Duration(seconds: 5), () {
       _comboCount = 0;
     });
@@ -106,7 +100,6 @@ class XPComboSystem {
 /// Système de bonus quotidien
 class DailyXPBonus {
   bool _claimed = false;
-  final double _bonusAmount = 10.0;
   Timer? _resetTimer;
   DateTime? _lastClaimDate;
   int _streakDays = 0;
@@ -120,24 +113,12 @@ class DailyXPBonus {
   
   int get streakDays => _streakDays;
   set streakDays(int days) => _streakDays = days;
-  
-  Timer? get resetTimer => _resetTimer;
 
   void setClaimed(bool value) {
     _claimed = value;
     if (value) {
       _scheduleReset();
     }
-  }
-
-  bool claimDailyBonus(LevelSystem levelSystem) {
-    if (!_claimed) {
-      levelSystem.addExperience(_bonusAmount, ExperienceType.DAILY_BONUS);
-      _claimed = true;
-      _scheduleReset();
-      return true;
-    }
-    return false;
   }
 
   void _scheduleReset() {
@@ -156,89 +137,8 @@ class DailyXPBonus {
   }
 }
 
-/// Système de missions (OFFICIELLEMENT EN PAUSE — Option A)
-///
-/// Contexte : ce système existe dans le codebase mais n'est pas actif au runtime.
-/// - `MissionSystem.initialize()` n'est pas appelé.
-/// - Aucun callback n'est branché.
-/// - Aucun flux gameplay n'envoie d'événements vers `updateMissions`.
-/// - Le timer de refresh n'est donc pas démarré.
-///
-/// Objectif : conserver cette implémentation comme "future feature" sans l'intégrer.
-class Mission {
-  final String id;
-  final String title;
-  final String description;
-  final MissionType type;
-  final double target;
-  final double experienceReward;
-  double progress = 0;
-
-  Mission({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.type,
-    required this.target,
-    required this.experienceReward,
-  });
-
-  bool get isCompleted => progress >= target;
-  bool _rewardClaimed = false;
-  bool get rewardClaimed => _rewardClaimed;
-  set rewardClaimed(bool value) => _rewardClaimed = value;
-  double get targetAmount => target;
-
-  void updateProgress(double amount) {
-    progress = (progress + amount).clamp(0, target);
-  }
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'progress': progress,
-  };
-
-  factory Mission.fromJson(Map<String, dynamic> json) {
-    return getMissionTemplate(json['id'])..progress = json['progress'];
-  }
-
-  static Mission getMissionTemplate(String id) {
-    switch (id) {
-      case 'daily_production':
-        return Mission(
-          id: 'daily_production',
-          title: 'Production journalière',
-          description: 'Produire 1000 trombones',
-          type: MissionType.PRODUCE_PAPERCLIPS,
-          target: 1000,
-          experienceReward: 500,
-        );
-      case 'daily_sales':
-        return Mission(
-          id: 'daily_sales',
-          title: 'Ventes journalières',
-          description: 'Vendre 500 trombones',
-          type: MissionType.SELL_PAPERCLIPS,
-          target: 500,
-          experienceReward: 300,
-        );
-      case 'weekly_autoclippers':
-        return Mission(
-          id: 'weekly_autoclippers',
-          title: 'Expansion automatique',
-          description: 'Acheter 10 autoclippeuses',
-          type: MissionType.BUY_AUTOCLIPPERS,
-          target: 10,
-          experienceReward: 750,
-        );
-      default:
-        throw Exception('Mission template not found');
-    }
-  }
-}
-
 /// Système de niveaux
-class LevelSystem with ChangeNotifier implements JsonLoadable {
+class LevelSystem with ChangeNotifier {
   double _experience = 0;
   int _level = 1;
   ProgressionPath _currentPath = ProgressionPath.PRODUCTION;
@@ -247,6 +147,7 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
   final DailyXPBonus dailyBonus = DailyXPBonus();
   DomainEventSink _eventSink = const NoOpDomainEventSink();
   double _xpMultiplier = 1.0;
+  double _xpBoostSeconds = 0;
   Map<ProgressionPath, double> _pathProgress = {};
   Map<String, bool> _unlockedMilestones = {};
 
@@ -263,22 +164,13 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
   // Getters
   double get experience => _experience;
   int get level => _level;
-  // Alias pour être compatible avec le code de sauvegarde
-  double get currentXP => _experience;
   int get currentLevel => _level;
-  double get xpToNextLevel => calculateExperienceRequirement(_level + 1);
-  
-  ProgressionPath get currentPath => _currentPath;
-  bool get isPathChoicePending => _pendingPathChoiceLevel != null;
-  int? get pendingPathChoiceLevel => _pendingPathChoiceLevel;
-  List<PathOption> get pendingPathOptions => List.unmodifiable(_pendingPathOptions ?? const <PathOption>[]);
 
-  double getPathProgress(ProgressionPath path) => _pathProgress[path] ?? 0.0;
   double get currentComboMultiplier => comboSystem.getComboMultiplier();
   double get totalXpMultiplier => _xpMultiplier * currentComboMultiplier;
-  bool get isDailyBonusAvailable => !dailyBonus.claimed;
-  double get productionMultiplier => 1.0 + (level * 0.05);
-  double get salesMultiplier => 1.0 + (level * 0.03);
+  double get productionMultiplier => 1.0 + (level * GameConstants.PRODUCTION_BONUS_PER_LEVEL);
+  double get salesMultiplier =>
+      pow(GameConstants.SALES_GROWTH_PER_LEVEL, level - 1).toDouble();
 
   double get experienceForNextLevel => calculateExperienceRequirement(_level + 1);
   double get experienceProgress => _experience / experienceForNextLevel;
@@ -299,7 +191,7 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
         initialExperienceRequirement: 205
     ),
     3: LevelUnlock(
-        description: "Automatisation - Premier autoclippeur",
+        description: "Automatisation - Premier automate",
         unlockedFeatures: ['first_autoclipper'],
         pathOptions: [
           PathOption(ProgressionPath.PRODUCTION, 0.4),
@@ -317,7 +209,7 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
         initialExperienceRequirement: 366
     ),
     7: LevelUnlock(
-        description: "Système d'améliorations débloqué",
+        description: "Améliorations débloquées : recherches et agents",
         unlockedFeatures: ['upgrades'],
         pathOptions: [
           PathOption(ProgressionPath.MARKETING, 0.5),
@@ -354,30 +246,6 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
     )
   };
 
-  Map<int, String> get levelUnlocks {
-    return _levelUnlocks.map((key, value) => MapEntry(key, value.description));
-  }
-
-
-  String _getLevelDescription(UnlockableFeature feature) {
-    switch (feature) {
-      case UnlockableFeature.MANUAL_PRODUCTION:
-        return "Production manuelle débloquée";
-      case UnlockableFeature.METAL_PURCHASE:
-        return "Achat de métal disponible";
-      case UnlockableFeature.MARKET_SALES:
-        return "Vente sur le marché activée";
-      case UnlockableFeature.MARKET_SCREEN:
-        return "Écran du marché accessible";
-      case UnlockableFeature.AUTOCLIPPERS:
-        return "Autoclippeuses disponibles";
-      case UnlockableFeature.UPGRADES:
-        return "Système d'améliorations débloqué";
-      default:
-        return "Nouvelle fonctionnalité disponible";
-    }
-  }
-  
   // Ajoute de l'expérience au joueur - méthode principale
   void addExperience(double amount, [ExperienceType type = ExperienceType.GENERAL]) {
     // Vérifie que le montant est positif
@@ -422,12 +290,7 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
     // Notifie les écouteurs
     notifyListeners();
   }
-  
-  // Méthode alias pour la compatibilité avec le code existant
-  void gainExperience(double amount) {
-    addExperience(amount, ExperienceType.PRODUCTION);
-  }
-  
+
   // Vérifie si le type d'expérience correspond au chemin de progression
   bool _experienceTypeMatchesPath(ExperienceType type, ProgressionPath path) {
     switch (path) {
@@ -465,6 +328,13 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
     return _unlockedMilestones.keys.where((k) => k.startsWith(prefix)).length;
   }
 
+  String _pathLabel(ProgressionPath path) => switch (path) {
+        ProgressionPath.PRODUCTION => 'Production',
+        ProgressionPath.MARKETING => 'Ventes',
+        ProgressionPath.EFFICIENCY => 'Achats',
+        ProgressionPath.INNOVATION => 'Recherches',
+      };
+
   void _checkPathMilestones(ProgressionPath path) {
     const thresholds = <double>[250.0, 1000.0, 3000.0];
     final progress = _pathProgress[path] ?? 0.0;
@@ -477,8 +347,8 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
           DomainEvent(
             type: DomainEventType.milestoneUnlocked,
             data: <String, Object?>{
-              'title': 'Milestone de progression atteint !',
-              'description': 'Chemin ${path.name}: palier ${i + 1} débloqué',
+              'title': 'Palier de progression atteint !',
+              'description': '${_pathLabel(path)} : palier ${i + 1}',
               'path': path.index,
               'tier': i + 1,
             },
@@ -498,12 +368,6 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
     return 1.2 + milestoneBonus;
   }
 
-  void chooseProgressionPath(ProgressionPath path) {
-    _currentPath = path;
-    _pendingPathChoiceLevel = null;
-    _pendingPathOptions = null;
-    notifyListeners();
-  }
   void _handleLevelUp(int newLevel) {
     final unlocks = _levelUnlocks[newLevel];
     if (unlocks != null) {
@@ -521,50 +385,17 @@ class LevelSystem with ChangeNotifier implements JsonLoadable {
     }
     notifyListeners();
   }
-  String _formatUnlockDescription(UnlockDetails details) {
-    return '''
-${details.description}
-
-📋 Comment utiliser :
-${details.howToUse}
-
-✨ Avantages :
-${details.benefits.map((b) => '• $b').join('\n')}
-
-💡 Conseils :
-${details.tips.map((t) => '• $t').join('\n')}
-''';
-  }
-  void handleFeatureUnlock(UnlockableFeature feature, int level) {
-    final details = getUnlockDetails(feature);
-    _eventSink.publish(
-      DomainEvent(
-        type: DomainEventType.levelUp,
-        data: <String, Object?>{
-          'title': 'Nouvelle Fonctionnalité Débloquée !',
-          'description': details.description,
-          'detailedDescription': _formatUnlockDescription(details),
-          'unlockedFeature': feature.toString(),
-          'level': level,
-          'featureName': details.name,
-          'howToUse': details.howToUse,
-          'benefits': details.benefits.join('\n'),
-          'tips': details.tips.join('\n'),
-        },
-      ),
-    );
-  }
 
   static UnlockDetails getUnlockDetails(UnlockableFeature feature) {
     switch (feature) {
       case UnlockableFeature.MANUAL_PRODUCTION:
         return UnlockDetails(
-          name: 'Production Manuelle',
-          description: 'Démarrez votre empire de trombones en produisant manuellement !',
+          name: 'Production manuelle',
+          description: 'Lance ton empire de trombones en produisant à la main !',
           howToUse: '''
-1. Cliquez sur le bouton de production dans l'écran principal
+1. Touche « Produire » dans l'onglet Production
 2. Chaque clic transforme du métal en trombone
-3. Surveillez votre stock de métal pour une production continue''',
+3. Surveille ton stock de métal pour une production continue''',
           benefits: [
             'Production immédiate de trombones',
             'Gain d\'expérience à chaque production',
@@ -572,9 +403,9 @@ ${details.tips.map((t) => '• $t').join('\n')}
             'Apprentissage des mécaniques de base'
           ],
           tips: [
-            'Maintenez un stock de métal suffisant',
-            'Produisez régulièrement pour gagner de l\'expérience',
-            'Observez l\'évolution de votre efficacité'
+            'Garde un stock de métal suffisant',
+            'Produis régulièrement pour gagner de l\'expérience',
+            'Observe l\'évolution de ton efficacité'
           ],
           icon: Icons.touch_app,
         );
@@ -582,22 +413,16 @@ ${details.tips.map((t) => '• $t').join('\n')}
       case UnlockableFeature.METAL_PURCHASE:
         return UnlockDetails(
           name: 'Achat de Métal',
-          description: 'Accédez au marché des matières premières pour acheter du métal !',
+          description: 'Achète du métal pour ne jamais arrêter la production !',
           howToUse: '''
-1. Ouvrez l'onglet Marché
-2. Consultez les prix actuels du métal
-3. Achetez quand les prix sont avantageux''',
+1. Ouvre l'onglet Production
+2. Touche le bouton d'achat de métal
+3. Le prix monte quand le métal se fait rare sur Terre''',
           benefits: [
-            'Approvisionnement constant en matières premières',
-            'Possibilité de stocker pour les moments opportuns',
-            'Gestion stratégique des ressources',
-            'Optimisation des coûts de production'
+            'La production ne s\'arrête plus faute de métal'
           ],
           tips: [
-            'Achetez en grande quantité quand les prix sont bas',
-            'Surveillez les tendances du marché',
-            'Maintenez une réserve de sécurité',
-            'Calculez votre retour sur investissement'
+            'Garde une réserve de métal'
           ],
           icon: Icons.shopping_cart,
         );
@@ -605,22 +430,15 @@ ${details.tips.map((t) => '• $t').join('\n')}
       case UnlockableFeature.MARKET_SALES:
         return UnlockDetails(
           name: 'Ventes sur le Marché',
-          description: 'Vendez vos trombones sur le marché mondial !',
+          description: 'Vends tes trombones sur le marché mondial !',
           howToUse: '''
-1. Accédez à l'interface de vente dans l'onglet Marché
-2. Définissez votre prix de vente
-3. Suivez vos statistiques de vente''',
+1. Les trombones se vendent tout seuls
+2. Le prix de vente se règle dans l'onglet Marché''',
           benefits: [
-            'Génération de revenus passifs',
-            'Accès aux statistiques de vente',
-            'Influence sur les prix du marché',
-            'Optimisation des profits'
+            'De l\'argent à chaque trombone vendu'
           ],
           tips: [
-            'Adaptez vos prix à la demande',
-            'Surveillez la satisfaction client',
-            'Équilibrez production et ventes',
-            'Analysez les tendances du marché'
+            'Un prix plus bas fait vendre plus'
           ],
           icon: Icons.store,
         );
@@ -628,34 +446,28 @@ ${details.tips.map((t) => '• $t').join('\n')}
       case UnlockableFeature.MARKET_SCREEN:
         return UnlockDetails(
           name: 'Écran de Marché',
-          description: 'Accédez à des outils avancés d\'analyse de marché !',
+          description: 'Règle ton prix et suis le métal restant sur Terre !',
           howToUse: '''
-1. Naviguez vers l'onglet Marché
-2. Explorez les différents graphiques et statistiques
-3. Utilisez les données pour optimiser vos stratégies''',
+1. Ouvre l'onglet Marché
+2. Règle ton prix de vente
+3. Compare avec le prix du concurrent''',
           benefits: [
-            'Visualisation détaillée des tendances',
-            'Analyse approfondie du marché',
-            'Prévisions de demande',
-            'Optimisation des stratégies de prix'
+            'Ventes et gains visibles en direct'
           ],
           tips: [
-            'Consultez régulièrement les rapports',
-            'Utilisez les graphiques pour anticiper',
-            'Ajustez votre stratégie selon les données',
-            'Surveillez la concurrence'
+            'Surveille le prix du concurrent'
           ],
           icon: Icons.analytics,
         );
 
       case UnlockableFeature.AUTOCLIPPERS:
         return UnlockDetails(
-          name: 'Autoclippeuses',
-          description: 'Automatisez votre production avec des machines intelligentes !',
+          name: 'Automates',
+          description: 'Les automates fabriquent des trombones sans toi !',
           howToUse: '''
-1. Achetez des autoclippeuses dans la section Améliorations
-2. Gérez leur maintenance et leur efficacité
-3. Surveillez leur consommation de ressources''',
+1. Ouvre l'onglet Production
+2. Touche « Acheter un automate »
+3. Surveille ton stock de métal''',
           benefits: [
             'Production automatique continue',
             'Augmentation significative de la production',
@@ -663,33 +475,24 @@ ${details.tips.map((t) => '• $t').join('\n')}
             'Production même hors ligne'
           ],
           tips: [
-            'Équilibrez le nombre avec vos ressources',
-            'Maintenez-les régulièrement',
-            'Surveillez leur consommation de métal',
-            'Optimisez leur placement'
+            'Surveille leur consommation de métal'
           ],
           icon: Icons.precision_manufacturing,
         );
 
       case UnlockableFeature.UPGRADES:
         return UnlockDetails(
-          name: 'Système d\'Améliorations',
-          description: 'Accédez à un vaste système d\'améliorations pour optimiser votre production !',
+          name: 'Améliorations',
+          description: 'Des recherches et des agents pour aller plus loin !',
           howToUse: '''
-1. Explorez l'onglet Améliorations
-2. Choisissez les améliorations stratégiques
-3. Combinez les effets pour maximiser les bénéfices''',
+1. Ouvre l'onglet Améliorations
+2. Achète des recherches
+3. Active les agents débloqués par les recherches''',
           benefits: [
-            'Personnalisation de votre stratégie',
-            'Améliorations permanentes',
-            'Déblocage de nouvelles fonctionnalités',
-            'Optimisation globale de la production'
+            'Production, ventes et stockage améliorés'
           ],
           tips: [
-            'Planifiez vos achats d\'amélioration',
-            'Lisez attentivement les effets',
-            'Privilégiez les synergies',
-            'Gardez des ressources pour les urgences'
+            'Certaines recherches en ferment une autre : lis avant d\'acheter'
           ],
           icon: Icons.upgrade,
         );
@@ -699,26 +502,18 @@ ${details.tips.map((t) => '• $t').join('\n')}
     }
   }
 
-
-
-
   double calculateExperienceRequirement(int level) {
-    double baseXP = 100.0;
-    double linearIncrease = level * 50.0;  // Composante linéaire plus douce
-    double smallExponential = pow(1.05, level).toDouble();  // Conversion explicite en double
-
-    // Facteur de palier pour différentes phases du jeu
-    double tierMultiplier = 1.0;
-
-    // Paliers progressifs
-    if (level > 25) tierMultiplier = 1.2;
-    if (level > 35) tierMultiplier = 1.5;
-
-    // Protection contre les valeurs trop grandes
-    double totalXP = (baseXP + linearIncrease + smallExponential) * tierMultiplier;
-
+    final late = max(0, level - GameConstants.UPGRADES_UNLOCK_LEVEL);
+    final base = 100.0 + level * 50.0;
+    // Le début laisse le temps de découvrir chaque onglet ; ce palier est
+    // ensuite rejoint, puis dépassé, par la montée normale.
+    final early = min(level, GameConstants.UPGRADES_UNLOCK_LEVEL - 1);
+    final xp = max(
+      (100.0 + early * 50.0) * pow(GameConstants.LEVEL_XP_EARLY_GROWTH, early - 1),
+      base * pow(GameConstants.LEVEL_XP_GROWTH, late),
+    );
     // Arrondi à 1 décimale pour plus de clarté
-    return double.parse(totalXP.toStringAsFixed(1));
+    return double.parse(xp.toStringAsFixed(1));
   }
 
   // La définition de gainExperience a été déplacée en haut de la classe pour éviter les duplications
@@ -732,16 +527,18 @@ ${details.tips.map((t) => '• $t').join('\n')}
     // Réinitialisation des systèmes
     comboSystem.setComboCount(0);
     dailyBonus.setClaimed(false);
-    _featureUnlocker.reset();  // Utilisez _featureUnlocker au lieu de featureUnlocker
+    _featureUnlocker.reset();  // Utiliser _featureUnlocker au lieu de featureUnlocker
 
-    // Réinitialisation des callbacks
-    onLevelUp = null;
+    dailyBonus.lastClaimDate = null;
+    dailyBonus.streakDays = 0;
+    _pathProgress = {};
+    _unlockedMilestones = {};
+    _pendingPathChoiceLevel = null;
+    _pendingPathOptions = null;
 
-    // Notification des changements
+    // Les abonnements (onLevelUp, onPathChoiceRequired) sont conservés : ils sont
+    // branchés une seule fois, à la création de GameState.
     notifyListeners();
-    double baseXP = 2.0;
-    double bonusXP = ProgressionBonus.getTotalBonus(level);
-    addExperience(baseXP * bonusXP, ExperienceType.PRODUCTION);
   }
   
   /// Reset pour progression (prestige)
@@ -808,14 +605,16 @@ ${details.tips.map((t) => '• $t').join('\n')}
       ),
     );
 
-    Future.delayed(duration, () {
-      _xpMultiplier = 1.0;
-      notifyListeners();
-    });
+    _xpBoostSeconds = duration.inSeconds.toDouble();
   }
 
-  bool claimDailyBonus() {
-    return dailyBonus.claimDailyBonus(this);
+  /// Temps de jeu écoulé, en jeu comme en absence : fait finir le bonus d'XP.
+  void elapse(double seconds) {
+    if (_xpBoostSeconds <= 0) return;
+    _xpBoostSeconds -= seconds;
+    if (_xpBoostSeconds > 0) return;
+    _xpMultiplier = 1.0;
+    notifyListeners();
   }
 
   void _checkLevelUp() {
@@ -849,19 +648,25 @@ ${details.tips.map((t) => '• $t').join('\n')}
   }
 
   void _triggerLevelUpEvent(int newLevel, List<UnlockableFeature> newFeatures) {
+    // Déjà annoncé par [_handleLevelUp] : une seconde annonce prendrait sa place.
+    if (_levelUnlocks.containsKey(newLevel)) return;
     if (newFeatures.isEmpty) {
       _eventSink.publish(
         DomainEvent(
           type: DomainEventType.levelUp,
           data: <String, Object?>{
             'title': 'Niveau $newLevel atteint !',
-            'description': 'Continuez votre progression !',
+            'description': 'Continue comme ça !',
             'level': newLevel,
           },
         ),
       );
     } else {
       for (var feature in newFeatures) {
+        // Ces deux onglets sont annoncés par le message de leur chapitre.
+        if (feature == UnlockableFeature.MARKET_SCREEN || feature == UnlockableFeature.UPGRADES) {
+          continue;
+        }
         final details = LevelSystem.getUnlockDetails(feature);
         _eventSink.publish(
           DomainEvent(
@@ -902,13 +707,14 @@ ${details.tips.map((t) => '• $t').join('\n')}
         .toList(),
   };
 
-  @override
   void fromJson(Map<String, dynamic> json) {
     try {
       _experience = (json['experience'] as num?)?.toDouble() ?? 0;
       _level = (json['level'] as num?)?.toInt() ?? 1;
       _currentPath = ProgressionPath.values[json['currentPath'] ?? 0];
-      _xpMultiplier = (json['xpMultiplier'] as num?)?.toDouble() ?? 1.0;
+      // Le bonus d'XP est temporaire et sa minuterie n'est pas sauvegardée :
+      // le restaurer le rendrait permanent.
+      _xpMultiplier = 1.0;
       comboSystem.setComboCount(json['comboCount'] ?? 0);
       dailyBonus.setClaimed(json['dailyBonusClaimed'] ?? false);
 
@@ -960,12 +766,7 @@ ${details.tips.map((t) => '• $t').join('\n')}
     }
     notifyListeners();
   }
-  
-  /// Méthode de compatibilité temporaire
-  void loadFromJson(Map<String, dynamic> json) {
-    fromJson(json);
-  }
-  
+
   /// Réinitialise les valeurs par défaut
   void _resetToDefaults() {
     _experience = 0;
@@ -997,14 +798,12 @@ class GameFeatureUnlocker {
   final Map<UnlockableFeature, int> _featureLevelRequirements = {
     // Phase d'Introduction (1-5)
     UnlockableFeature.MANUAL_PRODUCTION: 1,    // Production de base
-    UnlockableFeature.METAL_PURCHASE: 2,       // Achat de métal au niveau 2
-    UnlockableFeature.AUTOCLIPPERS: 3,         // Autoclippers au niveau 3
+    UnlockableFeature.METAL_PURCHASE: GameConstants.METAL_PURCHASE_UNLOCK_LEVEL,
+    UnlockableFeature.AUTOCLIPPERS: GameConstants.AUTOCLIPPERS_UNLOCK_LEVEL,
     // Les ventes sont actives dès le niveau 1 (désactivables via l'UI).
     UnlockableFeature.MARKET_SALES: 1,
-    // L'accès à l'onglet Marché (analyses) est un déblocage UX au niveau 5.
-    UnlockableFeature.MARKET_SCREEN: 5,
-    // Les améliorations sont débloquées au niveau 7.
-    UnlockableFeature.UPGRADES: 7,
+    UnlockableFeature.MARKET_SCREEN: GameConstants.MARKET_UNLOCK_LEVEL,
+    UnlockableFeature.UPGRADES: GameConstants.UPGRADES_UNLOCK_LEVEL,
 
     // Phase de Développement (6-15)
   };
@@ -1017,13 +816,6 @@ class GameFeatureUnlocker {
         .toList();
   }
 
-  // Méthode pour vérifier si une fonctionnalité est débloquée
-  bool isFeatureUnlocked(UnlockableFeature feature, int currentLevel) {
-    return currentLevel >= (_featureLevelRequirements[feature] ?? 100);
-  }
-
-
-
   void reset() {
     // Réinitialiser tous les états des fonctionnalités
     for (var feature in UnlockableFeature.values) {
@@ -1031,26 +823,4 @@ class GameFeatureUnlocker {
     }
   }
 
-
-
-
-
-
-  Map<String, bool> getVisibleScreenElements(int currentLevel) {
-    return {
-      'metalStock': true,
-      'paperclipStock': true,
-      'manualProductionButton': true,
-      'metalPurchaseButton': isFeatureUnlocked(
-          UnlockableFeature.METAL_PURCHASE, currentLevel),
-      'marketPrice': isFeatureUnlocked(
-          UnlockableFeature.MARKET_SALES, currentLevel),
-      'sellButton': isFeatureUnlocked(
-          UnlockableFeature.MARKET_SALES, currentLevel),
-      'autoclippersSection': isFeatureUnlocked(
-          UnlockableFeature.AUTOCLIPPERS, currentLevel),
-      'upgradesSection': isFeatureUnlocked(
-          UnlockableFeature.UPGRADES, currentLevel),
-    };
-  }
 }

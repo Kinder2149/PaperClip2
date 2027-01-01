@@ -35,9 +35,6 @@ class GameEventBus {
     }
   }
 
-   /// Alias semantic de emit
-   void publish(GameEvent event) => emit(event);
-
    /// Souscription avec filtre optionnel
    Stream<GameEvent> subscribe({
      bool Function(GameEvent event)? where,
@@ -46,9 +43,4 @@ class GameEventBus {
      return stream.where(where);
    }
 
-   /// Libération des ressources (à appeler au dispose du runtime)
-   void close() {
-     _controller.close();
-     _listeners.clear();
-   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
+import 'package:paperclip2/services/format/game_format.dart';
 import '../../models/reset_history_entry.dart';
 
 /// Panel Statistiques - Statistiques détaillées du jeu
@@ -73,22 +74,22 @@ class StatisticsPanel extends StatelessWidget {
             const SizedBox(height: 16),
             _buildStatRow(
               'Trombones produits (total)',
-              '${stats.totalPaperclipsProduced}',
+              GameFormat.intWithSeparators(stats.totalPaperclipsProduced),
               Icons.attach_file,
             ),
             _buildStatRow(
               'Trombones manuels',
-              '${stats.manualPaperclipsProduced}',
+              GameFormat.intWithSeparators(stats.manualPaperclipsProduced),
               Icons.touch_app,
             ),
             _buildStatRow(
               'Trombones automatiques',
-              '${stats.totalPaperclipsProduced - stats.manualPaperclipsProduced}',
+              GameFormat.intWithSeparators(stats.totalPaperclipsProduced - stats.manualPaperclipsProduced),
               Icons.smart_toy,
             ),
             _buildStatRow(
               'Métal utilisé',
-              '${stats.totalMetalUsed.toStringAsFixed(1)}',
+              GameFormat.number(stats.totalMetalUsed),
               Icons.construction,
             ),
           ],
@@ -123,22 +124,22 @@ class StatisticsPanel extends StatelessWidget {
             const SizedBox(height: 16),
             _buildStatRow(
               'Argent gagné (total)',
-              '${stats.totalMoneyEarned.toStringAsFixed(2)}€',
+              GameFormat.money(stats.totalMoneyEarned),
               Icons.trending_up,
             ),
             _buildStatRow(
               'Argent dépensé',
-              '${stats.totalMoneySpent.toStringAsFixed(2)}€',
+              GameFormat.money(stats.totalMoneySpent),
               Icons.trending_down,
             ),
             _buildStatRow(
               'Argent actuel',
-              '${gameState.playerManager.money.toStringAsFixed(2)}€',
+              GameFormat.money(gameState.playerManager.money),
               Icons.account_balance_wallet,
             ),
             _buildStatRow(
               'Métal acheté',
-              '${stats.totalMetalPurchased.toStringAsFixed(1)}',
+              GameFormat.number(stats.totalMetalPurchased),
               Icons.shopping_cart,
             ),
           ],
@@ -149,10 +150,7 @@ class StatisticsPanel extends StatelessWidget {
 
   Widget _buildTimeStats(GameState gameState) {
     final totalSeconds = gameState.statistics.totalGameTimeSec;
-    final hours = totalSeconds ~/ 3600;
-    final minutes = (totalSeconds % 3600) ~/ 60;
-    final seconds = totalSeconds % 60;
-    
+
     return Card(
       elevation: 2,
       child: Padding(
@@ -176,7 +174,7 @@ class StatisticsPanel extends StatelessWidget {
             const SizedBox(height: 16),
             Center(
               child: Text(
-                '${hours}h ${minutes}m ${seconds}s',
+                GameFormat.duration(Duration(seconds: totalSeconds)),
                 style: const TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
@@ -187,7 +185,7 @@ class StatisticsPanel extends StatelessWidget {
             const SizedBox(height: 8),
             Center(
               child: Text(
-                'Total: $totalSeconds secondes',
+                'Total : ${GameFormat.intWithSeparators(totalSeconds)} secondes',
                 style: const TextStyle(
                   fontSize: 12,
                   color: Colors.grey,
@@ -216,7 +214,7 @@ class StatisticsPanel extends StatelessWidget {
                 const Icon(Icons.history, color: Colors.purple),
                 const SizedBox(width: 8),
                 const Text(
-                  'Historique des Resets',
+                  'Versions précédentes',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -230,7 +228,7 @@ class StatisticsPanel extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'Aucun reset effectué',
+                    'Aucune nouvelle version lancée',
                     style: TextStyle(
                       color: Colors.grey,
                       fontStyle: FontStyle.italic,
@@ -250,7 +248,7 @@ class StatisticsPanel extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        '... et ${history.length - 5} autres resets',
+                        '... et ${history.length - 5} autres versions',
                         style: const TextStyle(
                           fontSize: 12,
                           color: Colors.grey,
@@ -280,7 +278,7 @@ class StatisticsPanel extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            '${history.length} reset${history.length > 1 ? 's' : ''} effectué${history.length > 1 ? 's' : ''}',
+            '${history.length} ${history.length > 1 ? 'nouvelles versions' : 'nouvelle version'}',
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -295,7 +293,7 @@ class StatisticsPanel extends StatelessWidget {
                   const Icon(Icons.flash_on, color: Colors.blue, size: 24),
                   const SizedBox(height: 4),
                   Text(
-                    '$totalQuantum',
+                    GameFormat.intWithSeparators(totalQuantum),
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -303,7 +301,7 @@ class StatisticsPanel extends StatelessWidget {
                     ),
                   ),
                   const Text(
-                    'Quantum total',
+                    'Quantum au total',
                     style: TextStyle(fontSize: 10, color: Colors.grey),
                   ),
                 ],
@@ -313,7 +311,7 @@ class StatisticsPanel extends StatelessWidget {
                   const Icon(Icons.lightbulb, color: Colors.orange, size: 24),
                   const SizedBox(height: 4),
                   Text(
-                    '$totalInnovation',
+                    GameFormat.intWithSeparators(totalInnovation),
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -321,7 +319,7 @@ class StatisticsPanel extends StatelessWidget {
                     ),
                   ),
                   const Text(
-                    'PI total',
+                    'Points d\'innovation',
                     style: TextStyle(fontSize: 10, color: Colors.grey),
                   ),
                 ],
@@ -373,11 +371,11 @@ class StatisticsPanel extends StatelessWidget {
               children: [
                 const Icon(Icons.flash_on, size: 16, color: Colors.blue),
                 const SizedBox(width: 4),
-                Text('+${entry.quantumGained}', style: const TextStyle(color: Colors.blue)),
+                Text('+${GameFormat.intWithSeparators(entry.quantumGained)}', style: const TextStyle(color: Colors.blue)),
                 const SizedBox(width: 16),
                 const Icon(Icons.lightbulb, size: 16, color: Colors.orange),
                 const SizedBox(width: 4),
-                Text('+${entry.innovationGained}', style: const TextStyle(color: Colors.orange)),
+                Text('+${GameFormat.intWithSeparators(entry.innovationGained)}', style: const TextStyle(color: Colors.orange)),
               ],
             ),
           ],

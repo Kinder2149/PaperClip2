@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/logger.dart';
+import '../theme/game_tone.dart';
 import '../theme/paperclip_colors.dart';
 import '../theme/paperclip_typography.dart';
 
@@ -38,31 +39,7 @@ class ThemeService extends ChangeNotifier {
       appLogger.warn('[STATE] Erreur lors du chargement du thème: $e');
     }
   }
-  
-  // Enregistrement du thème dans les préférences
-  Future<void> _saveThemeMode() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_themePreferenceKey, _themeMode.index);
-    } catch (e) {
-      appLogger.warn('[STATE] Erreur lors de la sauvegarde du thème: $e');
-    }
-  }
-  
-  // Basculement entre mode clair et sombre
-  Future<void> toggleTheme() async {
-    _themeMode = _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-    notifyListeners();
-    await _saveThemeMode();
-  }
-  
-  // Définition d'un mode de thème spécifique
-  Future<void> setThemeMode(ThemeMode mode) async {
-    _themeMode = mode;
-    notifyListeners();
-    await _saveThemeMode();
-  }
-  
+
   // Thèmes personnalisés "Paperclip"
   ThemeData getLightTheme() {
     final colorScheme = ColorScheme.light(
@@ -166,6 +143,53 @@ class ThemeService extends ChangeNotifier {
     );
   }
   
+  /// Thème de l'écran de jeu (maquette), dans la teinte du moment de l'histoire.
+  ThemeData getGameTheme([GameTone tone = GameTone.bright]) {
+    final base = getLightTheme();
+    // Textes de boutons et d'onglets sans l'espacement large du reste de l'appli.
+    final labels = base.textTheme.copyWith(
+      labelLarge: base.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500, letterSpacing: 0),
+      labelMedium: base.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w500, letterSpacing: 0),
+    );
+    return base.copyWith(
+      extensions: [tone],
+      textTheme: labels,
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(textStyle: labels.labelLarge?.copyWith(inherit: true)),
+      ),
+      colorScheme: base.colorScheme.copyWith(
+        primary: PaperclipColors.gameBar,
+        secondaryContainer: tone.navIndicator,
+        onSecondaryContainer: tone.text,
+      ),
+      scaffoldBackgroundColor: tone.background,
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: tone.bar,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(
+          fontFamily: PaperclipTypography.fontFamily,
+          fontSize: 18,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 74,
+        backgroundColor: tone.nav,
+        indicatorColor: tone.navIndicator,
+        iconTheme: WidgetStatePropertyAll(IconThemeData(size: 24, color: tone.text)),
+        labelTextStyle: WidgetStatePropertyAll(labels.labelMedium?.copyWith(color: tone.text)),
+        elevation: 0,
+      ),
+      tabBarTheme: base.tabBarTheme.copyWith(
+        labelColor: tone.accentText,
+        indicatorColor: tone.accentText,
+        unselectedLabelColor: tone.textSoft,
+        dividerColor: Colors.transparent,
+      ),
+    );
+  }
+
   ThemeData getDarkTheme() {
     final colorScheme = ColorScheme.dark(
       primary: PaperclipColors.electricCyan,

@@ -436,5 +436,5 @@ Pour toute question ou problème :
 
 ---
 
-**Version** : 1.0.3  
-**Dernière mise à jour** : Mars 2026
+**Version** : 3.0.0  
+**Dernière mise à jour** : Décembre 2026

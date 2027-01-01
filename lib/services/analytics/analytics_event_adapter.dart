@@ -13,24 +13,13 @@ class AnalyticsEventAdapter {
   StreamSubscription<GameEvent>? _sub;
   GameEventListener? _listener;
   final void Function(GameEventListener)? _addListener;
-  final void Function(GameEventListener)? _removeListener;
-
-  AnalyticsEventAdapter.withBus({
-    required GameEventBus bus,
-    required AnalyticsPort port,
-  })  : _bus = bus,
-        _port = port,
-        _addListener = null,
-        _removeListener = null;
 
   AnalyticsEventAdapter.withListeners({
     required void Function(GameEventListener) addListener,
-    required void Function(GameEventListener) removeListener,
     required AnalyticsPort port,
   })  : _bus = null,
         _port = port,
-        _addListener = addListener,
-        _removeListener = removeListener;
+        _addListener = addListener;
 
   void start() {
     if (_bus != null) {
@@ -40,17 +29,6 @@ class AnalyticsEventAdapter {
     if (_addListener != null) {
       _listener ??= (e) => _onEvent(e);
       _addListener!.call(_listener!);
-    }
-  }
-
-  void stop() {
-    if (_sub != null) {
-      _sub?.cancel();
-      _sub = null;
-    }
-    if (_listener != null && _removeListener != null) {
-      _removeListener!.call(_listener!);
-      _listener = null;
     }
   }
 

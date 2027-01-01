@@ -8,7 +8,7 @@ import 'package:paperclip2/models/game_state.dart';
 /// Agent Quantum Researcher
 /// 
 /// Génère automatiquement du Quantum.
-/// Action exécutée toutes les 15 minutes.
+/// Action exécutée toutes les heures.
 /// 
 /// Effet : +1 Quantum par action
 class QuantumResearcherAgent implements BaseAgentExecutor {
@@ -33,7 +33,6 @@ class QuantumResearcherAgent implements BaseAgentExecutor {
     return true;
   }
   
-  @override
   bool canExecute(Agent agent, GameState gameState) {
     return agent.isActive;
   }

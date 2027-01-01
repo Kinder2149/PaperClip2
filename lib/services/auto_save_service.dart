@@ -1,18 +1,15 @@
-﻿// lib/services/auto_save_service.dart
+// lib/services/auto_save_service.dart
 
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import '../utils/logger.dart';
 
 import 'package:paperclip2/models/game_state.dart';
-import 'package:paperclip2/constants/game_config.dart';  // Import des constantes centralisÃ©es
-import 'save_game.dart';  // Import du fichier point d'entrÃ©e pour le systÃ¨me de sauvegarde
-import '../constants/storage_constants.dart';  // Chemin corrigÃ© vers les constantes de stockage
+import 'package:paperclip2/constants/game_config.dart';  // Import des constantes centralisées
+import 'save_game.dart';  // Import du fichier point d'entrée pour le système de sauvegarde
+import '../constants/storage_constants.dart';  // Chemin corrigé vers les constantes de stockage
 import 'save_system/save_validator.dart';  // Import du nouveau validateur de sauvegarde
 import '../services/persistence/game_persistence_orchestrator.dart';
 import 'package:paperclip2/domain/events/domain_event.dart';
@@ -20,7 +17,6 @@ import 'package:paperclip2/domain/events/domain_event_type.dart';
 import 'package:paperclip2/domain/ports/domain_event_sink.dart';
 import 'package:paperclip2/domain/ports/no_op_domain_event_sink.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
-import 'package:paperclip2/services/save_system/save_game_manager.dart';
 import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
 import 'package:paperclip2/services/persistence/snapshot_validator.dart';
 
@@ -79,10 +75,10 @@ class _DefaultAutoSaveStoragePort implements AutoSaveStoragePort {
 }
 
 class AutoSaveService {
-  // DÃ©finition du logger (static pour Ãªtre partagÃ© entre les instances)
+  // Définition du logger (static pour être partagé entre les instances)
   static final Logger _logger = Logger.forComponent('autosave');
   
-  // Utilise les constantes centralisÃ©es depuis GameConstants
+  // Utilise les constantes centralisées depuis GameConstants
   final GameState _gameState;
   final AutoSaveOrchestratorPort _orchestrator;
   final AutoSaveStoragePort _storage;
@@ -92,7 +88,6 @@ class AutoSaveService {
   final int _maxStorageSizeBytes;
   final int _maxFailedAttempts;
   Timer? _mainTimer;
-  DateTime? _lastAutoSave;
   bool _isInitialized = false;
   final Map<String, int> _saveSizes = {};
   int _failedSaveAttempts = 0;
@@ -132,12 +127,14 @@ class AutoSaveService {
     });
   }
 
-  // MÃthode start pour compatibilitÃ avec le code existant
+  // Méthode start pour compatibilité avec le code existant
+  // (relance aussi la minuterie après un stop())
   Future<void> start() async {
     await initialize();
+    if (_mainTimer == null) _setupMainTimer();
   }
   
-  // MÃthode pour arrÃªter temporairement l'auto-sauvegarde
+  // Méthode pour arrêter temporairement l'auto-sauvegarde
   void stop() {
     _stopMainTimer();
   }
@@ -145,11 +142,6 @@ class AutoSaveService {
   void _stopMainTimer() {
     _mainTimer?.cancel();
     _mainTimer = null;
-  }
-  
-  // MÃthode pour relancer l'auto-sauvegarde aprÃ¨s un arrÃªt
-  void restart() {
-    _setupMainTimer();
   }
 
   Future<void> requestLifecycleSave({String? reason}) async {
@@ -161,13 +153,12 @@ class AutoSaveService {
       _gameState,
       reason: reason,
     );
-    _lastAutoSave = _clock.now();
   }
 
   void _setupMainTimer() {
     _mainTimer?.cancel();
     _mainTimer = Timer.periodic(GameConstants.AUTO_SAVE_INTERVAL, (_) {
-      // VÃrifier si l'UI n'est pas occupÃe avant de sauvegarder
+      // Vérifier si l'UI n'est pas occupée avant de sauvegarder
       _postFrame(() {
         _performAutoSave();
       });
@@ -190,17 +181,17 @@ class AutoSaveService {
         reason: 'autosave_service_create_backup',
       );
       
-      _logger.info('â¥ï¸ Backup crÃe | ${backupName.substring(0, 20)}...');
+      _logger.info('Backup créé | ${backupName.substring(0, 20)}...');
       Future.microtask(() => _cleanupOldBackups());
     } catch (e) {
-      _logger.warn('â˜  Erreur backup | $e');
+      _logger.warn('☠ Erreur backup | $e');
     }
   }
 
   Future<void> _cleanupOldBackups() async {
     try {
       final saves = await _storage.listSaves();
-      // Regrouper par enterpriseId (base avant le dÃlimiteur)
+      // Regrouper par enterpriseId (base avant le délimiteur)
       final bases = <String>{};
       for (final s in saves.where((e) => e.name.contains(GameConstants.BACKUP_DELIMITER))) {
         final base = s.name.split(GameConstants.BACKUP_DELIMITER).first;
@@ -216,17 +207,13 @@ class AutoSaveService {
         }
       }
       if (totalDeleted > 0) {
-        _logger.info('â§ï¸ Nettoyage backups | ${totalDeleted} supprimÃs');
+        _logger.info('Nettoyage backups | ${totalDeleted} supprimés');
       }
     } catch (e) {
     }
   }
 
-  void _setupAppLifecycleSave() {
-    // Mission 2: le lifecycle est orchestrÃ hors AutoSaveService (AppLifecycleHandler).
-  }
-
-  // Le logger est dÃjÃ dÃfini comme static au niveau de la classe
+  // Le logger est déjà défini comme static au niveau de la classe
   
   Future<void> _performAutoSave() async {
     if (_gameState.isPaused || !_gameState.isInitialized || _gameState.enterpriseName == null) {
@@ -236,13 +223,12 @@ class AutoSaveService {
     try {
       
       // PR3: persistance snapshot-only.
-      // On contrÃ´le la taille du payload rÃellement Ãcrit (snapshot).
+      // On contrôle la taille du payload réellement écrit (snapshot).
       final snapshot = _gameState.toSnapshot();
-      // Validation stricte: aucun snapshot invalide ne doit Ãªtre persistÃ
+      // Validation stricte: aucun snapshot invalide ne doit être persisté
       final validation = SnapshotValidator.validate(snapshot);
       if (!validation.isValid) {
-        final msg = validation.errors.map((e) => e.toString()).join('; ');
-        _logger.error('â˜  AutoSave annulÃe | Snapshot invalide');
+        _logger.error('☠ AutoSave annulée | Snapshot invalide');
         await _handleSaveError('SNAPSHOT_INVALID');
         return;
       }
@@ -257,12 +243,12 @@ class AutoSaveService {
       // Validation best-effort (structure conteneur minimale + existence du snapshot)
       final validationResult = SaveValidator.validate(savePayload, quickMode: true);
       if (!validationResult.isValid) {
-        // Validation ÃchouÃe mais on continue  );
+        // Validation échouée mais on continue  );
       }
 
-      // VÃrifier la taille avant de sauvegarder
+      // Vérifier la taille avant de sauvegarder
       if (!await _checkSaveSize(savePayload)) {
-        _logger.warn('â˜  Sauvegarde trop volumineuse');
+        _logger.warn('☠ Sauvegarde trop volumineuse');
         await _handleSaveError('Trop volumineuse');
         return;
       }
@@ -273,10 +259,9 @@ class AutoSaveService {
       );
       
       _failedSaveAttempts = 0;
-      _lastAutoSave = _clock.now();
       
     } catch (e) {
-      _logger.error('â˜  Erreur auto-save | $e');
+      _logger.error('☠ Erreur auto-save | $e');
       await _handleSaveError(e);
     }
   }
@@ -290,80 +275,6 @@ class AutoSaveService {
     }
 
     return size <= _maxStorageSizeBytes;
-  }
-
-  Future<void> _cleanupStorage() async {
-    final saves = await _storage.listSaves();
-    saves.sort((a, b) => a.lastModified.compareTo(b.lastModified));
-
-    final now = _clock.now();
-    for (var save in saves) {
-      if (now.difference(save.lastModified) > GameConstants.MAX_SAVE_AGE &&
-          !save.name.contains(GameConstants.BACKUP_DELIMITER)) {
-        await GamePersistenceOrchestrator.instance.deleteSaveById(save.id);
-        _saveSizes.remove(save.name);
-      }
-    }
-    // Nettoyage terminÃ silencieusement
-  }
-
-  Future<void> _performBackup() async {
-    if (!_isInitialized || _gameState.enterpriseName == null) return;
-
-    try {
-      final baseKey = _gameState.enterpriseId;
-      if (baseKey == null || baseKey.isEmpty) {
-        return;
-      }
-      final backupName = '$baseKey${StorageConstants.BACKUP_DELIMITER}${_clock.now().millisecondsSinceEpoch}';
-
-      await _orchestrator.requestBackup(
-        _gameState,
-        backupName: backupName,
-        reason: 'autosave_service_perform_backup',
-      );
-      await _cleanupOldBackups();
-    } catch (e) {
-    }
-  }
-
-  Future<void> _performSaveOnExit() async {
-    if (!_gameState.isInitialized || _gameState.enterpriseName == null) {
-      return;
-    }
-
-    try {
-      
-      // PR3: validation rapide sur le payload snapshot-only rÃellement Ãcrit.
-      final snapshot = _gameState.toSnapshot();
-      final validation = SnapshotValidator.validate(snapshot);
-      if (!validation.isValid) {
-        final msg = validation.errors.map((e) => e.toString()).join('; ');
-        _logger.error('❌ SaveOnExit annulée | Snapshot invalide');
-        try { await _performBackup(); } catch (_) {}
-        return;
-      }
-      final payload = <String, dynamic>{
-        'version': GameConstants.CURRENT_SAVE_FORMAT_VERSION,
-        'timestamp': _clock.now().toIso8601String(),
-        'gameData': <String, dynamic>{
-          'gameSnapshot': snapshot.toJson(),
-        },
-      };
-
-      final validationResult = SaveValidator.validate(payload, quickMode: true);
-      if (!validationResult.isValid) {
-        await _performBackup();
-      }
-      
-      await requestLifecycleSave(reason: 'autosave_service_save_on_exit');
-      
-    } catch (e) {
-      _logger.error('❌ Erreur save exit | $e');
-      try {
-        await _performBackup();
-      } catch (_) {}
-    }
   }
 
   Future<void> _handleSaveError(dynamic error) async {
@@ -380,8 +291,8 @@ class AutoSaveService {
           const DomainEvent(
             type: DomainEventType.resourceDepletion,
             data: <String, Object?>{
-              'title': 'ProblÃ¨me de sauvegarde',
-              'description': 'Une sauvegarde de secours a Ã©tÃ© crÃ©Ã©e automatiquement',
+              'title': 'Problème de sauvegarde',
+              'description': 'Une sauvegarde de secours a été créée automatiquement',
             },
           ),
         );
@@ -394,7 +305,7 @@ class AutoSaveService {
             type: DomainEventType.resourceDepletion,
             data: <String, Object?>{
               'title': 'Erreur critique de sauvegarde',
-              'description': 'Impossible de sauvegarder vos donnÃ©es de jeu',
+              'description': 'Impossible de sauvegarder tes données de jeu',
             },
           ),
         );
@@ -402,18 +313,10 @@ class AutoSaveService {
     }
   }
 
-  @visibleForTesting
-  Future<void> performAutoSaveForTest() => _performAutoSave();
-
-  @visibleForTesting
-  Future<void> cleanupOldBackupsForTest() => _cleanupOldBackups();
-
-  DateTime? get lastAutoSave => _lastAutoSave;
-
   void dispose() {
     _mainTimer?.cancel();
     _mainTimer = null;
   }
 }
 
-// Utilisation de la classe ValidationResult du nouveau systÃ¨me de sauvegarde
+// Utilisation de la classe ValidationResult du nouveau système de sauvegarde

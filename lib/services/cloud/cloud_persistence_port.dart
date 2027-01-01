@@ -49,4 +49,3 @@ abstract class CloudPersistencePort {
   Future<void> deleteById({required String enterpriseId});
 }
 
-class ETagPreconditionException implements Exception {}

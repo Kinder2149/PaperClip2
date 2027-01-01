@@ -3,92 +3,23 @@ import 'package:flutter/material.dart';
 import '../../models/event_system.dart';
 import 'dart:async';
 import 'package:paperclip2/constants/game_config.dart'; // Importé depuis constants au lieu de models
-import '../../services/notification_storage_service.dart';
-import '../../managers/market_manager.dart';
 
-class GlobalNotificationOverlay extends StatefulWidget {
-  final Widget child;
-  final GlobalKey<NavigatorState> navigatorKey;
-
-  const GlobalNotificationOverlay({
-    Key? key,
-    required this.child,
-    required this.navigatorKey,
-  }) : super(key: key);
-
-  @override
-  _GlobalNotificationOverlayState createState() => _GlobalNotificationOverlayState();
-}
-
-class _GlobalNotificationOverlayState extends State<GlobalNotificationOverlay> {
-  OverlayEntry? _overlayEntry;
-
-  @override
-  void initState() {
-    super.initState();
-    EventManager.instance.notificationStream.addListener(_handleNotification);
-    // Charger les notifications importantes au démarrage
-    _loadSavedNotifications();
-  }
-
-  // Nouvelle méthode pour charger les notifications sauvegardées
-  Future<void> _loadSavedNotifications() async {
-    final savedNotifications = await NotificationStorageService.getImportantNotifications();
-    for (var notification in savedNotifications) {
-      EventManager.instance.addNotification(notification);
-    }
-  }
-
-  void _handleNotification() {
-    final notification = EventManager.instance.notificationStream.value;
-    if (notification != null && mounted) {
-      _showNotificationOverlay(notification);
-    }
-  }
-
-  void _showNotificationOverlay(NotificationEvent event) {
-    _overlayEntry?.remove();
-
-    _overlayEntry = OverlayEntry(
-      builder: (context) => AnimatedNotificationOverlay(
-        event: event,
-        onDismiss: () {
-          _overlayEntry?.remove();
-          _overlayEntry = null;
-          EventManager.instance.notificationStream.value = null;
-        },
-      ),
-    );
-
-    if (mounted && context.mounted) {
-      Overlay.of(context).insert(_overlayEntry!);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: widget.navigatorKey,
-      home: widget.child,
-      debugShowCheckedModeBanner: false,
-    );
-  }
-
-  @override
-  void dispose() {
-    EventManager.instance.notificationStream.removeListener(_handleNotification);
-    _overlayEntry?.remove();
-    super.dispose();
-  }
-}
 class AnimatedNotificationOverlay extends StatefulWidget {
   final NotificationEvent event;
   final VoidCallback onDismiss;
+
+  /// Temps d'affichage ; à défaut, celui du type d'événement.
+  final Duration? duration;
+
+  /// Distance au haut de la zone de jeu.
+  final double top;
 
   const AnimatedNotificationOverlay({
     Key? key,
     required this.event,
     required this.onDismiss,
+    this.duration,
+    this.top = 10,
   }) : super(key: key);
 
   @override
@@ -136,7 +67,7 @@ class _AnimatedNotificationOverlayState extends State<AnimatedNotificationOverla
 
   void _setupAutoHide() {
     _autoHideTimer = Timer(
-      Duration(seconds: widget.event.type == EventType.LEVEL_UP ? 5 : 3),
+      widget.duration ?? Duration(seconds: widget.event.type == EventType.LEVEL_UP ? 5 : 3),
       _hideNotification,
     );
   }
@@ -163,7 +94,7 @@ class _AnimatedNotificationOverlayState extends State<AnimatedNotificationOverla
       animation: _controller,
       builder: (context, child) {
         return Positioned(
-          top: MediaQuery.of(context).padding.top + 10 + _slideAnimation.value,
+          top: MediaQuery.of(context).padding.top + widget.top + _slideAnimation.value,
           right: 10,
           child: FadeTransition(
             opacity: _fadeAnimation,
@@ -209,17 +140,21 @@ class _AnimatedNotificationOverlayState extends State<AnimatedNotificationOverla
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              widget.event.description,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 14,
-                              ),
-                              maxLines: 2,
+                              maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            if (widget.event.description.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                widget.event.description,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                             if (widget.event.occurrences > 1)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
@@ -235,7 +170,7 @@ class _AnimatedNotificationOverlayState extends State<AnimatedNotificationOverla
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
-                                  'Appuyez pour voir le guide',
+                                  'Touche pour voir le guide',
                                   style: TextStyle(
                                     color: Colors.white.withOpacity(0.8),
                                     fontSize: 12,
@@ -330,80 +265,3 @@ class _AnimatedNotificationOverlayState extends State<AnimatedNotificationOverla
         return Colors.red[700]!;
     }
   }
-
-
-class MarketCrisisWidget extends StatefulWidget {
-  final MarketEvent event;
-  final Widget child;
-
-  const MarketCrisisWidget({
-    Key? key,
-    required this.event,
-    required this.child,
-  }) : super(key: key);
-
-  @override
-  _MarketCrisisWidgetState createState() => _MarketCrisisWidgetState();
-}
-
-class _MarketCrisisWidgetState extends State<MarketCrisisWidget> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<Color?> _colorAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 500),
-      vsync: this,
-    )..repeat(reverse: true);
-
-    _colorAnimation = _getColorAnimation();
-  }
-
-  Animation<Color?> _getColorAnimation() {
-    switch (widget.event) {
-      case MarketEvent.MARKET_CRASH:
-        return ColorTween(
-          begin: Colors.red.withOpacity(0.2),
-          end: Colors.red.withOpacity(0.6),
-        ).animate(_controller);
-      case MarketEvent.PRICE_WAR:
-        return ColorTween(
-          begin: Colors.orange.withOpacity(0.2),
-          end: Colors.orange.withOpacity(0.6),
-        ).animate(_controller);
-      case MarketEvent.DEMAND_SPIKE:
-        return ColorTween(
-          begin: Colors.green.withOpacity(0.2),
-          end: Colors.green.withOpacity(0.6),
-        ).animate(_controller);
-      case MarketEvent.QUALITY_CONCERNS:
-        return ColorTween(
-          begin: Colors.purple.withOpacity(0.2),
-          end: Colors.purple.withOpacity(0.6),
-        ).animate(_controller);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Container(
-          decoration: BoxDecoration(
-            color: _colorAnimation.value,
-          ),
-          child: widget.child,
-        );
-      },
-    );
-  }
-}

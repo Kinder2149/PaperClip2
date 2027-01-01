@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:paperclip2/services/cloud/cloud_persistence_port.dart';
 import 'package:paperclip2/services/cloud/cloud_persistence_adapter.dart';
 import 'package:paperclip2/services/persistence/game_persistence_orchestrator.dart';
@@ -18,7 +19,6 @@ class CloudPortManager {
   
   CloudPersistencePort? _currentPort;
   bool _isConfiguring = false;
-  String _lastReason = 'none';
   DateTime? _lastConfiguredAt;
   
   /// Retourne true si le CloudPort actif n'est pas NOOP
@@ -59,7 +59,6 @@ class CloudPortManager {
       });
       
       _currentPort = port;
-      _lastReason = reason;
       _lastConfiguredAt = DateTime.now();
       
       // Appliquer la configuration à l'orchestrateur
@@ -108,51 +107,11 @@ class CloudPortManager {
     return setPort(NoopCloudPersistenceAdapter(), reason: reason);
   }
   
+  /// Accès au service en ligne ; remplacé dans les essais.
+  @visibleForTesting
+  CloudPersistencePort Function() createPort = CloudPersistenceAdapter.new;
+
   /// Crée une instance de CloudPersistenceAdapter
-  Future<CloudPersistencePort> _createActivePort() async {
-    return CloudPersistenceAdapter();
-  }
-  
-  /// Retourne les informations de diagnostic du CloudPort
-  Map<String, dynamic> getDiagnostics() {
-    return {
-      'isActive': isActive,
-      'currentPortType': currentPortType,
-      'lastReason': _lastReason,
-      'lastConfiguredAt': _lastConfiguredAt?.toIso8601String() ?? 'never',
-      'isConfiguring': _isConfiguring,
-    };
-  }
-  
-  /// CORRECTION #4: Exécution atomique d'une opération si CloudPort actif
-  /// 
-  /// Cette méthode garantit que la vérification isActive et l'exécution de l'opération
-  /// sont atomiques, évitant ainsi les race conditions.
-  /// 
-  /// [operation] : L'opération à exécuter si le port est actif
-  /// [onInactive] : La valeur à retourner si le port est inactif
-  /// 
-  /// Retourne le résultat de l'opération ou la valeur onInactive
-  Future<T> executeIfActive<T>({
-    required Future<T> Function() operation,
-    required T Function() onInactive,
-  }) async {
-    // Première vérification
-    if (!isActive) {
-      _logger.warn('[CloudPortManager] executeIfActive: port inactif', code: 'cloud_port_inactive');
-      return onInactive();
-    }
-    
-    // Vérification atomique juste avant exécution
-    final port = _currentPort;
-    if (port == null || port is NoopCloudPersistenceAdapter) {
-      _logger.warn('[CloudPortManager] executeIfActive: port NOOP détecté', code: 'cloud_port_noop', ctx: {
-        'portType': port?.runtimeType.toString() ?? 'null',
-      });
-      return onInactive();
-    }
-    
-    // Exécuter l'opération
-    return await operation();
-  }
+  Future<CloudPersistencePort> _createActivePort() async => createPort();
+
 }

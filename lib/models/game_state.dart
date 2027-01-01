@@ -1,12 +1,10 @@
-﻿// lib/models/game_state.dart
+// lib/models/game_state.dart
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:async';
 import 'dart:math';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../services/runtime/domain_ports.dart';
 import '../services/persistence/game_snapshot.dart';
-import '../services/persistence/game_persistence_orchestrator.dart';
+import '../services/persistence/local_game_persistence.dart';
 
 import 'package:paperclip2/constants/game_config.dart';
 import '../managers/player_manager.dart';
@@ -19,16 +17,13 @@ import '../managers/research_manager.dart';
 import '../managers/agent_manager.dart';
 import '../managers/reset_manager.dart';
 import 'reset_history_entry.dart';
+import 'old_game_credit.dart';
 import 'statistics_manager.dart';
-import '../models/upgrade.dart';
 
-import 'dart:convert';
 import '../services/auto_save_service.dart';
 import '../services/save_game.dart';
 import '../services/offline_progress_service.dart';
-import '../ui/utils/ui_formatting_utils.dart';
 import '../services/progression/progression_rules_service.dart';
-import '../services/upgrades/upgrade_effects_calculator.dart';
 import '../services/persistence/game_persistence_mapper.dart';
 import '../services/pricing/pricing_advice_service.dart';
 import '../gameplay/game_engine.dart';
@@ -36,8 +31,11 @@ import '../gameplay/events/bus/game_event_bus.dart';
 import '../gameplay/events/game_event.dart';
 import '../services/runtime/clock.dart';
 import '../core/constants/constantes.dart';
+import 'package:paperclip2/constants/story_texts.dart';
+import 'story.dart';
+import 'research_node.dart';
 
-class GameState extends ChangeNotifier implements DomainPorts {
+class GameState extends ChangeNotifier {
   // Managers coeur de jeu
   late final PlayerManager _playerManager;
   late final MarketManager _marketManager;
@@ -63,14 +61,11 @@ class GameState extends ChangeNotifier implements DomainPorts {
   // Ports UI/Navigation retirés du domaine (découplage via GameEventBus)
 
   // État global
-  bool _isInCrisisMode = false;
-  bool _crisisTransitionComplete = false;
-  bool _showingCrisisView = false;
-  DateTime? _crisisStartTime;
+  final Story _story = Story();
+  bool _backFromAbsence = false;
 
   bool _isInitialized = false;
   Object? _initializationError;
-  StackTrace? _initializationStackTrace;
   // CHANTIER-01 : Entreprise unique
   String? _enterpriseId; // UUID v4 généré une fois
   String _enterpriseName = 'Mon Entreprise';
@@ -82,18 +77,15 @@ class GameState extends ChangeNotifier implements DomainPorts {
   List<ResetHistoryEntry> _resetHistory = [];
   int _resetCount = 0;
 
+  /// Ce qu'une partie d'avant la refonte a donné à celle-ci.
+  OldGameCredit? _oldGame;
+
   // Suivi interne du temps de jeu et des compteurs globaux
-  DateTime? _lastSaveTime;
   DateTime? _lastActiveAt;
   DateTime? _lastOfflineAppliedAt;
   String? _offlineSpecVersion;
   bool _isPaused = false;
-  String _storageMode = 'local'; // 'local' | 'cloud'
-
-  void markLastSaveTime(DateTime value) {
-    _lastSaveTime = value;
-  }
-
+  final String _storageMode = 'local'; // 'local' | 'cloud'
 
   void markLastActiveAt(DateTime value) {
     _lastActiveAt = value;
@@ -107,45 +99,30 @@ class GameState extends ChangeNotifier implements DomainPorts {
     _offlineSpecVersion = value;
   }
 
-  void applyOfflineProgressV2({DateTime? nowOverride}) {
-    if (!_isInitialized || isPaused) return;
-    // PR3: déporté vers GameRuntimeCoordinator via événement
+  /// Demande au runtime de compter l'absence : à chaque partie ouverte, ou
+  /// remplacée par la version en ligne.
+  void requestAbsence() {
+    if (!_isInitialized) return;
     _eventBus.emit(
       GameEvent(
         type: GameEventType.importantEventOccurred,
         source: 'GameState',
         severity: GameEventSeverity.info,
-        data: {
-          'reason': 'offline_progress_request',
-          if (nowOverride != null) 'nowOverride': nowOverride.toIso8601String(),
-        },
+        data: {'reason': 'offline_progress_request'},
       ),
     );
   }
 
-  // Getters complémentaires utilisés par l'UI
-  DateTime? get lastSaveTime => _lastSaveTime;
-
-  int get totalTimePlayed => _statistics.totalGameTimeSec;
-  int get totalPaperclipsProduced => _statistics.totalPaperclipsProduced;
-  double get maintenanceCosts => 0.0; // La maintenance est désactivée pour le moment.
-  ResourceManager get resources => _resourceManager;
   AutoSaveService get autoSaveService => _autoSaveService;
 
   // Accès lecture aux métadonnées offline (pour Coordinator)
   DateTime? get lastActiveAt => _lastActiveAt;
   DateTime? get lastOfflineAppliedAt => _lastOfflineAppliedAt;
-  String? get offlineSpecVersion => _offlineSpecVersion;
 
   // Getters publics
   StatisticsManager get statistics => _statistics;
-  bool get isInCrisisMode => _isInCrisisMode;
-  bool get crisisTransitionComplete => _crisisTransitionComplete;
-  bool get showingCrisisView => _showingCrisisView;
-  DateTime? get crisisStartTime => _crisisStartTime;
   bool get isInitialized => _isInitialized;
   Object? get initializationError => _initializationError;
-  StackTrace? get initializationStackTrace => _initializationStackTrace;
   // CHANTIER-01 : Getters entreprise
   String? get enterpriseId => _enterpriseId;
   String get enterpriseName => _enterpriseName;
@@ -166,19 +143,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
   ResearchManager get researchManager => _researchManager;
   AgentManager get agents => _agentManager;
   ResetManager get resetManager => _resetManager;
-  
-  String get storageMode => _storageMode;
-  
-  // CHANTIER-01 : Setters entreprise
-  void setEnterpriseId(String id) {
-    final uuidV4 = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
-    if (!uuidV4.hasMatch(id)) {
-      throw ArgumentError('enterpriseId must be a valid UUID v4');
-    }
-    _enterpriseId = id;
-    notifyListeners();
-  }
-  
+
   void setEnterpriseName(String name) {
     final trimmed = name.trim();
     if (trimmed.length < 3) {
@@ -187,7 +152,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
     if (trimmed.length > 30) {
       throw ArgumentError('Enterprise name cannot exceed 30 characters');
     }
-    final validChars = RegExp(r"^[a-zA-Z0-9\s\-_.\']+$");
+    final validChars = GameConstants.ENTERPRISE_NAME_PATTERN;
     if (!validChars.hasMatch(trimmed)) {
       throw ArgumentError('Enterprise name contains invalid characters');
     }
@@ -203,15 +168,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
   void addPointsInnovation(int amount) {
     _rareResourcesManager.addPointsInnovation(amount);
   }
-  
-  bool spendQuantum(int amount) {
-    return _rareResourcesManager.spendQuantum(amount);
-  }
-  
-  bool spendPointsInnovation(int amount) {
-    return _rareResourcesManager.spendPointsInnovation(amount);
-  }
-  
+
   // CHANTIER-05 : Méthodes historique resets
   void addResetEntry(ResetHistoryEntry entry) {
     _resetHistory.add(entry);
@@ -221,49 +178,167 @@ class GameState extends ChangeNotifier implements DomainPorts {
   
   PlayerManager get playerManager => _playerManager;
   MarketManager get marketManager => _marketManager;
-  ResourceManager get resourceManager => _resourceManager;
   LevelSystem get levelSystem => _levelSystem;
   bool get isPaused => _isPaused;
   ProductionManager get productionManager => _productionManager;
 
-
-  // Alias de compatibilité
-  int get totalTimePlayedInSeconds => _statistics.totalGameTimeSec;
-  bool get isCrisisTransitionComplete => _crisisTransitionComplete;
-  double get autocliperCost => effectiveAutoclipperCost;
-
   double get effectiveMetalUnitPrice {
-    final procurementLevel = _playerManager.upgrades['procurement']?.level ?? 0;
-    final upgradeDiscount = UpgradeEffectsCalculator.metalDiscount(level: procurementLevel);
     final researchDiscount = _researchManager.getResearchBonus('metalPurchaseDiscount');
-    return _marketManager.marketMetalPrice * (1.0 - upgradeDiscount) * (1.0 - researchDiscount);
+    return _marketManager.marketMetalPrice * (1.0 - researchDiscount);
   }
 
   double get effectiveAutoclipperCost => _productionManager.calculateAutoclipperCost();
 
-  Map<String, double> get activeProductionBonuses {
-    final procurementLevel = _playerManager.upgrades['procurement']?.level ?? 0;
-    final upgradeDiscount = UpgradeEffectsCalculator.metalDiscount(level: procurementLevel);
-    final researchMetalDiscount = _researchManager.getResearchBonus('metalPurchaseDiscount');
-    final combinedMetalDiscount = 1.0 - ((1.0 - upgradeDiscount) * (1.0 - researchMetalDiscount));
-
-    return {
-      'metalEfficiency': _researchManager.getResearchBonus('metalEfficiency'),
-      'productionSpeed': _researchManager.getResearchBonus('productionSpeed'),
-      'productionBulk': _researchManager.getResearchBonus('productionBulk'),
-      'metalPurchaseDiscount': combinedMetalDiscount,
-    };
-  }
-
-  Map<String, double> get activeMarketBonuses {
-    return {
-      'volatilityReduction': _researchManager.getResearchBonus('volatilityReduction'),
-      'maxSalePriceBonus': _researchManager.getResearchBonus('maxSalePrice'),
-      'marketSaturationRisk': _researchManager.getResearchBonus('marketSaturation'),
-    };
-  }
-
   bool get autoSellEnabled => _marketManager.autoSellEnabled;
+
+  // Ouverture des onglets et des achats. Les niveaux sont dans GameConstants.
+
+  /// La vente automatique coupée ne se réactive que dans le Marché : il reste
+  /// ouvert dans ce cas, pour ne jamais bloquer une partie.
+  bool get isMarketUnlocked =>
+      _levelSystem.level >= GameConstants.MARKET_UNLOCK_LEVEL || !autoSellEnabled;
+
+  bool get isUpgradesUnlocked => _levelSystem.level >= GameConstants.UPGRADES_UNLOCK_LEVEL;
+
+  /// Dès le niveau prévu, ou plus tôt si le joueur peut payer ou manque de métal.
+  bool get isMetalPurchaseVisible =>
+      _levelSystem.level >= GameConstants.METAL_PURCHASE_UNLOCK_LEVEL ||
+      _playerManager.money >= GameConstants.METAL_PACK_AMOUNT * effectiveMetalUnitPrice ||
+      _playerManager.metal < GameConstants.METAL_PACK_AMOUNT / 5;
+
+  bool get areAutoclippersVisible =>
+      _levelSystem.level >= GameConstants.AUTOCLIPPERS_UNLOCK_LEVEL ||
+      _playerManager.autoClipperCount > 0 ||
+      _playerManager.money >= effectiveAutoclipperCost;
+
+  // ============================================================================
+  // Histoire
+  // ============================================================================
+
+  int get storyChapter {
+    if (_marketManager.isMetalDepleted) return 5;
+    if (isUpgradesUnlocked) return 4;
+    if (_levelSystem.level >= GameConstants.MARKET_UNLOCK_LEVEL) return 3;
+    return _playerManager.autoClipperCount > 0 ? 2 : 1;
+  }
+
+  /// Dernier message de l'IA. Une nouvelle version a quelques textes différents.
+  String get storyMessage =>
+      needsRescueMetal ? RescueTexts.story : _story.text(again: _resetCount > 0);
+
+  /// Plus ni métal, ni trombone, ni de quoi acheter un lot : sans aide, la partie
+  /// s'arrêterait là. Jamais quand la Terre est vide, où c'est la fin qui s'ouvre.
+  bool get needsRescueMetal =>
+      !_marketManager.isMetalDepleted &&
+      !_productionManager.canProducePaperclip &&
+      _playerManager.paperclips < 1 &&
+      _playerManager.money < GameConstants.METAL_PACK_AMOUNT * effectiveMetalUnitPrice;
+
+  /// Donne un peu de métal, pris sur ce qui reste sur Terre.
+  bool takeRescueMetal() {
+    if (!needsRescueMetal) return false;
+    const amount = GameConstants.RESCUE_METAL;
+    _playerManager.updateMetal(_playerManager.metal + amount);
+    _marketManager.updateMarketStock(_marketManager.marketMetalStock - amount);
+    notifyListeners();
+    saveOnImportantEvent();
+    return true;
+  }
+
+  // ============================================================================
+  // Joueurs d'avant la refonte
+  // ============================================================================
+
+  OldGameCredit? get oldGame => _oldGame;
+
+  /// Bonus dont le joueur n'a pas encore fermé le message.
+  OldGameCredit? get oldGameToAnnounce => _oldGame?.read == false ? _oldGame : null;
+
+  void markOldGameAnnounced() {
+    if (oldGameToAnnounce == null) return;
+    _oldGame = _oldGame!.copyWith(read: true);
+    notifyListeners();
+    saveOnImportantEvent();
+  }
+
+  /// Verse ce que donne une ancienne partie, en retirant ce qui l'a déjà été :
+  /// la même partie peut être retrouvée plusieurs fois sans rien rapporter de plus.
+  void receiveOldGame(OldGameCredit credit, {bool restarted = false}) {
+    final already = _oldGame;
+    final givenAt = already?.givenAt;
+    // Partie continuée sur un téléphone pas encore à jour après le bonus.
+    if (givenAt != null && (credit.playedAt?.isAfter(givenAt) ?? false)) return;
+
+    final total = already?.mergedWith(credit) ??
+        credit.copyWith(givenAt: _clock.now(), restarted: restarted, read: false);
+    _rareResourcesManager
+      ..addQuantum(total.quantum - (already?.quantum ?? 0), source: 'ancienne partie')
+      ..addPointsInnovation(total.points - (already?.points ?? 0), source: 'ancienne partie');
+    _resetCount += total.resets - (already?.resets ?? 0);
+    _researchManager.grantPermanent(total.researches);
+    _agentManager.syncWithResearch();
+    _oldGame = total;
+    notifyListeners();
+  }
+
+  /// Couleurs de l'écran : 0 claires, 1 à 4 de plus en plus froides, 5 sombres.
+  int get storyMood {
+    final chapter = storyChapter;
+    if (chapter == 5) return 5;
+    if (chapter < 4) return 0;
+    final metal = _marketManager.remainingMetalRatio;
+    if (metal <= 0.10) return 4;
+    if (metal <= 0.25) return 3;
+    return metal <= 0.50 ? 2 : 1;
+  }
+
+  /// Plus de métal sur Terre, ni dans le stock du joueur.
+  bool get isStoryOver => _marketManager.isMetalDepleted && !_productionManager.canProducePaperclip;
+
+  /// La scène de fin doit s'ouvrir d'elle-même (une seule fois).
+  bool get isEndingDue => isStoryOver && !_story.endingSeen && !_story.isCatchingUp;
+
+  void markEndingSeen() {
+    if (_story.endingSeen) return;
+    _story.endingSeen = true;
+    notifyListeners();
+    saveOnImportantEvent();
+  }
+
+  /// Nouvelle version de l'IA : l'histoire repart du début.
+  void restartStory() {
+    _story.restart();
+    _backFromAbsence = false;
+  }
+
+  StoryFacts get _storyFacts => (
+        chapter: storyChapter,
+        clips: _statistics.totalPaperclipsProduced,
+        sold: _statistics.totalMoneyEarned > 0,
+        metalBought: _statistics.totalMetalPurchased > 0,
+        automates: _playerManager.autoClipperCount,
+        // Les recherches gardées d'une version à l'autre ne comptent pas.
+        researches: _researchManager.researchedNodes
+            .where((n) =>
+                n.id != 'root' &&
+                n.category != ResearchCategory.META &&
+                n.effect.type != ResearchEffectType.UNLOCK_AGENT)
+            .length,
+        agentAtWork: _agentManager.activeCount > 0,
+        backFromAbsence: _backFromAbsence,
+        metalPercent: _marketManager.remainingMetalRatio * 100,
+      );
+
+  /// Le bilan d'absence est ouvert par-dessus les messages de l'IA.
+  bool isStoryHidden = false;
+  bool _isAbsent = false;
+
+  /// À appeler après ce qui fait avancer la partie.
+  void _advanceStory([double elapsedSeconds = 0]) {
+    // Un message qu'on ne peut pas lire attend.
+    if (_isAbsent || isStoryHidden || needsRescueMetal) return;
+    if (_story.advance(_storyFacts, elapsedSeconds)) saveOnImportantEvent();
+  }
 
   void setAutoSellEnabled(bool value) {
     _marketManager.autoSellEnabled = value;
@@ -278,25 +353,26 @@ class GameState extends ChangeNotifier implements DomainPorts {
   void addEventListener(GameEventListener listener) => _eventBus.addListener(listener);
   void removeEventListener(GameEventListener listener) => _eventBus.removeListener(listener);
 
-  bool canBuyMetal() {
-    final totalPrice = GameConstants.METAL_PACK_AMOUNT * effectiveMetalUnitPrice;
-    return _resourceManager.canPurchaseMetal(totalPrice);
-  }
+  /// Quantité de métal du prochain achat, et son prix.
+  double get metalLot => _resourceManager.metalLot(effectiveMetalUnitPrice);
+  double get metalLotPrice => metalLot * effectiveMetalUnitPrice;
+
+  bool canBuyMetal() => _resourceManager.canPurchaseMetal(effectiveMetalUnitPrice);
+
+  /// Stock assez bas pour l'achat automatique et l'agent acheteur.
+  bool get isMetalLow =>
+      _playerManager.metal <
+      _playerManager.maxMetalStorage * GameConstants.METAL_AUTO_BUY_STOCK_SHARE;
 
   // Alias de compatibilité pour les écrans qui appellent gameState.purchaseMetal()
   bool purchaseMetal() {
-    final procurementLevel = _playerManager.upgrades['procurement']?.level ?? 0;
-    final upgradeDiscount = UpgradeEffectsCalculator.metalDiscount(level: procurementLevel);
     final researchDiscount = _researchManager.getResearchBonus('metalPurchaseDiscount');
     final appliedUnitPrice = effectiveMetalUnitPrice;
-    final totalPrice = GameConstants.METAL_PACK_AMOUNT * appliedUnitPrice;
-
-    final success = _resourceManager.purchaseMetal(totalPrice);
+    final amount = _resourceManager.purchaseMetal(appliedUnitPrice);
+    final success = amount > 0;
     if (success) {
       // Émission d'un événement analytics/jeu: achat de métal
-      final double amount = GameConstants.METAL_PACK_AMOUNT;
-      final double discountPct =
-          (1.0 - ((1.0 - upgradeDiscount) * (1.0 - researchDiscount))) * 100.0;
+      final double discountPct = researchDiscount * 100.0;
 
       _eventBus.emit(
         GameEvent(
@@ -306,12 +382,12 @@ class GameState extends ChangeNotifier implements DomainPorts {
             'unitPrice': appliedUnitPrice,
             'totalSpent': amount * appliedUnitPrice,
             'discountPct': discountPct,
-            'upgradeDiscountPct': upgradeDiscount * 100.0,
             'researchDiscountPct': researchDiscount * 100.0,
           },
         ),
       );
 
+      _advanceStory();
       notifyListeners();
     }
     return success;
@@ -319,7 +395,12 @@ class GameState extends ChangeNotifier implements DomainPorts {
 
   final Clock _clock;
 
-  GameState({Clock? clock}) : _clock = clock ?? SystemClock() {
+  /// Hasard du marché, à fournir pour rejouer deux fois la même partie.
+  final Random? _random;
+
+  GameState({Clock? clock, Random? random})
+      : _clock = clock ?? SystemClock(),
+        _random = random {
     _initializeManagers();
     _lastActiveAt = _clock.now();
   }
@@ -335,7 +416,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
     }
 
     _initializationError = null;
-    _initializationStackTrace = null;
 
     try {
       if (kDebugMode) {
@@ -354,7 +434,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
       }
     } catch (e, st) {
       _initializationError = e;
-      _initializationStackTrace = st;
       if (kDebugMode) {
         print('GameState: ERREUR CRITIQUE lors de l\'initialisation: $e');
         print(st);
@@ -366,7 +445,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
     try {
       _statistics = StatisticsManager();
       _resourceManager = ResourceManager();
-      _marketManager = MarketManager();
+      _marketManager = MarketManager(clock: _clock, random: _random);
       _levelSystem = LevelSystem();
       _autoSaveService = AutoSaveService(this);
 
@@ -378,6 +457,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
       // CHANTIER-03 : Manager arbre de recherche
       _researchManager = ResearchManager(_rareResourcesManager, _playerManager);
       
+      _researchManager.setLevelSystem(_levelSystem);
+      
       // CHANTIER-03 : Injecter ResearchManager dans PlayerManager pour bonus metalStorage
       _playerManager.setResearchManager(_researchManager);
       
@@ -385,9 +466,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
       _agentManager = AgentManager(
         _rareResourcesManager,
         _researchManager,
-        _playerManager,
-        _marketManager,
-        _resourceManager,
+        clock: _clock,
       );
 
       _progressionRules = ProgressionRulesService(
@@ -402,14 +481,14 @@ class GameState extends ChangeNotifier implements DomainPorts {
           notifyUnlock: (message) {
             _showUnlockNotification(message);
           },
+          onLevelReward: (innovation, quantum) {
+            _rareResourcesManager.addPointsInnovation(innovation, source: 'niveau $level');
+            _rareResourcesManager.addQuantum(quantum, source: 'niveau $level');
+          },
           saveOnImportantEvent: () async {
             await saveOnImportantEvent();
           },
         );
-      };
-
-      _levelSystem.onPathChoiceRequired = (level, options) {
-        _showUnlockNotification('Choix de chemin de progression disponible !');
       };
 
       // Manager de production basé sur les managers cœur de jeu
@@ -444,42 +523,34 @@ class GameState extends ChangeNotifier implements DomainPorts {
       _resourceManager.setPlayerManager(_playerManager);
       _resourceManager.setMarketManager(_marketManager);
       _resourceManager.setStatisticsManager(_statistics);
-      _resourceManager.setResearchManager(_researchManager);
-      _marketManager.setManagers(_playerManager, _statistics, _researchManager, levelSystem: _levelSystem);
+      _marketManager.setManagers(_statistics, _researchManager, levelSystem: _levelSystem);
     } catch (e) {
       print('Erreur lors de la création des managers: $e');
       rethrow;
     }
   }
 
-  /// Tick métier pour le temps de jeu.
+  /// Un pas de jeu, à l'écran comme pendant une absence.
   ///
-  /// Appelé par GameSessionController; aucun Timer n'est géré ici.
-  void incrementGameTime(int seconds) {
-    _statistics.updateGameTime(seconds);
+  /// [seconds] : temps vécu par l'usine ; [at] : instant simulé d'une absence.
+  void _playStep(double seconds, {DateTime? at}) {
+    _engine.tick(elapsedSeconds: seconds, autoSellEnabled: autoSellEnabled);
+    _agentManager.tick(seconds, gameState: this, at: at);
+    if (_playerManager.autoMetalBuyerEnabled && isMetalLow) purchaseMetal();
   }
+
+  double _playedSeconds = 0;
 
   void tick({required double elapsedSeconds}) {
     if (!_isInitialized || _isPaused) return;
     try {
-      _engine.tick(
-        elapsedSeconds: elapsedSeconds,
-        autoSellEnabled: autoSellEnabled,
-      );
-      
-      // CHANTIER-04 : Tick agents IA avec GameState pour actions réelles
-      _agentManager.tick(elapsedSeconds, gameState: this);
-
-      if (_playerManager.autoMetalBuyerEnabled) {
-        final isMetalLow = _playerManager.metal < (_playerManager.maxMetalStorage * 0.30);
-        final hasMinimumMoney = _playerManager.money > 100.0;
-        final isPriceAllowed =
-            effectiveMetalUnitPrice < GameConstants.METAL_AUTO_BUY_PRICE_MAX;
-
-        if (isMetalLow && hasMinimumMoney && isPriceAllowed) {
-          purchaseMetal();
-        }
-      }
+      _playStep(elapsedSeconds);
+      // Temps réellement joué : l'absence calculée ne passe pas par ici.
+      _playedSeconds += elapsedSeconds;
+      _statistics.updateGameTime(_playedSeconds.floor());
+      _playedSeconds -= _playedSeconds.floor();
+      _lastActiveAt = _clock.now();
+      _advanceStory(elapsedSeconds);
     } catch (e) {
       if (kDebugMode) {
         print('GameState: erreur lors du tick unifié: $e');
@@ -489,24 +560,30 @@ class GameState extends ChangeNotifier implements DomainPorts {
     notifyListeners();
   }
 
-  @override
-  void applyTick(double elapsedSeconds) {
-    tick(elapsedSeconds: elapsedSeconds);
-  }
-
   OfflineProgressResult applyOfflineWithService({
     required DateTime now,
     DateTime? lastActiveAt,
     DateTime? lastOfflineAppliedAt,
   }) {
-    return OfflineProgressService.apply(
-      engine: _engine,
-      autoSellEnabled: autoSellEnabled,
+    // Personne ne lit pendant l'absence : l'histoire reprend au retour.
+    _isAbsent = true;
+    final result = OfflineProgressService.apply(
+      playStep: (seconds, at) => _playStep(seconds, at: at),
+      statistics: _statistics,
       lastActiveAt: lastActiveAt,
       lastOfflineAppliedAt: lastOfflineAppliedAt,
       nowOverride: now,
       researchManager: _researchManager,
     );
+    _isAbsent = false;
+    if (result.didSimulate) {
+      if (result.absenceDuration.inHours >= 1) _backFromAbsence = true;
+      // Quelques secondes dans un autre écran ne font sauter aucun message.
+      if (result.absenceDuration.inMinutes >= 1) _story.catchUp(_storyFacts);
+      _advanceStory();
+      notifyListeners();
+    }
+    return result;
   }
 
   // tickMarket() supprimé — chemin unique : GameSessionController → tick(realElapsed)
@@ -521,26 +598,32 @@ class GameState extends ChangeNotifier implements DomainPorts {
     );
   }
 
-  // Réinitialisation simple de l'état de jeu
+  // Remise à zéro complète : rien ne passe d'une entreprise à la suivante.
+  // Le prestige, qui garde ses bonus permanents, passe par ResetManager.
   void reset() {
     _resetGameDataOnly();
 
-    _lastSaveTime = null;
+    _lastActiveAt = _clock.now();
+    _lastOfflineAppliedAt = null;
+    _offlineSpecVersion = null;
     _isPaused = false;
   }
 
   void _resetGameDataOnly() {
-    _playerManager.resetResources();
+    _playerManager.resetPlayerState();
     _marketManager.reset();
     _resourceManager.resetResources();
     _productionManager.reset();
     _levelSystem.reset();
     _statistics.reset();
+    _rareResourcesManager.resetResources(keepRareResources: false);
+    _researchManager.resetAll();
+    _agentManager.reset();
+    _resetHistory = [];
+    _resetCount = 0;
+    _oldGame = null;
 
-    _isInCrisisMode = false;
-    _crisisTransitionComplete = false;
-    _showingCrisisView = false;
-    _crisisStartTime = null;
+    restartStory();
   }
   
   // ============================================================================
@@ -559,44 +642,43 @@ class GameState extends ChangeNotifier implements DomainPorts {
   MarketManager get market => _marketManager;
   LevelSystem get level => _levelSystem;
 
-  // Représentation formatée du temps de jeu total
-  String get formattedPlayTime {
-    return UiFormattingUtils.formatDurationHms(
-      Duration(seconds: _statistics.totalGameTimeSec),
-    );
-  }
-
   void buyAutoclipper() {
-    final success = _engine.buyAutoclipper();
-    if (success) {
-      // Émettre un évènement dédié; l'autosave sera déclenchée côté runtime (post-frame + coalescing)
-      _eventBus.emit(
-        GameEvent(
-          type: GameEventType.autoclipperPurchased,
-          source: 'GameState',
-          severity: GameEventSeverity.info,
-          data: <String, Object?>{
-            'autoclippers': _playerManager.autoClipperCount,
-          },
-        ),
-      );
+    // GameEngine émet l'événement d'achat, qui déclenche l'autosave côté runtime.
+    if (_engine.buyAutoclipper()) {
+      _advanceStory();
       notifyListeners();
     }
   }
 
-  void addMetal(double amount) {
-    if (amount <= 0) {
-      return;
-    }
-    player.updateMetal(player.metal + amount);
+  // Recherches et agents : l'écran suit GameState, prévenu ici à chaque achat.
+
+  bool purchaseResearch(String nodeId) {
+    if (!_researchManager.research(nodeId)) return false;
+    _advanceStory();
     notifyListeners();
+    saveOnImportantEvent();
+    return true;
+  }
+
+  bool activateAgent(String agentId) {
+    if (!_agentManager.activateAgent(agentId)) return false;
+    _advanceStory();
+    notifyListeners();
+    saveOnImportantEvent();
+    return true;
+  }
+
+  void deactivateAgent(String agentId) {
+    _agentManager.deactivateAgent(agentId);
+    notifyListeners();
+    saveOnImportantEvent();
   }
 
   void producePaperclip() {
     // Flux officiel : délègue à ProductionManager.
     // La mise à jour des stats/XP/leaderboard est centralisée côté ProductionManager.
-    final before = _statistics.totalPaperclipsProduced;
     _engine.producePaperclip();
+    _advanceStory();
 
     // Les compteurs sont maintenant lus depuis StatisticsManager.
     notifyListeners();
@@ -668,12 +750,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
     _enterpriseId = null;
     _enterpriseName = 'Mon Entreprise';
     _enterpriseCreatedAt = null;
-    // Réinitialiser ressources rares (tout supprimer)
-    _rareResourcesManager.resetResources(keepRareResources: false);
-    // Note: totalResets est également réinitialisé lors de la suppression complète
-    
-    // Réinitialiser le GameState
-    initialize();
+    reset();
     notifyListeners();
     
     if (kDebugMode) {
@@ -701,8 +778,9 @@ class GameState extends ChangeNotifier implements DomainPorts {
       levelSystem: _levelSystem,
       statistics: _statistics,
       gameData: gameData,
-      onCrisisMode: (crisisData) => _handleCrisisModeData(crisisData),
     );
+    // Ancien format, sans instantané : l'histoire n'y était pas enregistrée.
+    if (gameData.isNotEmpty) _story.placeAt(_storyFacts);
 
     _applyUpgradeEffects();
 
@@ -712,28 +790,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
     notifyListeners();
   }
 
-  void _handleCrisisModeData(Map<String, dynamic> gameData) {
-    if (gameData['crisisMode'] != null) {
-      final crisisData = gameData['crisisMode'] as Map<String, dynamic>;
-      _isInCrisisMode = crisisData['isInCrisisMode'] as bool? ?? false;
-      _showingCrisisView = crisisData['showingCrisisView'] as bool? ?? false;
-      if (_isInCrisisMode) {
-        _crisisTransitionComplete = crisisData['crisisTransitionComplete'] as bool? ?? true;
-        if (crisisData.containsKey('crisisStartTime')) {
-          _crisisStartTime = DateTime.parse(crisisData['crisisStartTime'] as String);
-        }
-      }
-    }
-  }
-
   void updateLeaderboard() async {
     // No leaderboards in offline version
-  }
-
-  void setStorageMode(String mode) {
-    if (mode != 'local' && mode != 'cloud') return;
-    _storageMode = mode;
-    notifyListeners();
   }
 
   void showProductionLeaderboard() async {
@@ -790,13 +848,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
   }
 
   void _applyUpgradeEffects() {
-    if (_playerManager.upgrades['storage'] != null) {
-      int storageLevel = _playerManager.upgrades['storage']!.level;
-      double newCapacity = UpgradeEffectsCalculator.metalStorageCapacity(
-        storageLevel: storageLevel,
-      );
-      _playerManager.updateMaxMetalStorage(newCapacity);
-    }
+    _playerManager.updateMaxMetalStorage(GameConstants.INITIAL_STORAGE_CAPACITY);
   }
 
   /// Crée un snapshot sérialisable de l'état courant du jeu
@@ -804,7 +856,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
     final now = _clock.now();
     final metadata = <String, dynamic>{
       'schemaVersion': 1,
-      'snapshotSchemaVersion': 3, // CHANTIER-01: Version 3 pour entreprise unique
+      // Marque du nouveau jeu : toutes les versions d'avant la refonte écrivent 3.
+      'snapshotSchemaVersion': LocalGamePersistenceService.newGameSchemaVersion,
       'enterpriseId': _enterpriseId,
       'storageMode': _storageMode,
       'savedAt': now.toIso8601String(),
@@ -814,9 +867,9 @@ class GameState extends ChangeNotifier implements DomainPorts {
       'createdAt': (_enterpriseCreatedAt ?? now).toIso8601String(),
       'lastModified': now.toIso8601String(),
       'enterpriseName': _enterpriseName,
-      'lastActiveAt': (_lastActiveAt ?? now).toIso8601String(),
+      'lastActiveAt': (_lastActiveAt ?? now).toUtc().toIso8601String(),
       if (_lastOfflineAppliedAt != null)
-        'lastOfflineAppliedAt': _lastOfflineAppliedAt!.toIso8601String(),
+        'lastOfflineAppliedAt': _lastOfflineAppliedAt!.toUtc().toIso8601String(),
       if (_offlineSpecVersion != null) 'offlineSpecVersion': _offlineSpecVersion,
       'gameVersion': GameConstants.VERSION,
       'appVersion': GameConstants.VERSION,
@@ -834,6 +887,8 @@ class GameState extends ChangeNotifier implements DomainPorts {
       'researchManager': _researchManager.toJson(),
       'resetHistory': _resetHistory.map((e) => e.toJson()).toList(),
       'resetCount': _resetCount,
+      'story': _story.toJson(),
+      'oldGame': _oldGame?.toJson(),
       'game': {
         'enterpriseName': _enterpriseName,
       },
@@ -859,7 +914,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
     final lastOfflineAppliedRaw = metadata['lastOfflineAppliedAt'] as String?;
     _lastOfflineAppliedAt = lastOfflineAppliedRaw != null
         ? DateTime.tryParse(lastOfflineAppliedRaw)
-        : _lastOfflineAppliedAt;
+        : null;
 
     _offlineSpecVersion = metadata['offlineSpecVersion'] as String? ?? _offlineSpecVersion;
 
@@ -874,6 +929,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
     if (metaEnterpriseId != null && metaEnterpriseId.isNotEmpty) {
       _enterpriseId = metaEnterpriseId;
     }
+    _enterpriseCreatedAt = DateTime.tryParse('${metadata['createdAt']}')?.toLocal();
 
     // gameMode supprimé dans CHANTIER-01
 
@@ -918,26 +974,25 @@ class GameState extends ChangeNotifier implements DomainPorts {
           .toList();
     }
     _resetCount = (core['resetCount'] as int?) ?? 0;
+    _oldGame = OldGameCredit.fromJson(core['oldGame']);
 
     final statsCore = snapshot.stats;
     if (statsCore != null) {
       _statistics.loadFromJson(statsCore);
     }
 
+    final story = core['story'];
+    if (story is Map) {
+      _story.fromJson(Map<String, dynamic>.from(story));
+    } else {
+      _story.placeAt(_storyFacts);
+    }
+
     notifyListeners();
   }
 
-  void loadGameData(Map<String, dynamic> gameData) {
-    GamePersistenceMapper.loadGameData(
-      playerManager: _playerManager,
-      marketManager: _marketManager,
-      levelSystem: _levelSystem,
-      statistics: _statistics,
-      gameData: gameData,
-    );
-  }
-
-  Future<void> saveOnImportantEvent() async {
+  /// [always] : même si une autre sauvegarde vient d'avoir lieu.
+  Future<void> saveOnImportantEvent({bool always = false}) async {
     try {
       // Émission d'un événement pour orchestration externe (autosave, télémétrie, etc.)
       _eventBus.emit(
@@ -947,6 +1002,7 @@ class GameState extends ChangeNotifier implements DomainPorts {
           severity: GameEventSeverity.info,
           data: {
             'reason': 'game_state_saveOnImportantEvent',
+            'always': always,
           },
         ),
       );
@@ -956,36 +1012,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
         print('[GameState] Erreur lors de la sauvegarde événementielle: $e');
       }
     }
-  }
-
-  Map<String, bool> getVisibleScreenElements() {
-    return _progressionRules.getVisibleScreenElements(_levelSystem.level);
-  }
-
-  VisibleUiElements getVisibleUiElements() {
-    return _progressionRules.getVisibleUiElements(_levelSystem.level);
-  }
-
-  void chooseProgressionPath(ProgressionPath path) {
-    _engine.chooseProgressionPath(path);
-    saveOnImportantEvent();
-    notifyListeners();
-  }
-
-  bool canPurchaseUpgrade(String upgradeId) {
-    return _engine.canPurchaseUpgrade(upgradeId);
-  }
-
-  bool purchaseUpgrade(String upgradeId) {
-    final success = _engine.purchaseUpgrade(upgradeId);
-    if (success) {
-      saveOnImportantEvent();
-    }
-    return success;
-  }
-
-  Future<void> checkAndRestoreFromBackup() async {
-    await GamePersistenceOrchestrator.instance.checkAndRestoreFromBackup(this);
   }
 
   void _showUnlockNotification(String message) {
@@ -1003,13 +1029,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
     );
   }
 
-  void toggleCrisisInterface() {
-    if (!_isInCrisisMode || !_crisisTransitionComplete) return;
-
-    _showingCrisisView = !_showingCrisisView;
-    notifyListeners();
-  }
-
   // Contrôle explicite de la pause par le runtime
   void pause() {
     if (_isPaused) return;
@@ -1020,11 +1039,6 @@ class GameState extends ChangeNotifier implements DomainPorts {
   void resume() {
     if (!_isPaused) return;
     _isPaused = false;
-    notifyListeners();
-  }
-
-  void togglePause() {
-    _isPaused = !_isPaused;
     notifyListeners();
   }
 

@@ -12,13 +12,12 @@ class NotificationManager with ChangeNotifier {
   // Référence au contexte global pour afficher les SnackBars
   GlobalKey<ScaffoldMessengerState>? _scaffoldMessengerKey;
   
+  /// L'écran de jeu, quand il est ouvert : il montre les messages en haut, sans
+  /// couvrir « Produire » ni les onglets. Faux s'il est derrière un autre écran.
+  bool Function(GameNotification)? gameScreen;
+
   // Liste des notifications en attente
   final List<GameNotification> _pendingNotifications = [];
-  
-  // Définir le contexte
-  void setContext(BuildContext context) {
-    // Conservé pour compatibilité (ne plus utiliser).
-  }
 
   void setScaffoldMessengerKey(GlobalKey<ScaffoldMessengerState> key) {
     _scaffoldMessengerKey = key;
@@ -45,6 +44,8 @@ class NotificationManager with ChangeNotifier {
       duration: duration,
     );
     
+    if (gameScreen?.call(notification) ?? false) return;
+
     final isKeyAvailable = _scaffoldMessengerKey?.currentState != null;
     if (kDebugMode) {
       print('🔥🔥🔥 [NotificationManager] ScaffoldMessengerKey available: $isKeyAvailable 🔥🔥🔥');
@@ -132,16 +133,6 @@ class NotificationManager with ChangeNotifier {
     scaffoldMessenger.showSnackBar(snackBar);
   }
   
-  /// Efface toutes les notifications en attente et ferme les notifications affichées
-  void clearAll() {
-    _pendingNotifications.clear();
-    
-    _scaffoldMessengerKey?.currentState?.clearSnackBars();
-    
-    if (kDebugMode) {
-      appLogger.debug('[STATE] Toutes les notifications ont été effacées');
-    }
-  }
 }
 
 class GameNotification {

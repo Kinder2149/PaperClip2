@@ -1,33 +1,10 @@
-# PaperClip2 - Dossier Models
+# models/
 
-## Objectif
-
-Le dossier `models` contient les structures de données fondamentales, les interfaces et les classes de base qui définissent l'architecture du jeu. Ces modèles servent de contrats entre les différents composants du système.
-
-## Composants Principaux
-
-- **game_state.dart** : Classe centrale qui coordonne tous les managers et fournit un point d'accès unifié à l'état du jeu. Elle est utilisée avec Provider pour la gestion d'état.
-
-- **game_state_interfaces.dart** : Définit les interfaces que doivent implémenter les différents managers. Permet de découpler les composants et d'éviter les dépendances circulaires.
-
-- **json_loadable.dart** : Interface de base pour les objets qui peuvent être sérialisés/désérialisés en JSON. Utilisée par les managers pour la sauvegarde/chargement.
-
-- **event_system.dart** : Définit le système d'événements de l'application, permettant la communication entre composants.
-
-- **level_system.dart** : Gère le système de niveaux et d'expérience du joueur.
-
-- **progression_system.dart** : Gère la progression du joueur et les succès.
-
-- **upgrade.dart** : Modèles pour les améliorations disponibles dans le jeu.
-
-## Fichiers Legacy
-
-Certains fichiers sont marqués avec le suffixe `_legacy` pour indiquer qu'ils sont obsolètes mais conservés pour référence ou compatibilité :
-
-- **game_state_legacy.dart** : Ancienne version de l'état du jeu, conservée pour référence.
-
-Le gestionnaire de ressources a été remplacé par `lib/managers/resource_manager.dart`.
-
-## Notes Importantes
-
-La logique métier a été migrée des modèles vers les managers appropriés. Les modèles dans ce dossier se concentrent désormais sur la structure des données plutôt que sur la logique applicative.
+- `game_state.dart` : état central du jeu.
+- `progression_system.dart` (`level_system.dart` le réexporte) : niveaux et expérience.
+- `story.dart` : avancée de l'histoire.
+- `old_game_credit.dart` : ce qu'une ancienne partie a donné.
+- `event_system.dart` : annonces et notifications.
+- `statistics_manager.dart` : statistiques.
+- `agent.dart`, `research_node.dart`, `reset_history_entry.dart` : agents, recherches, recommencements.
+- `save_game.dart`, `save_metadata.dart` : format des sauvegardes.

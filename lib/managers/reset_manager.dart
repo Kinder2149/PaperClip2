@@ -22,6 +22,10 @@ class ResetManager extends ChangeNotifier {
            _gameState.statistics.totalPaperclipsProduced >= MIN_PAPERCLIPS_FOR_RESET;
   }
   
+  /// Ce qu'il faut avoir atteint, à afficher tant que [canReset] est faux.
+  String get missingForReset =>
+      'Il faut le niveau $MIN_LEVEL_FOR_RESET et 100 000 trombones fabriqués.';
+
   /// Calculer récompenses potentielles (synchrone, testable)
   ResetRewards calculatePotentialRewards() {
     return ResetRewardsCalculator.calculateRewards(
@@ -29,7 +33,6 @@ class ResetManager extends ChangeNotifier {
       totalMoneyEarned: _gameState.statistics.totalMoneyEarned,
       autoClipperCount: _gameState.playerManager.autoClipperCount,
       playerLevel: _gameState.levelSystem.currentLevel,
-      playTimeHours: _gameState.statistics.totalGameTimeSec / 3600.0,
       resetCount: _gameState.resetCount,
       researchesCompleted: _gameState.research.completedResearchCount,
       quantumResearchBonus: _getQuantumResearchBonus(),
@@ -87,10 +90,11 @@ class ResetManager extends ChangeNotifier {
       );
       
       // 5. Ajouter à l'historique
+      _gameState.restartStory();
       _gameState.addResetEntry(resetEntry);
       
       // 6. Sauvegarder
-      await _gameState.saveOnImportantEvent();
+      await _gameState.saveOnImportantEvent(always: true);
       
       if (kDebugMode) {
         print('[ResetManager] Reset terminé avec succès');
@@ -113,30 +117,13 @@ class ResetManager extends ChangeNotifier {
   /// Reset tous les managers dans l'ordre
   Future<void> _resetAllManagers() async {
     // Reset dans l'ordre pour éviter les dépendances
-    _gameState.playerManager.resetForProgression(); // autoclippers → 0, coût → 15€
+    _gameState.playerManager.resetForProgression(); // autoclippers → 0, coût → prix de départ
     _gameState.productionManager.reset();
     _gameState.marketManager.resetForProgression();
-    _gameState.levelSystem.reset();
+    _gameState.levelSystem.resetForProgression();
     _gameState.statistics.resetCurrentRun();
     _gameState.researchManager.resetForProgression();
     _gameState.agents.deactivateAll();
-  }
-  
-  /// Obtenir recommandation pour le joueur
-  String getResetRecommendation(int currentLevel, ResetRewards currentRewards) {
-    if (!canReset()) {
-      return 'Niveau $MIN_LEVEL_FOR_RESET minimum requis';
-    }
-    
-    if (currentLevel < 25) {
-      return 'Recommandé : Attendre niveau 25-30 pour plus de gains';
-    } else if (currentLevel >= 30 && currentRewards.quantum < 100) {
-      return 'Bon moment pour reset';
-    } else if (currentRewards.quantum >= 150) {
-      return 'Excellent moment pour reset !';
-    } else {
-      return 'Reset disponible';
-    }
   }
 }
 

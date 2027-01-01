@@ -128,7 +128,6 @@ class ProtectedHttpClient {
   }
 
   Future<_HttpResult> get(Uri uri, {Map<String, String>? headers}) => _send('GET', uri, headers: headers);
-  Future<_HttpResult> post(Uri uri, {Map<String, String>? headers, Object? body}) => _send('POST', uri, headers: headers, body: body);
   Future<_HttpResult> put(Uri uri, {Map<String, String>? headers, Object? body}) => _send('PUT', uri, headers: headers, body: body);
   Future<_HttpResult> delete(Uri uri, {Map<String, String>? headers}) => _send('DELETE', uri, headers: headers);
 }

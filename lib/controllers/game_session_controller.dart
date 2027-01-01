@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart';
 import 'package:paperclip2/models/game_state.dart';
@@ -21,8 +22,11 @@ class GameSessionController with ChangeNotifier {
   DateTime? _lastTickTime;
 
   bool _isRunning = false;
-
   bool get isRunning => _isRunning;
+
+  /// Renseignés par le runtime, d'après les états d'Android.
+  bool Function() isAway = () => false;
+  bool Function() hasFocus = () => true;
 
   GameSessionController(this.gameState, {Clock? clock}) : _clock = clock ?? SystemClock();
 
@@ -39,6 +43,8 @@ class GameSessionController with ChangeNotifier {
 
   void startGameLoop() {
     _gameLoopTimer?.cancel();
+    // En arrière-plan, la boucle attend le retour.
+    if (isAway()) return;
 
     _lastTickTime = _clock.now();
     _gameLoopTimer = Timer.periodic(
@@ -60,7 +66,13 @@ class GameSessionController with ChangeNotifier {
       final actualIntervalMs = _lastTickTime != null
           ? now.difference(_lastTickTime!).inMilliseconds
           : expectedIntervalMs;
-      final elapsedSeconds = actualIntervalMs / 1000;
+      // Android avait figé le jeu : c'est le retour qui compte cette absence.
+      if (actualIntervalMs > GameConstants.OFFLINE_STEP_SECONDS * 1000 && !hasFocus()) return;
+      // Horloge du téléphone changée en cours de partie : ni retour en arrière,
+      // ni bond de plusieurs heures en un seul tour.
+      final elapsedSeconds = actualIntervalMs <= 0
+          ? expectedIntervalMs / 1000
+          : min(actualIntervalMs / 1000, GameConstants.OFFLINE_STEP_SECONDS);
       _lastTickTime = now;
 
       final sw = Stopwatch()..start();
@@ -80,27 +92,12 @@ class GameSessionController with ChangeNotifier {
     }
   }
 
-  /// Méthode exposée pour les tests afin de simuler un tick
-  /// de jeu sans dépendre d'un Timer réel.
-  @visibleForTesting
-  void runProductionTickForTest() => _handleGameTick();
-
   /// Met en pause la session de jeu.
   void pauseSession() {
     // Annule la boucle de jeu et met en pause le domaine.
     _gameLoopTimer?.cancel();
     _gameLoopTimer = null;
     gameState.pause();
-  }
-
-  /// Reprend une session en pause.
-  void resumeSession() {
-    // Redémarre la boucle et remet le domaine en exécution.
-    if (!_isRunning) {
-      _isRunning = true;
-    }
-    gameState.resume();
-    startGameLoop();
   }
 
   /// Arrête proprement la session (timers, ressources).

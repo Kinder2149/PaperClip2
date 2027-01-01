@@ -1,7 +1,7 @@
 name: paperclip2
 description: Un jeu incrémental de production de trombones avec des mécaniques de gestion et d'optimisation.
 publish_to: 'none'
-version: 2.3.0+19
+version: 3.0.0+20
 
 environment:
   sdk: ^3.8.0
@@ -12,7 +12,6 @@ dependencies:
 
   # Interface utilisateur
   provider: ^6.1.1
-  fl_chart: ^1.2.0
   cupertino_icons: ^1.0.6
   uuid: ^4.5.1
   cached_network_image: ^3.2.3
@@ -25,9 +24,7 @@ dependencies:
   just_audio: ^0.10.5
 
   # Utilitaires
-  archive: ^4.0.2
   intl: ^0.20.2
-  logging: ^1.2.0
   flutter_dotenv: ^6.0.0
   json_annotation: ^4.11.0
   http: ^1.2.0
@@ -48,10 +45,8 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
-  mockito: ^5.4.4
   build_runner: ^2.4.8
   json_serializable: ^6.7.1
-  mocktail: ^1.0.3
   integration_test:
     sdk: flutter
 

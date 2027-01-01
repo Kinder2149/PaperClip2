@@ -15,7 +15,7 @@ class PricingAdviceService {
     if (newPrice > 1e8) {
       onWarning?.call(
         title: 'Prix Excessif!',
-        description: 'Ce prix pourrait affecter vos ventes',
+        description: 'Ce prix pourrait affecter tes ventes',
         detailedDescription: market.getPriceRecommendation(),
       );
     }

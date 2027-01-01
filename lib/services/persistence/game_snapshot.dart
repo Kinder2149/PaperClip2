@@ -38,8 +38,6 @@ class GameSnapshot {
     };
   }
 
-  String toJsonString() => jsonEncode(toJson());
-
   factory GameSnapshot.fromJson(Map<String, dynamic> json) {
     final rawMetadata = json['metadata'];
     final rawCore = json['core'];

@@ -100,24 +100,7 @@ class PaperclipTypography {
     fontWeight: FontWeight.w400,
     height: 1.3,
   );
-  
-  /// Overline - Surtitre (10px, semibold, uppercase)
-  /// Usage : Catégories, tags, labels supérieurs
-  static const TextStyle overline = TextStyle(
-    fontSize: 10,
-    fontWeight: FontWeight.w600,
-    height: 1.2,
-    letterSpacing: 1.2,
-  );
-  
-  /// Label - Labels de formulaires (14px, medium)
-  /// Usage : Labels d'inputs, checkboxes
-  static const TextStyle label = TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.w500,
-    height: 1.4,
-  );
-  
+
   // ==================== NUMERIC ====================
   
   /// Display Large - Grands nombres (48px, bold)

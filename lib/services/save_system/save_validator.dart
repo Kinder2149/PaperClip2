@@ -3,7 +3,6 @@
 
 import 'package:flutter/foundation.dart';
 import '../../utils/logger.dart';
-import 'package:paperclip2/constants/game_config.dart';
 
 /// Résultat d'une opération de validation.
 class ValidationResult {
@@ -18,9 +17,6 @@ class ValidationResult {
   
   /// Niveau de gravité des erreurs.
   final ValidationSeverity severity;
-  
-  /// Alias pour validatedData, pour compatibilité avec l'ancien code
-  Map<String, dynamic>? get sanitizedData => validatedData;
 
   ValidationResult({
     required this.isValid,
