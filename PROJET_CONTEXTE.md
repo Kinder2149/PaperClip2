@@ -13,12 +13,12 @@
 
 ```
 STATUT DU PROJET : En production
-MISSION : Refonte ClipFactory — En cours
+MISSION : Refonte ClipFactory — En attente de ton test
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites ; première vérification finale passée, ses défauts corrigés (2 bloquants, 7 gênants, 8 mineurs ; version 3.0.0, code 20) ; seconde vérification échouée sur a32b0f7, second tour de corrections fait le 2027-01-01 (un seul chemin de démarrage et de retour au jeu, absences, message de mise à jour, choix entre deux parties, profil, défauts mineurs) ; tout est vérifié par tests automatiques, captures et parties simulées, non essayé sur téléphone
-  Reste : fusion sur accord écrit de Kinder, paquet 3.0.0 construit sur le PC fixe, test interne, validation de Kinder. Deux défauts gênants à corriger avant la production (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide)
-  Prochaine action : accord écrit de Kinder pour la fusion. Troisième vérification réussie le 2027-01-01 (1604bed3) : bon pour un test sur téléphone, aucun défaut bloquant
-  Branche : claude/gracious-hopper-87kqvv (Kinder2149/PaperClip2)
+  Reste : paquet 3.0.0 construit sur le PC fixe, test interne, validation de Kinder. Deux défauts gênants à corriger avant la production (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide)
+  Prochaine action : construire le paquet 3.0.0 sur le PC fixe (section 9, F1 à F7), puis test interne par Kinder. Troisième vérification réussie et fusion dans main le 2027-01-01 (accord écrit de Kinder)
+  Branche : main (Kinder2149/PaperClip2)
   Date : 2027-01-01
 SERVICES : section 2
 IDÉES PARQUÉES :
