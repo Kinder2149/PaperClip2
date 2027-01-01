@@ -669,7 +669,7 @@ class ProfileScreen extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erreur lors de la déconnexion: $e'),
+          content: Text('La déconnexion n\'a pas abouti. Réessaie.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -799,7 +799,7 @@ class ProfileScreen extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erreur lors de la suppression: $e'),
+          content: Text('La suppression n\'a pas abouti. Réessaie.'),
           backgroundColor: Colors.red,
         ),
       );

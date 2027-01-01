@@ -30,22 +30,24 @@ class ProductionPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(16, gap, 16, gap),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (over) ...[
-                      const ResourceStatusWidget(),
+              child: ScrollHint(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(16, gap, 16, gap),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (over) ...[
+                        const ResourceStatusWidget(),
+                        SizedBox(height: gap),
+                        _StockCard(compact),
+                      ] else
+                        CardRow(_MoneyCard(compact), _StockCard(compact)),
                       SizedBox(height: gap),
-                      _StockCard(compact),
-                    ] else
-                      CardRow(_MoneyCard(compact), _StockCard(compact)),
-                    SizedBox(height: gap),
-                    _MetalCard(gap, compact),
-                    _Autoclippers(gap, compact),
-                    const ProductionBonusCard(),
-                  ],
+                      _MetalCard(gap, compact),
+                      _Autoclippers(gap, compact),
+                      const ProductionBonusCard(),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -140,6 +142,13 @@ class _MetalCard extends StatelessWidget {
       },
     );
     final tone = GameTone.of(context);
+    final stock = Text(
+      'Métal : ${view.stock}',
+      style: onCard(context).copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+    );
+    final use = Text(view.use, style: onCardSoft(context));
+    // Petit écran : chaque ligne tient en largeur, l'achat reste au-dessus de « Produire ».
+    Widget line(Widget text) => compact ? OneLine(text) : text;
 
     return Container(
       padding: compact ? const EdgeInsets.fromLTRB(12, 4, 12, 4) : const EdgeInsets.all(12),
@@ -151,42 +160,49 @@ class _MetalCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           MergeSemantics(
-            child: Row(
-              children: [
-                // Petit écran : toute la largeur au texte, qui tient sur moins de lignes.
-                if (!compact) ...[
-                  Icon(Icons.inventory_2, color: tone.text),
-                  const SizedBox(width: 14),
-                ],
-                Expanded(
-                  child: Column(
+            child: compact
+                ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Métal : ${view.stock}',
-                        style: onCard(context).copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                      Row(
+                        children: [
+                          Icon(Icons.inventory_2, size: 20, color: tone.text),
+                          const SizedBox(width: 8),
+                          Flexible(child: OneLine(stock)),
+                        ],
                       ),
-                      Text(view.use, style: onCardSoft(context)),
+                      OneLine(use),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Icon(Icons.inventory_2, color: tone.text),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [stock, use],
+                        ),
+                      ),
                     ],
                   ),
-                ),
-              ],
-            ),
           ),
           if (view.price != null) ...[
             SizedBox(height: compact ? 0 : 4),
-            Text.rich(
-              TextSpan(text: view.price, children: [
-                if (view.event != null)
-                  TextSpan(
-                    text: view.event,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: view.good ? tone.goodText : tone.alertText,
+            line(
+              Text.rich(
+                TextSpan(text: view.price, children: [
+                  if (view.event != null)
+                    TextSpan(
+                      text: view.event,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: view.good ? tone.goodText : tone.alertText,
+                      ),
                     ),
-                  ),
-              ]),
-              style: onCardSoft(context),
+                ]),
+                style: onCardSoft(context),
+              ),
             ),
           ],
           if (view.depleted) ...[
@@ -272,7 +288,7 @@ class _LotChoices extends StatelessWidget {
                     color: choice == selected ? PaperclipColors.gameBar : tone.textSoft,
                     width: choice == selected ? 2 : 1,
                   ),
-                  minimumSize: Size(0, compact ? 32 : 40),
+                  minimumSize: Size(0, compact ? 40 : 44),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   visualDensity: VisualDensity.standard,
                   textStyle: Theme.of(context).textTheme.labelLarge,
@@ -408,7 +424,7 @@ class _ProduceButton extends StatelessWidget {
       ),
     );
     final detail = view.enabled
-        ? '${GameFormat.number(view.metal, decimals: 2)} métal'
+        ? '${GameFormat.metalPerClip(view.metal)} métal'
         : (view.depleted ? 'Plus de métal' : 'Pas assez de métal');
 
     final tone = GameTone.of(context);

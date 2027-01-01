@@ -97,11 +97,14 @@ class ValueCard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Petit écran : le libellé rétrécit aussi, pour garder les achats à portée.
+            // Petit écran : le libellé grandit moins, pour garder les achats à portée.
             if (compact)
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(label, maxLines: 1, style: onCard(context).copyWith(fontSize: 14)),
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.2,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, style: onCard(context).copyWith(fontSize: 14)),
+                ),
               )
             else
               Text(label, textAlign: TextAlign.center, style: onCard(context).copyWith(fontSize: 14)),
@@ -119,15 +122,93 @@ class ValueCard extends StatelessWidget {
               ),
             ),
             if (detail != null)
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(detail!, maxLines: 1, style: onCardSoft(context)),
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: compact ? 1.2 : double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(detail!, maxLines: 1, style: onCardSoft(context)),
+                ),
               ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Une flèche en bas de la page tant qu'il reste quelque chose à faire défiler.
+class ScrollHint extends StatefulWidget {
+  /// Fond de la page et couleur de la flèche ; ceux du jeu par défaut.
+  final Color? background;
+  final Color? arrow;
+  final Widget child;
+
+  const ScrollHint({super.key, this.background, this.arrow, required this.child});
+
+  @override
+  State<ScrollHint> createState() => _ScrollHintState();
+}
+
+class _ScrollHintState extends State<ScrollHint> {
+  bool _more = false;
+
+  bool _update(ScrollMetrics metrics) {
+    final more = metrics.axis == Axis.vertical && metrics.extentAfter > 12;
+    if (more != _more && mounted) setState(() => _more = more);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = GameTone.of(context);
+    final background = widget.background ?? tone.background;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        NotificationListener<ScrollMetricsNotification>(
+          onNotification: (n) => _update(n.metrics),
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: (n) => _update(n.metrics),
+            child: widget.child,
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _more ? 1 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: Container(
+                height: 20,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [background.withValues(alpha: 0), background],
+                    stops: const [0, 0.7],
+                  ),
+                ),
+                child: Icon(Icons.keyboard_arrow_down, size: 20, color: widget.arrow ?? tone.text),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Une seule ligne : le texte rétrécit au lieu de passer à la ligne.
+class OneLine extends StatelessWidget {
+  final Widget child;
+
+  const OneLine(this.child, {super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: child);
 }
 
 /// Bouton d'achat vert, sans contour.
@@ -148,6 +229,8 @@ class BuyButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = GameTone.of(context);
+    // Petit écran et texte agrandi : toute la largeur au texte.
+    final bare = compact && MediaQuery.textScalerOf(context).scale(10) > 12;
     return FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
@@ -155,19 +238,58 @@ class BuyButton extends StatelessWidget {
         foregroundColor: Colors.white,
         disabledBackgroundColor: tone.disabledFill,
         disabledForegroundColor: tone.disabledText,
-        minimumSize: Size.fromHeight(compact ? 40 : 48),
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 4 : 10),
+        minimumSize: Size.fromHeight(compact ? 44 : 48),
+        padding: EdgeInsets.symmetric(horizontal: bare ? 10 : 16, vertical: compact ? 4 : 10),
         tapTargetSize: compact ? MaterialTapTargetSize.shrinkWrap : null,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 22),
-          const SizedBox(width: 10),
-          Flexible(child: Text(label, textAlign: TextAlign.center)),
+          if (!bare) ...[Icon(icon, size: 22), const SizedBox(width: 10)],
+          Flexible(
+            child: compact
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label, textAlign: TextAlign.center),
+                  )
+                : DottedText(label, textAlign: TextAlign.center),
+          ),
         ],
       ),
     );
+  }
+}
+
+/// Texte « … · … » : faute de place, il passe à la ligne au point, pas au milieu
+/// d'un prix ou d'une durée.
+class DottedText extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+
+  const DottedText(this.text, {super.key, this.style, this.textAlign});
+
+  @override
+  Widget build(BuildContext context) {
+    final full = DefaultTextStyle.of(context).style.merge(style);
+    return LayoutBuilder(builder: (context, constraints) {
+      final painter = TextPainter(
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+      );
+      final lines = [
+        for (final line in text.split('\n'))
+          (painter
+                    ..text = TextSpan(text: line, style: full)
+                    ..layout())
+                      .width <=
+                  constraints.maxWidth
+              ? line
+              : line.replaceAll(' · ', '\n'),
+      ];
+      painter.dispose();
+      return Text(lines.join('\n'), style: style, textAlign: textAlign);
+    });
   }
 }
 
@@ -287,7 +409,7 @@ class FoldCard extends StatelessWidget {
                           title,
                           style: onCard(context).copyWith(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
-                        Text(subtitle, style: onCardSoft(context)),
+                        DottedText(subtitle, style: onCardSoft(context)),
                       ],
                     ),
                   ),

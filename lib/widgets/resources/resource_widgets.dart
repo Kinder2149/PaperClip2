@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
+import 'package:paperclip2/widgets/design_system/game_cards.dart';
 
 /// Jauge « Métal restant sur Terre ».
 class ResourceStatusWidget extends StatelessWidget {
@@ -33,7 +34,7 @@ class ResourceStatusWidget extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('Métal restant sur Terre', style: bold.copyWith(fontSize: 15)),
+                  child: OneLine(Text('Métal restant sur Terre', style: bold.copyWith(fontSize: 15))),
                 ),
                 const SizedBox(width: 8),
                 Text('${view.percent}\u00a0%', style: bold.copyWith(fontSize: 20)),

@@ -62,10 +62,10 @@ class GameTone extends ThemeExtension<GameTone> {
   Color get chatMalus => _mix(PaperclipColors.chatMalus, 0xFFE8D0D3, 0xFF4A2226);
   Color get goodText => _mix(PaperclipColors.goodText, 0xFF1F5130, 0xFFB9E6C0);
 
-  /// Bouton éteint : encore lisible sur fond sombre.
+  /// Bouton éteint : il dit souvent ce qui manque, il doit rester lisible.
   Color get disabledFill =>
       Color.lerp(text.withValues(alpha: 0.12), const Color(0xFF39424E), dark)!;
-  Color get disabledText => Color.lerp(text.withValues(alpha: 0.38), const Color(0xFFA3AEBB), dark)!;
+  Color get disabledText => Color.lerp(text.withValues(alpha: 0.7), const Color(0xFFA3AEBB), dark)!;
 
   @override
   GameTone copyWith({double? cold, double? dark}) =>

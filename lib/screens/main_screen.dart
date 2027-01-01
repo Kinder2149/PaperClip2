@@ -17,6 +17,7 @@ import '../widgets/dialogs/offline_progress_dialog.dart';
 import '../widgets/dialogs/old_game_dialog.dart';
 import '../services/game_runtime_coordinator.dart';
 import '../theme/game_tone.dart';
+import '../widgets/design_system/game_cards.dart';
 import '../widgets/story/story_card.dart';
 import 'ending_screen.dart';
 import 'level_up_screen.dart';
@@ -178,11 +179,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget _buildTab(int index) {
     switch (index) {
       case 1:
-        return const MarketPanel();
+        return const ScrollHint(child: MarketPanel());
       case 2:
-        return const ResearchPanel();
+        return const ScrollHint(child: ResearchPanel());
       case 3:
-        return const LabPanel();
+        return const ScrollHint(child: LabPanel());
       default:
         return const ProductionPanel();
     }

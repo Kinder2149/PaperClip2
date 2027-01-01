@@ -62,7 +62,7 @@ class SalesBonusCard extends StatelessWidget {
   }
 }
 
-String _plural(int n) => '$n bonus';
+String _plural(int n) => n == 0 ? 'Aucun bonus' : '$n bonus';
 
 /// L'événement en cours, visible sans ouvrir la carte.
 String _event(GameState game, List<BonusRow> rows) {
@@ -93,9 +93,15 @@ class _Rows extends StatelessWidget {
     );
   }
 
+  /// Une durée (« 2 min 40 ») ne se coupe pas en fin de ligne.
+  static String _solid(String label) => label.replaceAllMapped(
+      RegExp(r'(\d) (min|h|s)\b( (?=\d))?'),
+      (m) => '${m[1]}\u00a0${m[2]}${m[3] == null ? '' : '\u00a0'}');
+
   Widget _line(BuildContext context, GameTone tone, BonusRow row) {
     var style = onCard(context).copyWith(fontSize: 14);
-    if (row.kind == BonusKind.source) style = onCardSoft(context);
+    final indented = row.kind == BonusKind.source || row.kind == BonusKind.detail;
+    if (indented) style = onCardSoft(context);
     if (row.kind == BonusKind.heading || row.kind == BonusKind.total) {
       style = style.copyWith(fontWeight: FontWeight.bold);
     }
@@ -109,14 +115,14 @@ class _Rows extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.only(
           top: row.kind == BonusKind.heading ? 8 : 3,
-          left: row.kind == BonusKind.source ? 14 : 0,
+          left: indented ? 14 : 0,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Text(
-                row.kind == BonusKind.total ? '= ${row.label}' : row.label,
+                row.kind == BonusKind.total ? '= ${row.label}' : _solid(row.label),
                 style: style,
               ),
             ),

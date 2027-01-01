@@ -139,6 +139,7 @@ void main() {
       for (final partie in [...reference.values, ...leger.values, ...assidu.values]) {
         expect(partie.etapes['Marché']!.inMinutes, lessThan(15));
         expect(partie.etapes['Améliorations']!.inHours, lessThan(24));
+        expect(partie.etapes['Labo']!.inHours, lessThan(24));
         expect(partie.etapes['premier agent']!.inHours, lessThan(24));
       }
     });
@@ -331,6 +332,15 @@ void main() {
       for (final partie in suite.skip(1)) {
         expect(partie.fin, lessThan(suite.first.fin));
         expect(partie.jours, greaterThan(1), reason: 'plus rapide, mais encore une vraie partie');
+      }
+    });
+
+    test('chaque nouvelle version vide la Terre plus tôt que la précédente', () {
+      for (var i = 1; i < suite.length; i++) {
+        final nom = 'partie ${i + 1}';
+        expect(suite[i].vide!, lessThan(suite[i - 1].vide!), reason: nom);
+        // La fin se voit au retour du joueur : deux parties peuvent finir au même passage.
+        expect(suite[i].fin, lessThanOrEqualTo(suite[i - 1].fin), reason: nom);
       }
     });
 

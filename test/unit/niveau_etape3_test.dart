@@ -202,7 +202,7 @@ void main() {
 
     expect(find.text('Bon retour !'), findsOneWidget);
     expect(ecran, findsNothing);
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('Reprendre'));
     await passer(tester, 3);
     Finder dans(String t) => find.descendant(of: ecran, matching: find.text(t));
     expect(dans('Niveaux'), findsOneWidget);

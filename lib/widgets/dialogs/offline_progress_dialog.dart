@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/services/offline_progress_service.dart';
 import 'package:paperclip2/services/format/game_format.dart';
+import 'package:paperclip2/widgets/design_system/game_cards.dart';
 
 class OfflineProgressDialog extends StatelessWidget {
   final Duration absenceDuration;
@@ -58,8 +59,10 @@ class OfflineProgressDialog extends StatelessWidget {
         constraints: BoxConstraints(
           maxWidth: 400,
         ),
-        padding: const EdgeInsets.all(24),
-        child: Column(
+        // Petit écran, texte agrandi : tout reste accessible.
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
@@ -76,7 +79,7 @@ class OfflineProgressDialog extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Tu es parti pendant',
+              'Ton absence a duré',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.grey[600],
               ),
@@ -107,10 +110,12 @@ class OfflineProgressDialog extends StatelessWidget {
                       color: Colors.orange[700],
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      'Production limitée à ${GameConstants.OFFLINE_MAX_DURATION.inHours} heures',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.orange[700],
+                    Flexible(
+                      child: Text(
+                        'Production limitée à ${GameConstants.OFFLINE_MAX_DURATION.inHours} heures',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.orange[900],
+                        ),
                       ),
                     ),
                   ],
@@ -156,7 +161,7 @@ class OfflineProgressDialog extends StatelessWidget {
                   ),
                 ),
                 child: const Text(
-                  'OK',
+                  'Reprendre',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -165,6 +170,7 @@ class OfflineProgressDialog extends StatelessWidget {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -203,10 +209,12 @@ class OfflineProgressDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                value,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+              OneLine(
+                Text(
+                  value,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],

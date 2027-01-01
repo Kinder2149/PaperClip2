@@ -25,6 +25,8 @@ class GameFormat {
 
   static final NumberFormat _upToOneDecimal = NumberFormat('#,##0.#', _locale);
 
+  static final NumberFormat _metalPerClip = NumberFormat('0.00#', _locale);
+
   static final NumberFormat _int = NumberFormat.decimalPattern(_locale);
 
   static String money(double value, {int decimals = 2}) {
@@ -55,6 +57,9 @@ class GameFormat {
 
   /// Une décimale au plus : « 24 », « 14,4 ».
   static String upToOneDecimal(double value) => _upToOneDecimal.format(value);
+
+  /// Métal par trombone : « 0,10 », « 0,095 ».
+  static String metalPerClip(double value) => _metalPerClip.format(value);
 
   /// « 3 h 05 », « 12 min », « moins d'une minute ».
   static String duration(Duration value) {

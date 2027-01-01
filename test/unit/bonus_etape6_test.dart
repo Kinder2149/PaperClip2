@@ -218,7 +218,7 @@ void main() {
           }
           final production = ActiveBonuses.production(etat);
           final ventes = ActiveBonuses.sales(etat);
-          expect(verifier(production), 3);
+          expect(verifier(production), 4); // Le quatrième : la place pour le métal.
           expect(texte(ventes), contains('Mémoire des clients (10 fois)'));
           expect(
               _nombre(total(production, 'Par trombone')),

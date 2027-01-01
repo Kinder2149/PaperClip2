@@ -8,6 +8,7 @@ import 'package:paperclip2/models/story.dart';
 import 'package:paperclip2/screens/conversation_screen.dart';
 import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/theme/game_tone.dart';
+import 'package:paperclip2/widgets/design_system/game_cards.dart';
 
 /// Les derniers messages de la conversation, en haut des onglets : deux, ou un
 /// seul sur petit écran. Un appui ouvre tout l'historique.
@@ -21,7 +22,7 @@ class StoryCard extends StatelessWidget {
     final last = thread.skip(max(0, thread.length - (small ? 1 : 2)));
     final tone = GameTone.of(context);
     // Texte agrandi : le cadre laisse toujours de la place au reste de l'écran.
-    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: small ? 1.3 : 1.5);
     // Deux lignes par bulle : un nouveau message ne déplace pas les boutons.
     final bubble = ChatBubble.heightOf(scaler, lines: 2, tight: small);
     final hint = TextStyle(fontSize: 12, height: 1.3, color: tone.textSoft);
@@ -39,40 +40,25 @@ class StoryCard extends StatelessWidget {
             child: InkWell(
               onTap: () => ConversationScreen.open(context),
               child: Padding(
-                padding: small ? const EdgeInsets.all(6) : const EdgeInsets.fromLTRB(10, 6, 10, 8),
-                child: small
-                    ? ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: bubble),
-                        child: Center(
-                          heightFactor: 1,
-                          child: Stack(
-                            alignment: last.single.from == Speaker.ai
-                                ? Alignment.centerLeft
-                                : Alignment.centerRight,
-                            children: [
-                              // Sans place pour la phrase : l'icône dit qu'il y a une suite.
-                              Icon(Icons.forum_outlined, size: 18, color: tone.textSoft),
-                              ChatBubble(last.single, tight: true, short: true),
-                            ],
-                          ),
-                        ),
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(ChatTexts.open, style: hint),
-                          const SizedBox(height: 4),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(minHeight: 2 * bubble + 6),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              spacing: 6,
-                              children: [for (final m in last) ChatBubble(m, short: true)],
-                            ),
-                          ),
-                        ],
+                padding: small ? const EdgeInsets.fromLTRB(8, 3, 8, 6) : const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OneLine(Text(ChatTexts.open, style: hint)),
+                    SizedBox(height: small ? 2 : 4),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: small ? bubble : 2 * bubble + 6,
                       ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 6,
+                        children: [for (final m in last) ChatBubble(m, tight: small, short: true)],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

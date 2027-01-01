@@ -7,8 +7,9 @@ import '../format/game_format.dart';
 
 /// [heading] ouvre un calcul : [base], multiplié par chaque [factor], donne
 /// [total]. Les [source] détaillent le facteur au-dessus d'elles : elles
-/// s'ajoutent entre elles. [other] : un bonus hors de ces calculs.
-enum BonusKind { heading, base, factor, source, total, note, other }
+/// s'ajoutent entre elles. [other] : un bonus hors de ces calculs ; [detail] :
+/// d'où il vient, sans compter une seconde fois.
+enum BonusKind { heading, base, factor, source, total, note, other, detail }
 
 /// Une ligne de la carte « bonus actifs ». [good] ne vaut que pour un événement.
 typedef BonusRow = ({BonusKind kind, String label, String value, bool? good});
@@ -27,6 +28,7 @@ class ActiveBonuses {
       .._automates()
       .._metalUse()
       .._metalPrice()
+      .._storage()
       .._others();
     return b.rows;
   }
@@ -48,7 +50,8 @@ class ActiveBonuses {
       final detailed = i + 1 < rows.length && rows[i + 1].kind == BonusKind.source;
       if (rows[i].kind == BonusKind.source ||
           rows[i].kind == BonusKind.other ||
-          (rows[i].kind == BonusKind.factor && !detailed)) {
+          // « Niveau 1 : ×1,00 » n'en est pas encore un.
+          (rows[i].kind == BonusKind.factor && !detailed && rows[i].value != _times(1))) {
         n++;
       }
     }
@@ -126,7 +129,7 @@ class ActiveBonuses {
     _add(BonusKind.heading, 'Fabrication des automates');
     _add(
       BonusKind.base,
-      count > 1 ? '$count automates' : '$count automate',
+      _automatesOf(count),
       '${GameFormat.number(count * GameConstants.BASE_AUTOCLIPPER_PRODUCTION, decimals: 2)} / s',
     );
     _add(BonusKind.factor, 'Niveau ${game.levelSystem.level}',
@@ -161,10 +164,10 @@ class ActiveBonuses {
     if (_research('metalEfficiency').isEmpty) return;
     _add(BonusKind.heading, 'Métal par trombone');
     _add(BonusKind.base, 'Sans bonus',
-        GameFormat.number(GameConstants.METAL_PER_PAPERCLIP, decimals: 2));
+        GameFormat.metalPerClip(GameConstants.METAL_PER_PAPERCLIP));
     _researchFactor('Économie', 'metalEfficiency', sign: -1);
     _add(BonusKind.total, 'Par trombone',
-        GameFormat.number(game.productionManager.metalPerPaperclip, decimals: 2));
+        GameFormat.metalPerClip(game.productionManager.metalPerPaperclip));
   }
 
   void _metalPrice() {
@@ -179,46 +182,83 @@ class ActiveBonuses {
     _add(BonusKind.total, 'Tu paies', GameFormat.money(pack * game.effectiveMetalUnitPrice));
   }
 
-  /// Recherches déjà comptées dans un calcul, ici ou sur le Marché.
-  static const _counted = [
-    'productionSpeed',
-    'productionBulk',
-    'heritageProduction',
-    'metalEfficiency',
-    'metalPurchaseDiscount',
-  ];
+  void _storage() {
+    final count = game.playerManager.autoClipperCount;
+    final level = game.levelSystem;
+    if (level.level == 1 && _research('metalStorage').isEmpty) return;
+    final max = game.playerManager.maxMetalStorage;
+    final bonus = level.storageMultiplier * (1 + game.research.getResearchBonus('metalStorage'));
+    _add(BonusKind.heading, 'Place pour le métal');
+    _add(BonusKind.base, count == 0 ? 'Sans bonus' : 'Avec ${_automatesOf(count)}',
+        GameFormat.upToOneDecimal(max / bonus));
+    _add(BonusKind.factor, 'Niveau ${level.level}', _times(level.storageMultiplier));
+    _researchFactor('Stockage', 'metalStorage');
+    _add(BonusKind.total, 'Place', GameFormat.upToOneDecimal(max));
+  }
+
+  static String _automatesOf(int count) => count > 1 ? '$count automates' : '$count automate';
+
+  Iterable<ResearchNode> _effects(ResearchEffectType type) =>
+      game.research.researchedNodes.where((n) => n.id != 'root' && n.effect.type == type);
+
+  /// Un seul bonus pour toutes les recherches qui vont dans le même sens, leurs
+  /// noms dessous.
+  void _together(String title, Iterable<({String name, double value})> sources,
+      {String Function(double total)? value}) {
+    if (sources.isEmpty) return;
+    final total = sources.fold(0.0, (sum, s) => sum + s.value);
+    _add(BonusKind.other, title, (value ?? _percent)(total));
+    _add(BonusKind.detail, sources.map((s) => s.name).join(', '));
+  }
+
+  List<({String name, double value})> _resetBonus(String stat) => [
+        for (final n in _effects(ResearchEffectType.MODIFY_RESET))
+          if (n.effect.params[stat] case final num value) (name: n.name, value: value.toDouble()),
+      ];
 
   void _others() {
     final before = rows.length;
     _add(BonusKind.heading, 'Et aussi');
     final level = game.levelSystem;
-    if (level.level > 1) {
-      _add(BonusKind.other, 'Niveau ${level.level} : place pour le métal',
-          _percent(level.storageMultiplier - 1));
-    }
     if (level.xpBoostLeft > Duration.zero) {
-      _add(BonusKind.other, 'Expérience gagnée plus vite, ${_left(level.xpBoostLeft)}');
+      _add(BonusKind.other, 'Expérience ×2, ${_left(level.xpBoostLeft)}');
     }
-    for (final node in game.research.researchedNodes) {
-      if (node.id == 'root' ||
-          node.category == ResearchCategory.MARKET ||
-          _counted.any((s) => _stat(node, s) != 0) ||
-          _stat(node, 'heritageDemand') != 0) {
+    for (final s in _research('autoclipperDiscount')) {
+      _add(BonusKind.other, s.name, _percent(-s.value));
+    }
+    for (final s in _research('offlineProduction')) {
+      _add(BonusKind.other, s.name, _percent(s.value));
+    }
+    for (final n in _effects(ResearchEffectType.UNLOCK_FEATURE)) {
+      _add(BonusKind.other, n.name);
+    }
+    _together('Quantum gagné en recommençant', _resetBonus('quantumBonus'));
+    _together('Points gagnés en recommençant', _resetBonus('innovationBonus'));
+    if (game.isLabUnlocked) _team();
+    if (rows.length == before + 1) rows.removeLast();
+  }
+
+  /// Équipe du Labo : places, formation, agents au travail et agents prêts.
+  void _team() {
+    final agents = game.agents;
+    _together(
+      'Places pour les agents',
+      [for (final n in _effects(ResearchEffectType.UNLOCK_SLOT)) (name: n.name, value: 1)],
+      value: (_) => '${agents.maxSlots}',
+    );
+    _together('Attente des agents', [
+      for (final s in _research('agentEfficiency')) (name: s.name, value: -s.value),
+    ]);
+    for (final agent in agents.activeAgents) {
+      final left = _agentLeft(agent);
+      // L'agent de production est dans la vitesse, celui de marché au Marché.
+      if (left == null || agent.id == 'production_optimizer' || agent.id == 'market_analyst') {
         continue;
       }
-      _add(BonusKind.other, '${node.name} : ${node.description}');
+      _add(BonusKind.other, '${agent.name}, ${_left(left)}');
     }
-    if (game.isLabUnlocked) {
-      for (final agent in game.agents.activeAgents) {
-        final left = _agentLeft(agent);
-        // L'agent de production est dans la vitesse, celui de marché au Marché.
-        if (left == null || agent.id == 'production_optimizer' || agent.id == 'market_analyst') {
-          continue;
-        }
-        _add(BonusKind.other, '${agent.name}, ${_left(left)}');
-      }
-    }
-    if (rows.length == before + 1) rows.removeLast();
+    final ready = _effects(ResearchEffectType.UNLOCK_AGENT).map((n) => n.name);
+    if (ready.isNotEmpty) _add(BonusKind.detail, 'Débloqués dans le Labo : ${ready.join(', ')}');
   }
 
   void _demand() {
@@ -260,17 +300,15 @@ class ActiveBonuses {
       _add(BonusKind.note, 'Plafonné à ${GameFormat.money(cashed)}.');
     }
     for (final s in _research('maxSalePrice')) {
-      _add(BonusKind.other, '${s.name} : plafond ${_percent(s.value)}');
+      _add(BonusKind.other, '${s.name} : prix maximum', _percent(s.value));
     }
   }
 
   void _salesOthers() {
     final before = rows.length;
     _add(BonusKind.heading, 'Et aussi');
-    for (final node in game.research.researchedNodes) {
-      if (_stat(node, 'volatilityReduction') != 0) {
-        _add(BonusKind.other, '${node.name} : ${node.description}');
-      }
+    for (final s in _research('volatilityReduction')) {
+      _add(BonusKind.other, '${s.name} : variations du concurrent', _percent(-s.value));
     }
     final agent = game.agents.getAgent('market_analyst');
     final left = agent == null || !game.isLabUnlocked ? null : _agentLeft(agent);

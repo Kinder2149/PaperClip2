@@ -773,9 +773,8 @@ void main() {
         for (final achats in [Achats.gourmand, Achats.sansEconomie]) {
           final partie = Simulateur(joueur, achats: achats).jouer();
           expect(partie.etapes, contains('pénurie'));
-          // Marge : la cible est 3 jours. La place gagnée à chaque niveau (3.1.0)
-          // a pris 0,1 jour ; le rythme se règle à la fin du chantier (étape 7).
-          expect(partie.jours, inInclusiveRange(3.1, 5), reason: achats.name);
+          // Marge : la cible est 3 jours.
+          expect(partie.jours, inInclusiveRange(3.3, 5), reason: achats.name);
         }
       });
     }
@@ -999,8 +998,8 @@ void main() {
 
   test('Version 3.0.0 : seules les parties d\'avant la refonte sont reconnues comme anciennes',
       () async {
-    expect(GameConstants.APP_VERSION, '3.0.0');
-    expect(File('pubspec.yaml').readAsStringSync(), contains('version: 3.0.0+20'));
+    expect(GameConstants.APP_VERSION, '3.1.0');
+    expect(File('pubspec.yaml').readAsStringSync(), contains('version: 3.1.0+21'));
     for (final type in ['debutant', 'moyen', 'avance', 'bloquee', 'vente_coupee']) {
       expect(OldGames.isOld(ancienInstantane(type)), isTrue, reason: type);
     }

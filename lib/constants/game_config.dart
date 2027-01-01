@@ -10,7 +10,7 @@ class GameConstants {
   static const String VERSION = '1.0.3';
   /// Version affichée au joueur, identique à celle de pubspec.yaml.
   // ignore: constant_identifier_names
-  static const String APP_VERSION = '3.0.0';
+  static const String APP_VERSION = '3.1.0';
 
   /// Lettres accentuées comprises, chiffres, espaces, tirets, points, apostrophes.
   // ignore: non_constant_identifier_names
@@ -83,7 +83,7 @@ class GameConstants {
   // Avec les recherches d'économie de métal (research_manager.dart), c'est ce qui
   // règle la durée d'une partie : passé le premier jour, la production ne monte
   // presque plus et la Terre se vide à vitesse constante.
-  static const double INITIAL_MARKET_METAL = 16500000.0;
+  static const double INITIAL_MARKET_METAL = 17500000.0;
   //======================================================================
   // SECTION: COÛTS ET LIMITES DU JEU
   //======================================================================

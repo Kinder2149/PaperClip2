@@ -245,7 +245,7 @@ class AppBootstrapController extends ChangeNotifier {
         await Future<void>.delayed(const Duration(seconds: 2));
         if (!await CloudPortManager.instance.activate(reason: 'sync_retry_uid=$uid')) {
           NotificationManager.instance.showNotification(
-            message: '⚠️ Erreur configuration cloud - Réessaie',
+            message: 'La sauvegarde en ligne ne répond pas. Réessaie.',
             level: NotificationLevel.ERROR,
             duration: const Duration(seconds: 5),
           );
@@ -267,7 +267,7 @@ class AppBootstrapController extends ChangeNotifier {
       if (result.isSuccess) {
         if (result.syncedCount > 0) {
           unawaited(_showNotificationWhenReady(
-            message: '✅ Sauvegarde synchronisée',
+            message: 'Ta partie est enregistrée en ligne',
             level: NotificationLevel.SUCCESS,
             source: 'SYNC',
           ));
@@ -327,7 +327,7 @@ class AppBootstrapController extends ChangeNotifier {
 
   void _showOfflineNotification() {
     _showNotificationWhenReady(
-      message: '📡 Pas de connexion — mode hors ligne',
+      message: 'Pas de connexion : ta partie reste sur ce téléphone',
       level: NotificationLevel.WARNING,
       source: 'OFFLINE',
     );

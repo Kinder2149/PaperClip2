@@ -11,6 +11,7 @@ import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/services/theme_service.dart';
 import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
+import 'package:paperclip2/widgets/design_system/game_cards.dart';
 import 'package:paperclip2/widgets/story/story_card.dart';
 
 /// Plein écran à chaque niveau, ou un seul pour plusieurs niveaux d'un coup :
@@ -77,11 +78,15 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
             child: Column(
               children: [
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(22, compact ? 10 : 24, 22, 8),
-                    child: ups == null
-                        ? const SizedBox.shrink()
-                        : _Content(ups, features: _features, boost: _boost, compact: compact),
+                  child: ScrollHint(
+                    background: tone.bar,
+                    arrow: Colors.white,
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(22, compact ? 10 : 24, 22, 8),
+                      child: ups == null
+                          ? const SizedBox.shrink()
+                          : _Content(ups, features: _features, boost: _boost, compact: compact),
+                    ),
                   ),
                 ),
                 Padding(
@@ -304,7 +309,11 @@ class _Gain extends StatelessWidget {
         children: [
           Icon(icon, size: 22, color: Colors.white),
           const SizedBox(width: 14),
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 15, color: Colors.white))),
+          Expanded(
+            child: OneLine(
+              Text(label, style: const TextStyle(fontSize: 15, color: Colors.white)),
+            ),
+          ),
           const SizedBox(width: 8),
           Text(
             value,

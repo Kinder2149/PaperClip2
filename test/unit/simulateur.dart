@@ -104,6 +104,10 @@ class Resultat {
   final List<(Duration, String)> messages = [];
   final List<({Duration duree, int trombones, double gains, double tauxAvant})> absences = [];
   late Duration fin;
+
+  /// Instant où la Terre s'est vidée, même pendant une absence : [fin] attend le
+  /// retour du joueur, et ne tombe donc qu'aux heures de ses passages.
+  Duration? vide;
   Duration enJeu = Duration.zero;
   int calculAbsenceMaxMs = 0;
   int trombones = 0;
@@ -145,6 +149,7 @@ class Simulateur {
   final HorlogeSimulee horloge;
   late final GameState etat;
   final _android = AppLifecycleHandler();
+  late final DateTime _premiereHeure;
   late DateTime _debut;
   late Resultat _r;
   double _clics = 0;
@@ -153,6 +158,7 @@ class Simulateur {
 
   Simulateur(this.joueur, {this.achats = Achats.auMoinsCher, int graine = 1, DateTime? depart})
       : horloge = HorlogeSimulee(depart ?? DateTime.utc(2027, 1, 4, 18, 30)) {
+    _premiereHeure = horloge.heure;
     TestWidgetsFlutterBinding.ensureInitialized();
     etat = enSilence(() {
       final partie = GameState(clock: horloge, random: Random(graine));
@@ -175,6 +181,7 @@ class Simulateur {
   Resultat jouer({int joursMax = 40, void Function(Simulateur)? aChaquePassage}) => enSilence(() {
         _r = Resultat();
         _debut = horloge.heure;
+        etat.marketManager.addListener(_surveillerLaTerre);
         _message = 0;
         _dernierMessage = '';
         _noter();
@@ -189,6 +196,7 @@ class Simulateur {
           _absence(depart.difference(horloge.heure));
           duree = minutes;
         }
+        etat.marketManager.removeListener(_surveillerLaTerre);
         _r
           ..fin = _ecoule
           ..trombones = etat.statistics.totalPaperclipsProduced
@@ -200,8 +208,32 @@ class Simulateur {
         return _r;
       });
 
-  /// Lance la nouvelle version, comme à la fin de la scène.
+  /// Temps de marché, en secondes : il avance aussi pendant le calcul d'une absence.
+  double get _tempsMarche => etat.marketManager.toJson()['totalGameTime'] as double;
+  double _marcheAuDepart = 0;
+
+  void _surveillerLaTerre() {
+    if (_r.vide != null || !etat.marketManager.isMetalDepleted) return;
+    // Pendant une absence, l'horloge est déjà au retour.
+    final depart = _departAbsence;
+    _r.vide = depart == null
+        ? _ecoule
+        : depart +
+            Duration(
+                seconds: (_tempsMarche - _marcheAuDepart) ~/
+                    (1 + etat.research.getResearchBonus('offlineProduction')));
+  }
+
+  Duration? _departAbsence;
+
+  /// Lance la nouvelle version, comme à la fin de la scène, à l'heure où la
+  /// première partie a commencé : une partie lancée le matin et une lancée le soir
+  /// n'ont pas les mêmes nuits, leurs durées ne se comparent pas.
   Future<({int quantum, int innovation})> recommencer() async {
+    final h = horloge.heure;
+    var depart = DateTime.utc(h.year, h.month, h.day, _premiereHeure.hour, _premiereHeure.minute);
+    if (depart.isBefore(h)) depart = depart.add(const Duration(days: 1));
+    horloge.heure = depart;
     final resultat = await runZoned(
       etat.performProgressionReset,
       zoneSpecification: ZoneSpecification(print: (_, _, _, _) {}),
@@ -251,9 +283,12 @@ class Simulateur {
     const depart = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
     const retour = [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed];
     depart.forEach(_android.didChangeAppLifecycleState);
+    _departAbsence = _ecoule;
+    _marcheAuDepart = _tempsMarche;
     horloge.avancer(duree);
     final chrono = Stopwatch()..start();
     retour.forEach(_android.didChangeAppLifecycleState);
+    _departAbsence = null;
     _r.calculAbsenceMaxMs = max(_r.calculAbsenceMaxMs, chrono.elapsedMilliseconds);
     _r.absences.add((
       duree: duree,
@@ -272,6 +307,7 @@ class Simulateur {
     etape('premier automate', etat.playerManager.autoClipperCount > 0);
     etape('Marché', etat.isMarketUnlocked);
     etape('Améliorations', etat.isUpgradesUnlocked);
+    etape('Labo', etat.isLabUnlocked);
     etape('première recherche', etat.research.completedResearchCount > 1);
     etape('premier agent', etat.agents.activeCount > 0);
     etape('achat automatique', etat.playerManager.autoMetalBuyerEnabled);

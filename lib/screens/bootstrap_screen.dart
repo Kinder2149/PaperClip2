@@ -66,7 +66,7 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
                       bootstrap.hasError
                           ? 'Erreur de démarrage'
                           : bootstrap.isSyncing
-                              ? 'Synchronisation cloud...'
+                              ? 'Je récupère ta partie en ligne…'
                               : 'Initialisation…',
                       style: Theme.of(context).textTheme.titleMedium,
                       textAlign: TextAlign.center,
