@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/models/game_state.dart';
+import 'package:paperclip2/screens/panels/lab_panel.dart';
 import 'package:paperclip2/screens/ending_screen.dart';
 import 'package:paperclip2/services/persistence/game_persistence_orchestrator.dart';
 
@@ -47,9 +48,11 @@ void main() {
     await rafraichir(tester, etat);
     await laisserPasserAnnonces(tester);
     await allerA(tester, 'Améliorations');
+    await ouvrirMenu(tester, 'Métal');
     await toucher(tester, achat('Stockage I'));
     await passer(tester, 1);
-    await toucher(tester, achat('Agent acheteur'));
+    await allerA(tester, 'Labo');
+    await toucher(tester, achat('Agent acheteur', ecran: LabPanel));
     expect(etat.research.isAgentUnlocked('metal_buyer'), isTrue);
     expect(etat.activateAgent('metal_buyer'), isTrue);
     await passer(tester, 3);

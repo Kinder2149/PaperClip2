@@ -117,7 +117,7 @@ void main() {
           expect(dans('+5 %'), findsNWidgets(2), reason: 'production et place');
           expect(dans('+10 %'), findsOneWidget);
           expect(dans(LevelTexts.message(niveau)), findsOneWidget);
-          expect(dans('Nouveau'), const [2, 3, 5, 7].contains(niveau) ? findsOneWidget : findsNothing);
+          expect(dans('Nouveau'), const [2, 3, 5, 7, 12].contains(niveau) ? findsOneWidget : findsNothing);
           expect(dans('×2'), niveau % 5 == 0 ? findsOneWidget : findsNothing);
           expect(continuer.hitTestable(), findsOneWidget);
           if (const [3, 7, 12].contains(niveau)) {
@@ -208,13 +208,13 @@ void main() {
     expect(dans('Niveaux'), findsOneWidget);
     expect(dans('7 à ${gagnes.to}'), findsOneWidget);
     expect(dans('+ ${GameFormat.money(gagnes.prime, decimals: 0)}'), findsOneWidget);
-    expect(find.descendant(of: ecran, matching: find.byType(ChatBubble)), findsNWidgets(2));
+    expect(find.descendant(of: ecran, matching: find.byType(ChatBubble)), findsNWidgets(gagnes.messages.length));
     expect(dans(LevelTexts.message(7)), findsOneWidget);
     expect(dans(LevelTexts.message(gagnes.to)), findsOneWidget);
     await passer(tester, 1);
     await capturer(tester, cle, 'etape3-nuit-412');
     final ecrits = textes(etat).skip(fil).where((t) => t.startsWith('Niveau '));
-    expect(ecrits, [LevelTexts.message(7), LevelTexts.message(gagnes.to)]);
+    expect(ecrits, gagnes.messages.map(LevelTexts.message));
 
     await fermerEcran(tester);
     await passer(tester, 3);

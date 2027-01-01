@@ -216,6 +216,19 @@ class GameState extends ChangeNotifier {
 
   bool get isUpgradesUnlocked => _levelSystem.level >= GameConstants.UPGRADES_UNLOCK_LEVEL;
 
+  /// Points d'innovation, quantum et agents : rien n'en est montré avant.
+  bool get isLabUnlocked =>
+      _levelSystem.level >= GameConstants.LAB_UNLOCK_LEVEL || hadLabBefore(null);
+
+  /// Le Labo était déjà ouvert avant ces niveaux : le joueur a recommencé, reçu le
+  /// bonus d'ancien joueur, ou gagné des points quand ils venaient plus tôt. Il ne
+  /// perd alors ni ses points ni ses agents de vue.
+  bool hadLabBefore(LevelUps? ups) =>
+      totalResets > 0 ||
+      _oldGame != null ||
+      _rareResourcesManager.innovationPointsLifetime > (ups?.innovation ?? 0) ||
+      _rareResourcesManager.quantumLifetime > (ups?.quantum ?? 0);
+
   /// Dès le niveau prévu, ou plus tôt si le joueur peut payer ou manque de métal.
   bool get isMetalPurchaseVisible =>
       _levelSystem.level >= GameConstants.METAL_PURCHASE_UNLOCK_LEVEL ||

@@ -470,11 +470,11 @@ class LevelSystem with ChangeNotifier {
       case UnlockableFeature.UPGRADES:
         return UnlockDetails(
           name: 'Améliorations',
-          description: 'Des recherches et des agents pour aller plus loin !',
+          description: 'Des recherches pour aller plus loin !',
           howToUse: '''
 1. Ouvre l'onglet Améliorations
-2. Achète des recherches
-3. Active les agents débloqués par les recherches''',
+2. Choisis Marché, Production ou Métal
+3. Achète des recherches''',
           benefits: [
             'Production, ventes et stockage améliorés'
           ],
@@ -482,6 +482,23 @@ class LevelSystem with ChangeNotifier {
             'Certaines recherches en ferment une autre : lis avant d\'acheter'
           ],
           icon: Icons.upgrade,
+        );
+
+      case UnlockableFeature.LAB:
+        return UnlockDetails(
+          name: 'Labo',
+          description: 'Points d\'innovation, quantum et agents',
+          howToUse: '''
+1. Ouvre l'onglet Labo
+2. Débloque un agent avec des points d'innovation
+3. Mets-le au travail avec du quantum''',
+          benefits: [
+            'Des agents travaillent seuls, même en ton absence'
+          ],
+          tips: [
+            'Les recherches permanentes restent d\'une version à l\'autre'
+          ],
+          icon: Icons.science,
         );
 
       default:
@@ -833,6 +850,7 @@ class GameFeatureUnlocker {
     UnlockableFeature.UPGRADES: GameConstants.UPGRADES_UNLOCK_LEVEL,
 
     // Phase de Développement (6-15)
+    UnlockableFeature.LAB: GameConstants.LAB_UNLOCK_LEVEL,
   };
   List<UnlockableFeature> getNewlyUnlockedFeatures(int previousLevel, int newLevel) {
     return _featureLevelRequirements.entries

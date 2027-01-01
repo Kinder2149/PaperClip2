@@ -27,6 +27,7 @@ import 'package:paperclip2/screens/level_up_screen.dart';
 import 'package:paperclip2/screens/main_screen.dart';
 import 'package:paperclip2/screens/panels/progression_panel.dart';
 import 'package:paperclip2/screens/panels/statistics_panel.dart';
+import 'package:paperclip2/widgets/design_system/game_cards.dart';
 import 'package:paperclip2/screens/profile_screen.dart';
 import 'package:paperclip2/screens/welcome_screen.dart';
 import 'package:paperclip2/services/background_music.dart';
@@ -348,9 +349,6 @@ void main() {
             expect(vraimentVisible(tester, message), isTrue, reason: '$onglet : $niveau se lit');
             expect(find.byType(NavigationBar).hitTestable(at: Alignment.topCenter), findsOneWidget);
             expect(find.byType(NavigationBar).hitTestable(at: Alignment.center), findsOneWidget);
-            if (onglet == 'Améliorations') {
-              expect(find.text('Agents').hitTestable(), findsOneWidget);
-            }
             if (onglet == 'Production') {
               for (final point in [Alignment.topCenter, Alignment.center, Alignment.bottomCenter]) {
                 expect(boutonDe('Produire').hitTestable(at: point * 0.95), findsOneWidget);
@@ -1131,14 +1129,14 @@ void main() {
         final jeu = await ouvrirEcranPrincipal(tester,
             partie: await grandeEntreprise(), taille: taille, capture: cle);
         jeu.session.stopSession();
-        for (final onglet in ['Production', 'Marché', 'Améliorations']) {
+        for (final onglet in ['Production', 'Marché', 'Améliorations', 'Labo']) {
           await tester.tap(find.text(onglet).last);
           await passer(tester, 1);
-          final nombre = find.byType(Tab).evaluate().length;
+          final nombre = find.byType(FoldCard).evaluate().length;
           for (var i = 0; i < max(1, nombre); i++) {
             if (nombre > 0) {
-              await tester.tap(find.byType(Tab).at(i), warnIfMissed: false);
-              await passer(tester, 1);
+              final titre = tester.widget<FoldCard>(find.byType(FoldCard).at(i)).title;
+              await ouvrirMenu(tester, titre);
             }
             await capturer(tester, cle, 'onglet_${onglet}_${i}_$largeur');
             final faux = RegExp(r'\d\s?[KMBT]\b|\$|\d\.\d|(?<!/)\b\d{4,}|\d(h|m|s)\b');

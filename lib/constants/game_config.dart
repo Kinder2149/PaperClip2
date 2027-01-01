@@ -118,6 +118,7 @@ class GameConstants {
   static const int AUTOCLIPPERS_UNLOCK_LEVEL = 3;
   static const int MARKET_UNLOCK_LEVEL = 5; // Onglet Marché
   static const int UPGRADES_UNLOCK_LEVEL = 7; // Onglet Améliorations
+  static const int LAB_UNLOCK_LEVEL = 12; // Onglet Labo
   
   // Expérience demandée : 100 + 50 par niveau, multipliée à chaque niveau par
   // EARLY_GROWTH jusqu'aux Améliorations, puis par LEVEL_XP_GROWTH.
@@ -138,11 +139,11 @@ class GameConstants {
   // ignore: constant_identifier_names
   static const double LEVEL_PRIME_GROWTH = 1.35;
 
-  /// Points gagnés en atteignant ces niveaux, à chaque partie.
+  /// Points gagnés en atteignant ces niveaux, à chaque partie. Aucun avant
+  /// l'ouverture du Labo, où ils servent.
   // ignore: constant_identifier_names
   static const Map<int, ({int innovation, int quantum})> LEVEL_REWARDS = {
-    UPGRADES_UNLOCK_LEVEL: (innovation: 15, quantum: 10),
-    12: (innovation: 10, quantum: 5),
+    LAB_UNLOCK_LEVEL: (innovation: 25, quantum: 15),
     18: (innovation: 15, quantum: 10),
     24: (innovation: 15, quantum: 10),
     30: (innovation: 20, quantum: 15),
@@ -344,6 +345,7 @@ enum UnlockableFeature {
   MARKET_SCREEN,
   AUTOCLIPPERS,
   UPGRADES,
+  LAB,
 }
 
 /// Classes de configuration

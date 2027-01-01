@@ -328,6 +328,7 @@ class ProfileScreen extends StatelessWidget {
             else
               Column(
                 children: [
+                  if (gameState.isLabUnlocked) ...[
                   CardRow(_buildStatItem(
                     icon: Icons.science,
                     emoji: '⚛️',
@@ -342,6 +343,7 @@ class ProfileScreen extends StatelessWidget {
                     color: Colors.orange,
                   )),
                   const SizedBox(height: 12),
+                  ],
                   CardRow(_buildStatItem(
                     icon: Icons.trending_up,
                     emoji: '📈',

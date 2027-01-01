@@ -342,10 +342,13 @@ class Simulateur {
     final prixAutomate = etat.effectiveAutoclipperCost;
 
     if (etat.isUpgradesUnlocked) {
-      _rechercherEnPoints();
+      if (etat.isLabUnlocked) _rechercherEnPoints();
       final recherches = etat.research.availableNodes
           .where((n) =>
               n.moneyCost > 0 &&
+              // Les recherches permanentes et l'équipe sont dans le Labo.
+              (etat.isLabUnlocked ||
+                  (n.category != ResearchCategory.META && n.category != ResearchCategory.AGENTS)) &&
               n.innovationPointsCost == 0 &&
               n.quantumCost <= etat.quantum &&
               !_refusees.contains(n.id))

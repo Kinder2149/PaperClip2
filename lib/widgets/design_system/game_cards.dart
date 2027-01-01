@@ -5,7 +5,7 @@ import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
 
-/// Briques communes aux trois onglets du jeu (maquette 2026-12-31).
+/// Briques communes aux onglets du jeu (maquette 2026-12-31).
 
 TextStyle onCard(BuildContext context) => TextStyle(color: GameTone.of(context).text);
 TextStyle onCardSoft(BuildContext context) =>
@@ -237,6 +237,149 @@ class GameCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Carte d'un menu déroulant : une icône, un titre, un résumé et un chevron.
+class FoldCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final bool open;
+  final VoidCallback onTap;
+
+  const FoldCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.open,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = GameTone.of(context);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        expanded: open,
+        child: Material(
+          color: tone.card(color),
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Icon(icon, color: tone.text),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: onCard(context).copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        Text(subtitle, style: onCardSoft(context)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(open ? Icons.expand_less : Icons.expand_more, color: tone.text),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Un menu de [FoldMenus] ; son résumé suit la partie.
+class FoldMenu {
+  final IconData icon;
+  final String title;
+  final Color color;
+  final String Function(GameState game) summary;
+  final List<Widget> children;
+
+  const FoldMenu({
+    required this.icon,
+    required this.title,
+    required this.color,
+    required this.summary,
+    required this.children,
+  });
+}
+
+/// Menus déroulants, un seul ouvert à la fois. Le choix du joueur est gardé en
+/// changeant d'onglet.
+class FoldMenus extends StatefulWidget {
+  /// Nom sous lequel le choix est gardé.
+  final String name;
+  final List<FoldMenu> menus;
+  final String? initiallyOpen;
+
+  const FoldMenus({super.key, required this.name, required this.menus, this.initiallyOpen});
+
+  @override
+  State<FoldMenus> createState() => _FoldMenusState();
+}
+
+class _FoldMenusState extends State<FoldMenus> {
+  late final PageStorageBucket? _storage = PageStorage.maybeOf(context);
+  late String? _open = switch (_storage?.readState(context, identifier: widget.name)) {
+    final String kept => kept.isEmpty ? null : kept,
+    _ => widget.initiallyOpen,
+  };
+  late final Map<String, GlobalKey> _keys = {for (final m in widget.menus) m.title: GlobalKey()};
+
+  void _toggle(String title) {
+    setState(() => _open = _open == title ? null : title);
+    _storage?.writeState(context, _open ?? '', identifier: widget.name);
+    if (_open == null) return;
+    // Un menu qui se referme au-dessus déplace celui-ci : il reste en vue.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final opened = _keys[title]!.currentContext;
+      if (opened != null && opened.mounted) {
+        Scrollable.ensureVisible(opened, duration: const Duration(milliseconds: 200));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final menu in widget.menus) ...[
+          Padding(
+            key: _keys[menu.title],
+            padding: const EdgeInsets.only(top: 10),
+            child: Builder(
+              builder: (context) => FoldCard(
+                icon: menu.icon,
+                title: menu.title,
+                subtitle: context.select<GameState, String>(menu.summary),
+                color: menu.color,
+                open: _open == menu.title,
+                onTap: () => _toggle(menu.title),
+              ),
+            ),
+          ),
+          if (_open == menu.title)
+            for (final child in menu.children)
+              Padding(padding: const EdgeInsets.only(top: 10, left: 16), child: child),
+        ],
+      ],
     );
   }
 }

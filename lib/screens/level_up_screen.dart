@@ -38,6 +38,10 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
   /// Un niveau gagné pendant la lecture aura son propre écran ensuite.
   late final LevelUps? _ups = _game.levelUps;
   late final Duration _boost = _game.levelSystem.xpBoostLeft;
+  late final List<UnlockableFeature> _features = [
+    for (final feature in _ups?.features ?? const <UnlockableFeature>[])
+      if (feature != UnlockableFeature.LAB || !_game.hadLabBefore(_ups)) feature,
+  ];
   bool _ready = false;
   late final Timer _timer = Timer(LevelUpScreen.lock, () => setState(() => _ready = true));
 
@@ -45,6 +49,7 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
   void initState() {
     super.initState();
     _timer;
+    _features;
   }
 
   @override
@@ -76,7 +81,7 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
                     padding: EdgeInsets.fromLTRB(22, compact ? 10 : 24, 22, 8),
                     child: ups == null
                         ? const SizedBox.shrink()
-                        : _Content(ups, boost: _boost, compact: compact),
+                        : _Content(ups, features: _features, boost: _boost, compact: compact),
                   ),
                 ),
                 Padding(
@@ -106,17 +111,23 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
 
 class _Content extends StatelessWidget {
   final LevelUps ups;
+  final List<UnlockableFeature> features;
   final Duration boost;
   final bool compact;
 
-  const _Content(this.ups, {required this.boost, required this.compact});
+  const _Content(
+    this.ups, {
+    required this.features,
+    required this.boost,
+    required this.compact,
+  });
 
   @override
   Widget build(BuildContext context) {
     final tone = GameTone.of(context);
     final text = TextStyle(color: tone.text);
     final soft = TextStyle(fontSize: 13, color: tone.textSoft);
-    final features = ups.features.map(_news).nonNulls.toList();
+    final news = features.map(_news).nonNulls.toList();
     final one = ups.count == 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -145,7 +156,7 @@ class _Content extends StatelessWidget {
             ],
           ),
         ),
-        if (features.isNotEmpty)
+        if (news.isNotEmpty)
           _Card(
             color: tone.card(Colors.white),
             compact: compact,
@@ -154,7 +165,7 @@ class _Content extends StatelessWidget {
               spacing: 6,
               children: [
                 Text(LevelScreenTexts.news, style: soft),
-                for (final (:icon, :title, :detail) in features)
+                for (final (:icon, :title, :detail) in news)
                   MergeSemantics(
                     child: Row(
                       children: [
@@ -251,7 +262,12 @@ class _Content extends StatelessWidget {
         UnlockableFeature.UPGRADES => (
             icon: Icons.upgrade,
             title: 'Les Améliorations sont ouvertes',
-            detail: 'Des recherches et des agents',
+            detail: 'Des recherches pour vendre et fabriquer plus',
+          ),
+        UnlockableFeature.LAB => (
+            icon: Icons.science,
+            title: 'Le Labo est ouvert',
+            detail: 'Points d\'innovation, quantum et agents',
           ),
         // Acquis dès le premier trombone.
         UnlockableFeature.MANUAL_PRODUCTION || UnlockableFeature.MARKET_SALES => null,

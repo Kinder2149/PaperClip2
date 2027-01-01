@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/models/game_state.dart';
-import 'package:paperclip2/screens/panels/agents_panel.dart';
+import 'package:paperclip2/screens/panels/lab_panel.dart';
 import 'package:paperclip2/screens/panels/market_panel.dart';
 import 'package:paperclip2/screens/panels/progression_panel.dart';
 import 'package:paperclip2/screens/panels/research_panel.dart';
@@ -51,7 +51,7 @@ void main() {
       final jeu = await ouvrirEcranPrincipal(tester);
 
       expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
-      expect(find.byType(NavigationDestination), findsNWidgets(3));
+      expect(find.byType(NavigationDestination), findsNWidgets(4));
       expect(find.text('Production'), findsOneWidget);
       expect(find.text('Produire'), findsOneWidget);
       expect(find.text('Tableau de Bord'), findsNothing);
@@ -137,7 +137,7 @@ void main() {
   group('Critère 4 : Marché et Améliorations montrent un cadenas et leur condition', () {
     testWidgets('fermés au départ, puis ouverts aux niveaux 5 et 7', (tester) async {
       final jeu = await ouvrirEcranPrincipal(tester);
-      expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
+      expect(find.byIcon(Icons.lock_outline), findsNWidgets(3));
       expect(find.text('Niveau 5'), findsOneWidget);
       expect(find.text('Niveau 7'), findsOneWidget);
 
@@ -148,22 +148,25 @@ void main() {
 
       monterAuNiveau(jeu.etat, 5);
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
       await tester.tap(find.text('Marché'));
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(MarketPanel), findsOneWidget);
 
       monterAuNiveau(jeu.etat, 7);
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
       await tester.tap(find.text('Améliorations'));
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
           const Duration(seconds: 30));
       expect(find.byType(ResearchPanel), findsOneWidget);
-      await tester.tap(find.text('Agents'));
+      monterAuNiveau(jeu.etat, 12);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      await tester.tap(find.text('Labo'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(AgentsPanel), findsOneWidget);
+      expect(find.byType(LabPanel), findsOneWidget);
       await jeu.fermer(tester);
     });
 

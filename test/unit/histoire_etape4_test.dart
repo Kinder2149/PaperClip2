@@ -141,7 +141,7 @@ void main() {
       expect(etat.storyChapter, 2);
       expect(affiche(tester), 'Mes machines travaillent. Je n\'ai plus besoin d\'attendre.');
       expect(find.text('Automates : 1'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
+      expect(find.byIcon(Icons.lock_outline), findsNWidgets(3));
 
       // Les messages du chapitre se lisent avant ceux du suivant.
       Future<void> toutLire() async {
@@ -167,7 +167,7 @@ void main() {
       expect(etat.storyChapter, 4);
       expect(affiche(tester), texteDe('optimisation'));
       expect(find.text('Améliorations'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
       await jeu.fermer(tester);
     });
 

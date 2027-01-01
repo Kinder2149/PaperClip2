@@ -10,10 +10,12 @@ import 'package:paperclip2/models/event_system.dart' show EventManager;
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/screens/main_screen.dart';
 import 'package:paperclip2/services/background_music.dart';
+import 'package:paperclip2/services/runtime/clock.dart';
 import 'package:paperclip2/services/game_runtime_coordinator.dart';
 import 'package:paperclip2/services/lifecycle/app_lifecycle_handler.dart';
 import 'package:paperclip2/services/notification_manager.dart';
 import 'package:paperclip2/services/runtime/runtime_actions.dart';
+import 'package:paperclip2/widgets/design_system/game_cards.dart';
 import 'package:paperclip2/widgets/story/story_card.dart';
 import 'package:provider/provider.dart';
 
@@ -49,6 +51,21 @@ String affiche(WidgetTester tester) => tester
     .last
     .data!;
 
+/// Menu déroulant des Améliorations ou du Labo.
+Finder menu(String titre) =>
+    find.byWidgetPredicate((w) => w is FoldCard && w.title == titre, skipOffstage: false);
+
+/// Ouvre ce menu s'il est fermé.
+Future<void> ouvrirMenu(WidgetTester tester, String titre) async {
+  if (tester.widget<FoldCard>(menu(titre)).open) return;
+  await tester.ensureVisible(menu(titre));
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(menu(titre));
+  for (var i = 0; i < 3; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
 /// Redessine après une modification faite directement dans le jeu.
 Future<void> rafraichir(WidgetTester tester, GameState etat) async {
   etat.tick(elapsedSeconds: 0);
@@ -78,6 +95,15 @@ class _MusiqueMuette extends BackgroundMusicService {
 
   @override
   void dispose() {}
+}
+
+/// Le temps des tests est simulé : sans cette horloge, le jeu compterait les
+/// quelques millisecondes réelles entre deux tours, au lieu d'une seconde.
+class _HorlogeArretee implements Clock {
+  final DateTime _heure = DateTime.now();
+
+  @override
+  DateTime now() => _heure;
 }
 
 class JeuAffiche {
@@ -117,7 +143,7 @@ Future<JeuAffiche> ouvrirEcranPrincipal(
   // Les messages du jeu arrivent à l'écran comme dans `main.dart`.
   final messages = GlobalKey<ScaffoldMessengerState>();
   NotificationManager.instance.setScaffoldMessengerKey(messages);
-  final session = GameSessionController(etat);
+  final session = GameSessionController(etat, clock: _HorlogeArretee());
   final runtime = GameRuntimeCoordinator(
     gameState: etat,
     lifecycleHandler: AppLifecycleHandler(onLifecycleSave: ({required String reason}) async {}),
