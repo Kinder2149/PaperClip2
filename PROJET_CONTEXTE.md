@@ -16,8 +16,8 @@ STATUT DU PROJET : En production
 MISSION : Refonte ClipFactory — En attente de ton test
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites ; première vérification finale passée, ses défauts corrigés (2 bloquants, 7 gênants, 8 mineurs ; version 3.0.0, code 20) ; seconde vérification échouée sur a32b0f7, second tour de corrections fait le 2027-01-01 (un seul chemin de démarrage et de retour au jeu, absences, message de mise à jour, choix entre deux parties, profil, défauts mineurs) ; tout est vérifié par tests automatiques, captures et parties simulées, non essayé sur téléphone
-  Reste : paquet 3.0.0 construit sur le PC fixe, test interne, validation de Kinder. Deux défauts gênants à corriger avant la production (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide)
-  Prochaine action : construire le paquet 3.0.0 sur le PC fixe (section 9, F1 à F7), puis test interne par Kinder. Troisième vérification réussie et fusion dans main le 2027-01-01 (accord écrit de Kinder)
+  Reste : test interne (paquet 3.0.0 construit sur le PC fixe), validation de Kinder. Deux défauts gênants à corriger avant la production (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide)
+  Prochaine action : test interne du paquet 3.0.0 par Kinder (section 9, F6). Troisième vérification réussie et fusion dans main le 2027-01-01 (accord écrit de Kinder)
   Branche : main (Kinder2149/PaperClip2)
   Date : 2027-01-01
 SERVICES : section 2
@@ -262,7 +262,7 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 - Deux téléphones sur le même compte : des achats faits sur l'un peuvent être remplacés par la partie de l'autre (l'avance se juge sur les seuls trombones et le retour d'arrière-plan ne relit pas la partie en ligne).
 - Connexion Google en pleine partie, quand le compte a déjà une autre entreprise moins avancée : la partie en ligne peut être remplacée avant la réponse du joueur à « Deux parties trouvées ».
 - Mineurs : nom d'entreprise long illisible sur l'écran de choix ; nom avec « & » refusé sans explication.
-- Paquet 3.0.0 (code 20) : suivre les étapes F1 à F7 ci-dessous depuis `main`, avec un `.env` de production (celui du 2026-12-30 était en mode développement). Construction Android jamais essayée depuis la refonte.
+- Paquet 3.0.0 (code 20) : construit le 2027-01-01 depuis `main` avec un `.env` de production, ainsi qu'un APK ; vérifiés : version, cible Android 16, signature. Non essayé sur téléphone. Reste F6 et F7.
 
 ### Publication de ClipFactory : marche à suivre (écrite le 2026-12-29)
 
@@ -274,7 +274,7 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 
 **Sur le PC fixe**
 - F1 : dans `V:\DEV\PROJETS\applications_mobile\PaperClip2`, lancer `git status`. S'il y a du travail non enregistré : s'arrêter et le montrer à Kinder (il peut manquer dans la version en ligne).
-- F2 : `git fetch`, `git switch claude/mise-a-niveau-android-16`, puis `git pull --ff-only`.
+- F2 : `git fetch`, `git switch main`, puis `git pull --ff-only`.
 - F3 : vérifier la présence, sans lire leur contenu, de `.env`, `android/app/google-services.json`, `android/key.properties` et de la clé de signature dans `V:\DEV\keys\`. Attention : sans `key.properties`, le paquet se construit quand même, mais avec une signature d'essai que Google refuse. L'emplacement exact de `key.properties` sur le PC fixe est à vérifier : il n'est cité dans aucune liste de transfert.
 - F4 : `flutter pub get`, puis `dart run build_runner build` (1 fichier `.g.dart` hors dépôt, nécessaire à l'application), puis `flutter build appbundle --release`. Si « Unsupported class file major version » apparaît, Java est trop récent : `flutter config --jdk-dir` vers un Java 21 (ou 17), puis relancer.
   Sur le PC fixe (constat du 2026-12-30) : la construction demande le Flutter 3.41.4 (`G:\DEV_RAPIDE\flutter-3.41.4\flutter\bin\flutter`), le 3.50.1 par défaut refusant Gradle 8.7 ; `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr`. Les fichiers `windows/flutter/generated_*` modifiés par la construction sont à remettre en l'état (`git checkout -- windows/flutter`).
