@@ -21,3 +21,5 @@
 2027-01-01_v31-etape5-conversation.png | étape 5 de la 3.1.0, métal en promotion en cours dans l'historique de la conversation | 01/01/2027
 2027-01-01_v31-etape6-marche-bonus.png | étape 6 de la 3.1.0, bonus actifs des ventes tout acquis, commande d'une école en cours | 01/01/2027
 2027-01-01_v31-etape6-marche-ferme.png | étape 6 de la 3.1.0, petit écran et texte agrandi, carte fermée : demande et événement lisibles | 01/01/2027
+2027-01-01_v31-etape7-production.png | étape 7 de la 3.1.0, contrôle : petit écran et texte agrandi, achat de métal à portée, « Il manque » lisible, flèche de suite | 01/01/2027
+2027-01-01_v31-etape7-niveau.png | étape 7 de la 3.1.0, contrôle : écran de niveau sur petit écran, texte agrandi, rien de coupé | 01/01/2027
