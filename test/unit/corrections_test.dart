@@ -39,7 +39,6 @@ import 'package:paperclip2/services/persistence/old_games.dart';
 import 'package:paperclip2/services/runtime/runtime_actions.dart';
 import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
 import 'package:paperclip2/widgets/dialogs/offline_progress_dialog.dart';
-import 'package:paperclip2/widgets/story/story_card.dart';
 import 'package:paperclip2/models/save_game.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -202,10 +201,7 @@ void main() {
         await passer(tester, 2);
         final secours = boutonDe('métal · gratuit');
         expect(secours.hitTestable(), findsOneWidget, reason: 'visible sans défiler');
-        final phrase = tester
-            .widget<Text>(find.descendant(of: find.byType(StoryCard), matching: find.byType(Text)))
-            .data!;
-        expect(storyMessages.map((m) => m.text), isNot(contains(phrase)));
+        expect(affiche(tester), camilleAlerts.first.texts.first);
         await capturer(tester, cle, 'secours_${taille.width.toInt()}');
 
         final terre = etat.marketManager.marketMetalStock;

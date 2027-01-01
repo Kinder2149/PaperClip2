@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperclip2/constants/story_texts.dart';
 import 'package:paperclip2/controllers/game_session_controller.dart';
 import 'package:paperclip2/models/event_system.dart' show EventManager;
 import 'package:paperclip2/models/game_state.dart';
@@ -13,6 +14,7 @@ import 'package:paperclip2/services/game_runtime_coordinator.dart';
 import 'package:paperclip2/services/lifecycle/app_lifecycle_handler.dart';
 import 'package:paperclip2/services/notification_manager.dart';
 import 'package:paperclip2/services/runtime/runtime_actions.dart';
+import 'package:paperclip2/widgets/story/story_card.dart';
 import 'package:provider/provider.dart';
 
 /// Polices fournies avec Flutter : la police factice des tests est bien plus
@@ -31,6 +33,21 @@ Future<void> chargerPolices() async {
   await charger('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']);
   await charger('MaterialIcons', ['MaterialIcons-Regular.otf']);
 }
+
+/// Tous les textes de l'histoire, sans les réponses ni les alertes de Camille.
+final textesHistoire = {for (final m in storyMessages) ...[m.text, if (m.again != null) m.again!]};
+
+extension DernierMessage on GameState {
+  /// Dernier message de l'histoire dans la conversation.
+  String get storyMessage =>
+      conversation.lastWhere((m) => textesHistoire.contains(m.text)).text;
+}
+
+/// Dernier message affiché en haut des onglets.
+String affiche(WidgetTester tester) => tester
+    .widgetList<Text>(find.descendant(of: find.byType(StoryCard), matching: find.byType(Text)))
+    .last
+    .data!;
 
 /// Redessine après une modification faite directement dans le jeu.
 Future<void> rafraichir(WidgetTester tester, GameState etat) async {

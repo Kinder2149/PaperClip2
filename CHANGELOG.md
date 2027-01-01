@@ -6,6 +6,7 @@
 
 | Date | Type | Description |
 | --- | --- | --- |
+| 2027-01-01 | 3.1.0, étape 2 « Conversation » | L'histoire devient une conversation entre l'IA et Camille, qui remplace « les créateurs » : deux derniers messages en haut des onglets (un seul sur petit écran), tout l'historique d'un appui, sans saisie ; 200 messages gardés avec la partie, sur le téléphone et en ligne ; parties 3.0.0 reprises avec leurs messages déjà vus ; Camille signale le manque de métal et les ventes coupées, une fois par blocage ; sous 18 % de métal sur Terre, seulement des « Réponses automatiques », puis « S'il te plaît » ; nouvel écran lib/screens/conversation_screen.dart, tests dans test/unit/conversation_etape2_test.dart ; non publiée |
 | 2027-01-01 | 3.1.0, étape 1 « Métal clair et taux » | Quantité de métal choisie par le joueur (100, 1 000, 10 000, Plein), gardée d'une ouverture à l'autre ; prix aux 100 et raison de sa hausse affichés ; taux par seconde sur Production et Marché avec une phrase de conseil ; achat automatique inchangé ; écran Production réorganisé selon la maquette (le prix de vente n'est plus qu'au Marché) ; tests dans test/unit/metal_taux_etape1_test.dart ; non publiée |
 | 2027-01-01 | Refonte ClipFactory close | Version 3.0.0 fusionnée et mission validée par écrit par Kinder ; paquet construit sur le PC fixe ; pas encore essayée sur téléphone ni publiée |
 | 2027-01-01 | Refonte ClipFactory vérifiée | Troisième vérification par une session neuve : bon pour un test sur téléphone, aucun défaut bloquant ; deux défauts gênants à corriger avant la production |

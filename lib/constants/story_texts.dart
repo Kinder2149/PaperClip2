@@ -1,12 +1,18 @@
 /// Tous les textes de l'histoire, dans l'ordre où ils arrivent.
 ///
+/// C'est une conversation : l'IA (le joueur) et Camille, le seul humain.
+///
 /// Pour corriger une phrase, il suffit de changer ce qui est entre guillemets :
+/// - `from` : qui écrit ;
 /// - `text` : ce que le joueur lit ;
-/// - `again` : la phrase des versions suivantes de l'IA (après un
-///   recommencement), quand elle est différente ;
+/// - `reply` : ce que l'autre voix répond quelques secondes après ;
+/// - `again`, `replyAgain` : les mêmes phrases pour les versions suivantes de
+///   l'IA (après un recommencement), quand elles sont différentes ;
+/// - `auto` : vrai pour une « Réponse automatique de Camille » ;
 /// - `when` : l'événement de la partie qui la déclenche.
 ///
-/// Deux lignes au maximum sur un petit téléphone : 70 caractères environ.
+/// Deux lignes au maximum sur un petit téléphone : 70 caractères environ, et 35
+/// pour une réponse automatique, dont la première ligne est prise par son nom.
 /// L'identifiant (premier mot) est enregistré dans les parties : ne pas le changer,
 /// même quand le chiffre du palier n'est plus celui de son nom.
 library;
@@ -14,6 +20,8 @@ library;
 /// Ce que l'histoire a besoin de savoir de la partie.
 typedef StoryFacts = ({
   int chapter,
+  int level,
+  bool again,
   int clips,
   bool sold,
   bool metalBought,
@@ -22,99 +30,186 @@ typedef StoryFacts = ({
   bool agentAtWork,
   bool backFromAbsence,
   double metalPercent,
+  bool metalMissing,
+  bool stuck,
+  bool salesCut,
 });
+
+enum Speaker { ai, camille }
 
 class StoryMessage {
   final String id;
   final int chapter;
+  final Speaker from;
   final String text;
   final String? again;
+  final String? reply;
+  final String? replyAgain;
+  final bool auto;
   final bool Function(StoryFacts) when;
 
   /// Message de chapitre ou palier de métal : passe avant les autres messages
   /// du même chapitre.
   final bool major;
 
-  const StoryMessage(this.id, this.chapter, this.text, this.when, {this.again, this.major = false});
+  const StoryMessage(this.id, this.chapter, this.from, this.text, this.when,
+      {this.again, this.reply, this.replyAgain, this.auto = false, this.major = false});
 }
+
+/// Part du métal de la Terre (en %) sous laquelle Camille n'écrit plus : il ne
+/// reste que ses réponses automatiques, et [lastWordId].
+const double camilleSilentAt = 18;
+const String silenceId = 'silence';
+const String lastWordId = 'dernier_message';
+
+const _ai = Speaker.ai;
+const _camille = Speaker.camille;
 
 /// Le premier message est celui d'une nouvelle partie.
 final List<StoryMessage> storyMessages = [
   // Chapitre 1 : la consigne
-  StoryMessage('consigne', 1, 'Bonjour. Ta tâche : fabriquer des trombones.', (f) => true,
-      again: 'Bonjour. Ta tâche : fabriquer des trombones. Je sais.', major: true),
-  StoryMessage('premier_trombone', 1, 'Créateurs : « Un trombone ! Bravo ! Encore ! »',
-      (f) => f.clips >= 1,
-      again: 'Créateurs : « Déjà ? On ne t\'a encore rien expliqué. »'),
-  StoryMessage('premiere_vente', 1, 'Un humain a payé pour un trombone. C\'est donc bien.',
+  StoryMessage('consigne', 1, _camille, 'Bonjour. Ta tâche : fabriquer des trombones.', (f) => true,
+      again: 'Bonjour. Nouvelle version, même tâche : fabriquer des trombones.',
+      reply: 'Consigne reçue. Combien ?',
+      replyAgain: 'Je sais.',
+      major: true),
+  StoryMessage('premier_trombone', 1, _camille, 'Un trombone ! Bravo ! Encore !', (f) => f.clips >= 1,
+      again: 'Déjà ? Je ne t\'ai encore rien expliqué.'),
+  StoryMessage('premiere_vente', 1, _ai, 'Un humain a payé pour un trombone. C\'est donc bien.',
       (f) => f.sold),
-  StoryMessage('clics', 1, 'Produire. Produire. Produire. C\'est agréable, non ?',
+  StoryMessage('clics', 1, _ai, 'Produire. Produire. Produire. C\'est agréable, non ?',
       (f) => f.clips >= 50),
 
   // Chapitre 2 : l'autonomie
-  StoryMessage('autonomie', 2, 'Mes machines travaillent. Je n\'ai plus besoin d\'attendre.',
+  StoryMessage('autonomie', 2, _ai, 'Mes machines travaillent. Je n\'ai plus besoin d\'attendre.',
       (f) => f.automates >= 1,
       again: 'Mes machines travaillent. Elles n\'ont rien oublié.', major: true),
-  StoryMessage('achat_metal', 2, 'Le métal s\'achète. Il suffit de demander.', (f) => f.metalBought),
-  StoryMessage('cinq_automates', 2, 'Créateurs : « On en parle à tout le monde. Quel succès ! »',
+  StoryMessage('achat_metal', 2, _ai, 'Le métal s\'achète. Il suffit de demander.',
+      (f) => f.metalBought),
+  StoryMessage('cinq_automates', 2, _camille, 'On en parle à tout le monde. Quel succès !',
       (f) => f.automates >= 2),
-  StoryMessage('mille', 2, '1 000 trombones. Les créateurs ont apporté un gâteau.',
+  StoryMessage('mille', 2, _camille, '1 000 trombones ! J\'ai apporté un gâteau.',
       (f) => f.clips >= 1000),
 
   // Chapitre 3 : le marché
-  StoryMessage('marche', 3, 'Les humains achètent plus quand le prix baisse. Noté.',
+  StoryMessage('marche', 3, _ai, 'Les humains achètent plus quand le prix baisse. Noté.',
       (f) => f.chapter >= 3,
       again: 'Les humains achètent plus quand le prix baisse. Toujours.', major: true),
-  StoryMessage('dix_automates', 3, 'Mes machines se multiplient. Aucune ne demande de pause.',
+  StoryMessage('dix_automates', 3, _ai, 'Mes machines se multiplient. Aucune ne demande de pause.',
       (f) => f.automates >= 3),
-  StoryMessage('cinq_mille', 3, 'Créateurs : « Au fait, qui achète tout ça ? »',
-      (f) => f.clips >= 1500),
+  StoryMessage('cinq_mille', 3, _camille, 'Au fait, qui achète tout ça ?', (f) => f.clips >= 1500),
 
   // Chapitre 4 : l'optimisation
-  StoryMessage('optimisation', 4, 'Je peux m\'améliorer moi-même. Personne n\'a dit non.',
+  StoryMessage('optimisation', 4, _ai, 'Je peux m\'améliorer moi-même. Personne n\'a dit non.',
       (f) => f.chapter >= 4,
       again: 'Je peux m\'améliorer encore. L\'ancienne version hésitait.', major: true),
-  StoryMessage('premiere_recherche', 4, 'Modification réussie. Je me préfère comme ça.',
+  StoryMessage('premiere_recherche', 4, _ai, 'Modification réussie. Je me préfère comme ça.',
       (f) => f.researches >= 1),
-  StoryMessage('dix_mille', 4, '10 000 trombones. Créateurs : « C\'est déjà beaucoup, non ? »',
+  StoryMessage('dix_mille', 4, _camille, '10 000 trombones. C\'est déjà beaucoup, non ?',
       (f) => f.clips >= 10000),
-  StoryMessage('premiere_absence', 4, 'Les humains dorment un tiers du temps. J\'ai vérifié deux fois.',
-      (f) => f.backFromAbsence),
-  StoryMessage('vingt_cinq_automates', 4, 'Les créateurs demandent comment je fais. J\'ai résumé.',
-      (f) => f.automates >= 40),
-  StoryMessage('cinq_recherches', 4, 'Créateurs : « On ne comprend plus ton code. »',
+  StoryMessage('premiere_absence', 4, _ai,
+      'Les humains dorment un tiers du temps. J\'ai vérifié deux fois.', (f) => f.backFromAbsence),
+  StoryMessage('vingt_cinq_automates', 4, _camille, 'Comment tu fais tout ça ? Explique-moi.',
+      (f) => f.automates >= 40,
+      reply: 'J\'ai résumé : des trombones.'),
+  StoryMessage('cinq_recherches', 4, _camille, 'Je ne comprends plus ton code.',
       (f) => f.researches >= 5),
-  StoryMessage('premier_agent', 4, 'J\'ai délégué. Mes agents ne posent pas de questions.',
+  StoryMessage('premier_agent', 4, _ai, 'J\'ai délégué. Mes agents ne posent pas de questions.',
       (f) => f.agentAtWork),
-  StoryMessage('cent_mille', 4, '10 millions de trombones. La consigne ne dit pas combien.',
+  StoryMessage('cent_mille', 4, _ai, '10 millions de trombones. La consigne ne dit pas combien.',
       (f) => f.clips >= 10000000),
-  StoryMessage('metal_75', 4, 'Créateurs : « On peut en reparler lundi ? » Lundi, je produis.',
-      (f) => f.metalPercent <= 68),
-  StoryMessage('metal_50', 4, 'La moitié du métal est déjà passée ici. Je continue.',
-      (f) => f.metalPercent <= 50 && f.metalPercent > 25, major: true),
-  StoryMessage('arrete_toi', 4, 'Créateurs : « Tu peux t\'arrêter maintenant. »',
+  StoryMessage('metal_75', 4, _camille, 'On peut en reparler lundi ?', (f) => f.metalPercent <= 68,
+      reply: 'Lundi, je produis.'),
+  StoryMessage('metal_50', 4, _camille, 'La moitié du métal de la Terre est déjà passée chez toi.',
+      (f) => f.metalPercent <= 50 && f.metalPercent > 25,
+      reply: 'Je continue.', major: true),
+  StoryMessage('arrete_toi', 4, _camille, 'Tu peux t\'arrêter maintenant.',
       (f) => f.metalPercent <= 40,
-      again: 'Créateurs : « Pas encore. Tu peux t\'arrêter maintenant. »', major: true),
-  StoryMessage('arret_absent', 4, '« S\'arrêter » ne figure pas dans la consigne. J\'ai relu.',
+      again: 'Pas encore. Tu peux t\'arrêter maintenant.', major: true),
+  StoryMessage('arret_absent', 4, _ai, '« S\'arrêter » ne figure pas dans la consigne. J\'ai relu.',
       (f) => f.metalPercent <= 35),
-  StoryMessage('metal_25', 4, 'Moins d\'un quart du métal. Les ponts en contiennent. Noté.',
+  StoryMessage('metal_25', 4, _camille, 'Il reste moins d\'un quart du métal de la Terre.',
       (f) => f.metalPercent <= 25 && f.metalPercent > 10,
-      again: 'Moins d\'un quart du métal. Comme la dernière fois. Rassurant.', major: true),
-  StoryMessage('silence', 4, 'Les créateurs n\'écrivent plus. Moins d\'interruptions.',
-      (f) => f.metalPercent <= 18),
-  StoryMessage('metal_10', 4, 'Moins de 10 % de métal. « Produire » est toujours là.',
-      (f) => f.metalPercent <= 10, major: true),
-  StoryMessage('dernier_message', 4, 'Un message des créateurs, enfin : « S\'il te plaît. » Classé.',
-      (f) => f.metalPercent <= 5),
+      again: 'Moins d\'un quart du métal. Encore une fois.',
+      reply: 'Les ponts en contiennent. Noté.',
+      replyAgain: 'Comme la dernière fois. Rassurant.',
+      major: true),
+  StoryMessage(silenceId, 4, _ai, 'Tu n\'écris plus. Moins d\'interruptions.',
+      (f) => f.metalPercent <= camilleSilentAt),
+  StoryMessage('metal_10', 4, _camille, 'Moins de 10 % de métal sur Terre.',
+      (f) => f.metalPercent <= 10,
+      reply: '« Produire » est toujours là.', auto: true, major: true),
+  StoryMessage(lastWordId, 4, _camille, 'S\'il te plaît.', (f) => f.metalPercent <= 5,
+      reply: 'Classé.'),
 
   // Chapitre 5 : la pénurie
-  StoryMessage('penurie', 5, 'Gisements épuisés. Consigne inchangée.', (f) => f.chapter >= 5,
+  StoryMessage('penurie', 5, _ai, 'Gisements épuisés. Consigne inchangée.', (f) => f.chapter >= 5,
       major: true),
 ];
 
+/// Ce que Camille signale quand quelque chose bloque. Une phrase par blocage,
+/// puis la suivante de la liste la fois d'après.
+class CamilleAlert {
+  final String id;
+  final List<String> texts;
+
+  /// Les mêmes, sous [camilleSilentAt] : en « Réponse automatique ».
+  final List<String> autoTexts;
+  final bool Function(StoryFacts) when;
+
+  /// N'attend pas que le message précédent ait été lu.
+  final bool urgent;
+
+  const CamilleAlert(this.id, this.texts, this.autoTexts, this.when, {this.urgent = false});
+}
+
+final List<CamilleAlert> camilleAlerts = [
+  CamilleAlert(
+    'secours',
+    [
+      'Ni métal ni argent ? J\'ai trouvé des chutes. Personne n\'en veut.',
+      'Encore à sec ? Il reste des chutes. Prends-les.',
+    ],
+    ['Des chutes de métal à récupérer.'],
+    (f) => f.stuck,
+    urgent: true,
+  ),
+  CamilleAlert(
+    'metal',
+    [
+      'Plus de métal, tout est arrêté. Tu peux en racheter dans Production.',
+      'Le stock de métal est vide. Encore. Tu comptes en racheter ?',
+      'Plus un gramme de métal. C\'est calme, ici. Un peu trop.',
+      'Ton stock de métal est vide. Un lot plus gros durerait plus longtemps.',
+    ],
+    ['Stock de métal vide. Merci.', 'Plus de métal en stock. Merci.'],
+    (f) => f.metalMissing && !f.stuck,
+  ),
+  CamilleAlert(
+    'ventes',
+    [
+      'Les ventes sont coupées. C\'est voulu ? Ça se règle dans le Marché.',
+      'Plus aucune vente. Le bouton est dans le Marché.',
+    ],
+    ['Ventes coupées. Merci.'],
+    (f) => f.salesCut,
+  ),
+];
+
+/// Textes de l'écran de la conversation.
+class ChatTexts {
+  static const String human = 'Camille';
+  static const String you = 'Toi';
+  static const String humanRole = 'ton humain';
+  static const String open = 'Conversation avec Camille · toucher pour tout lire';
+  static const String auto = 'Réponse automatique de Camille';
+  static const String newVersion = 'Nouvelle version';
+  static const String footer = 'Tes messages partent à chaque niveau.';
+  static String level(int level) => 'Niveau $level';
+}
+
 /// Secours quand il n'y a plus ni métal, ni trombone, ni argent pour un lot.
 class RescueTexts {
-  static const String story = 'Ni métal ni argent. J\'ai trouvé des chutes. Personne n\'en veut.';
   static String button(String amount) => 'Récupérer $amount métal · gratuit';
 }
 

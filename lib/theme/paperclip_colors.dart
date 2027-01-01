@@ -79,6 +79,7 @@ class PaperclipColors {
   static const Color alertText = Color(0xFFC62828);
   static const Color storyCard = Color(0xFFEDE7F6);
   static const Color storyText = Color(0xFF38266B);
+  static const Color chatAi = Color(0xFF5E35B1);
 
   // ==================== HELPERS ====================
 

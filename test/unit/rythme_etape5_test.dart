@@ -20,6 +20,7 @@ import 'package:paperclip2/services/reset/reset_rewards_calculator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'simulateur.dart';
+import 'ecran_principal.dart' show DernierMessage, textesHistoire;
 
 /// Partie avancée : vingt automates, du métal, le Marché et les Améliorations ouverts.
 GameState partieLancee(HorlogeSimulee horloge, {int automates = 20}) {
@@ -172,9 +173,10 @@ void main() {
     test('un nouveau chapitre ne fait disparaître aucun message', () {
       // Tout arrive d'un coup : les trois premiers chapitres défilent quand même.
       final histoire = Story();
-      final lus = <String>[histoire.text(again: false)];
       const faits = (
         chapter: 4,
+        level: 8,
+        again: false,
         clips: 5000,
         sold: true,
         metalBought: true,
@@ -183,11 +185,14 @@ void main() {
         agentAtWork: false,
         backFromAbsence: false,
         metalPercent: 100.0,
+        metalMissing: false,
+        stuck: false,
+        salesCut: false,
       );
       for (var s = 0; s < 200; s++) {
-        if (histoire.advance(faits, 1)) lus.add(histoire.text(again: false));
+        histoire.advance(faits, 1);
       }
-      expect(lus, [
+      expect(histoire.thread.map((m) => m.text).where(textesHistoire.contains), [
         for (final m in storyMessages)
           if (m.chapter <= 3 || m.id == 'optimisation') m.text,
       ]);
@@ -396,6 +401,8 @@ void main() {
       bool declenche(String id, int trombones) =>
           storyMessages.firstWhere((m) => m.id == id).when((
             chapter: 4,
+            level: 8,
+            again: false,
             clips: trombones,
             sold: false,
             metalBought: false,
@@ -404,6 +411,9 @@ void main() {
             agentAtWork: false,
             backFromAbsence: false,
             metalPercent: 100,
+            metalMissing: false,
+            stuck: false,
+            salesCut: false,
           ));
       for (final (id, chiffre, texte) in [
         ('mille', 1000, '1 000 trombones'),

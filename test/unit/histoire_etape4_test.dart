@@ -45,11 +45,15 @@ List<String> ecouter(GameState etat, {int secondes = 200}) {
   return messages;
 }
 
-String texteDe(String id) => storyMessages.firstWhere((m) => m.id == id).text;
+/// Histoire, réponses et alertes.
+List<String> tousLesTextes() => [
+      for (final m in storyMessages) ...[
+        m.text, ?m.again, ?m.reply, ?m.replyAgain,
+      ],
+      for (final a in camilleAlerts) ...[...a.texts, ...a.autoTexts],
+    ];
 
-String affiche(WidgetTester tester) => tester
-    .widget<Text>(find.descendant(of: find.byType(StoryCard), matching: find.byType(Text)))
-    .data!;
+String texteDe(String id) => storyMessages.firstWhere((m) => m.id == id).text;
 
 /// Même chemin que le chargement d'une vraie sauvegarde.
 Future<GameState> recharger(Map<String, dynamic> json) async {
@@ -107,7 +111,7 @@ void main() {
       await jeu.fermer(tester);
     });
 
-    testWidgets('les créateurs sont ravis du premier trombone', (tester) async {
+    testWidgets('Camille est ravie du premier trombone', (tester) async {
       final jeu = await ouvrirEcranPrincipal(tester);
       jeu.session.stopSession();
       await tester.tap(find.text('Produire'));
@@ -214,15 +218,19 @@ void main() {
       await jeu.fermer(tester);
     });
 
-    test('les créateurs parlent de moins en moins', () {
+    test('Camille parle de moins en moins', () {
       int parole(int chapitre) => storyMessages
-          .where((m) => m.chapter == chapitre && m.text.startsWith('Créateurs'))
+          .where((m) => m.chapter == chapitre && m.from == Speaker.camille)
           .length;
       expect(parole(1), greaterThan(0));
       expect(parole(5), 0);
-      final arret = storyMessages.indexWhere((m) => m.id == 'arrete_toi');
-      expect(storyMessages.skip(arret + 1).where((m) => m.text.startsWith('Créateurs')), isEmpty);
-      expect(storyMessages[arret].text, contains('Tu peux t\'arrêter maintenant.'));
+      final silence = storyMessages.indexWhere((m) => m.id == silenceId);
+      final apres = storyMessages
+          .skip(silence)
+          .where((m) => m.from == Speaker.camille && !m.auto)
+          .map((m) => m.text);
+      expect(apres, ['S\'il te plaît.']);
+      expect(texteDe('arrete_toi'), 'Tu peux t\'arrêter maintenant.');
     });
   });
 
@@ -251,7 +259,8 @@ void main() {
       final etat = await nouvellePartie(niveau: 8);
       ecouter(etat);
       metalRestant(etat, 8);
-      final messages = ecouter(etat);
+      ecouter(etat);
+      final messages = etat.conversation.map((m) => m.text);
       expect(messages, contains(texteDe('metal_10')));
       expect(messages, contains(texteDe('arrete_toi')));
       expect(messages, isNot(contains(texteDe('metal_50'))));
@@ -574,8 +583,7 @@ void main() {
       expect(storyMessages.length, inInclusiveRange(20, 30));
       expect(storyMessages.map((m) => m.id).toSet(), hasLength(storyMessages.length));
       expect(storyMessages.where((m) => m.again != null).length, greaterThanOrEqualTo(3));
-      final tous = [for (final m in storyMessages) ...[m.text, if (m.again != null) m.again!]];
-      for (final texte in tous) {
+      for (final texte in tousLesTextes()) {
         expect(texte, isNot(matches(RegExp(r'\b(vous|votre|vos)\b', caseSensitive: false))));
       }
     });
@@ -586,14 +594,18 @@ void main() {
       final rendu = tester.renderObject<RenderParagraph>(find.descendant(
           of: find.descendant(of: find.byType(StoryCard), matching: find.text(consigne)),
           matching: find.byType(RichText)));
-      for (final m in storyMessages) {
-        for (final texte in [m.text, if (m.again != null) m.again!]) {
-          final mesure = TextPainter(
-            text: TextSpan(text: texte, style: rendu.text.style),
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: rendu.constraints.maxWidth);
-          expect(mesure.computeLineMetrics().length, lessThanOrEqualTo(2), reason: texte);
-        }
+      final automatiques = {
+        for (final m in storyMessages) if (m.auto) m.text,
+        for (final a in camilleAlerts) ...a.autoTexts,
+      };
+      for (final texte in tousLesTextes()) {
+        final mesure = TextPainter(
+          text: TextSpan(text: texte, style: rendu.text.style),
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: rendu.constraints.maxWidth);
+        // « Réponse automatique de Camille » prend la première ligne.
+        expect(mesure.computeLineMetrics().length,
+            lessThanOrEqualTo(automatiques.contains(texte) ? 1 : 2), reason: texte);
       }
       await jeu.fermer(tester);
     });

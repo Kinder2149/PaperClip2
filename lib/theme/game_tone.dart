@@ -54,6 +54,10 @@ class GameTone extends ThemeExtension<GameTone> {
   Color get storyCard => _mix(PaperclipColors.storyCard, 0xFFDDE3E8, 0xFF3A1D20);
   Color get storyText => _mix(PaperclipColors.storyText, 0xFF27333D, 0xFFFFC9C4);
 
+  /// Bulles de la conversation : l'IA (texte blanc), puis Camille ([text]).
+  Color get chatAi => _mix(PaperclipColors.chatAi, 0xFF37474F, 0xFF52657A);
+  Color get chatCamille => _mix(Colors.white, 0xFFFFFFFF, 0xFF1F1214);
+
   /// Bouton éteint : encore lisible sur fond sombre.
   Color get disabledFill =>
       Color.lerp(text.withValues(alpha: 0.12), const Color(0xFF39424E), dark)!;

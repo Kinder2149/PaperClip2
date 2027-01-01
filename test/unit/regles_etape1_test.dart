@@ -31,6 +31,7 @@ import 'package:paperclip2/services/ui/game_ui_event_adapter.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'ecran_principal.dart' show DernierMessage;
 
 /// La police factice des tests est bien plus large que celle d'Android et fait
 /// déborder l'écran principal : on charge la vraie, fournie avec Flutter.

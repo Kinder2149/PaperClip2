@@ -15,6 +15,7 @@ import 'package:paperclip2/models/research_node.dart';
 import 'package:paperclip2/services/game_runtime_coordinator.dart';
 import 'package:paperclip2/services/lifecycle/app_lifecycle_handler.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
+import 'ecran_principal.dart' show DernierMessage;
 
 class HorlogeSimulee implements Clock {
   DateTime heure;

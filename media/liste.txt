@@ -8,3 +8,7 @@
 2027-01-01_v31-etape1-production-412.png | étape 1 de la 3.1.0, même situation sur grand écran | 01/01/2027
 2027-01-01_v31-etape1-marche-412.png | étape 1 de la 3.1.0, Marché avec prix trop haut : fabriqués, vendus, stock, gains et conseil | 01/01/2027
 2027-01-01_v31-etape1-production-grand-texte.png | étape 1 de la 3.1.0, petit écran et texte agrandi : le bouton d'achat du métal est à moitié caché, il faut faire défiler | 01/01/2027
+2027-01-01_v31-etape2-production.png | étape 2 de la 3.1.0, les deux derniers messages en haut de Production, grand écran | 01/01/2027
+2027-01-01_v31-etape2-conversation.png | étape 2 de la 3.1.0, historique complet : Camille à gauche en blanc, l'IA à droite en violet | 01/01/2027
+2027-01-01_v31-etape2-petit-texte-grand.png | étape 2 de la 3.1.0, petit écran et texte agrandi : un seul message, « Produire » entier, le bouton d'achat du métal passe sous le bord | 01/01/2027
+2027-01-01_v31-etape2-silence.png | étape 2 de la 3.1.0, sous 18 % de métal : seules des réponses automatiques de Camille | 01/01/2027

@@ -237,9 +237,9 @@ class GameState extends ChangeNotifier {
     return _playerManager.autoClipperCount > 0 ? 2 : 1;
   }
 
-  /// Dernier message de l'IA. Une nouvelle version a quelques textes différents.
-  String get storyMessage =>
-      needsRescueMetal ? RescueTexts.story : _story.text(again: _resetCount > 0);
+  /// Tout ce que l'IA et Camille se sont écrit, du plus ancien au plus récent.
+  /// Une nouvelle liste à chaque message.
+  List<ChatMessage> get conversation => _story.thread;
 
   /// Plus ni métal, ni trombone, ni de quoi acheter un lot : sans aide, la partie
   /// s'arrêterait là. Jamais quand la Terre est vide, où c'est la fin qui s'ouvre.
@@ -290,6 +290,8 @@ class GameState extends ChangeNotifier {
       ..addQuantum(total.quantum - (already?.quantum ?? 0), source: 'ancienne partie')
       ..addPointsInnovation(total.points - (already?.points ?? 0), source: 'ancienne partie');
     _resetCount += total.resets - (already?.resets ?? 0);
+    // L'accueil d'une nouvelle version, tant que rien d'autre ne s'est dit.
+    if (_resetCount > 0 && _story.isAtStart) _story.restart(again: true);
     _researchManager.grantPermanent(total.researches);
     _agentManager.syncWithResearch();
     _oldGame = total;
@@ -320,14 +322,17 @@ class GameState extends ChangeNotifier {
     saveOnImportantEvent();
   }
 
-  /// Nouvelle version de l'IA : l'histoire repart du début.
+  /// Nouvelle version de l'IA : l'histoire repart du début, à la suite de la
+  /// conversation.
   void restartStory() {
-    _story.restart();
+    _story.restart(again: true, keepThread: true);
     _backFromAbsence = false;
   }
 
   StoryFacts get _storyFacts => (
         chapter: storyChapter,
+        level: _levelSystem.level,
+        again: _resetCount > 0,
         clips: _statistics.totalPaperclipsProduced,
         sold: _statistics.totalMoneyEarned > 0,
         metalBought: _statistics.totalMetalPurchased > 0,
@@ -342,6 +347,9 @@ class GameState extends ChangeNotifier {
         agentAtWork: _agentManager.activeCount > 0,
         backFromAbsence: _backFromAbsence,
         metalPercent: _marketManager.remainingMetalRatio * 100,
+        metalMissing: !_marketManager.isMetalDepleted && !_productionManager.canProducePaperclip,
+        stuck: needsRescueMetal,
+        salesCut: !autoSellEnabled && !isStoryOver,
       );
 
   /// Le bilan d'absence est ouvert par-dessus les messages de l'IA.
@@ -351,7 +359,7 @@ class GameState extends ChangeNotifier {
   /// À appeler après ce qui fait avancer la partie.
   void _advanceStory([double elapsedSeconds = 0]) {
     // Un message qu'on ne peut pas lire attend.
-    if (_isAbsent || isStoryHidden || needsRescueMetal) return;
+    if (_isAbsent || isStoryHidden) return;
     if (_story.advance(_storyFacts, elapsedSeconds)) saveOnImportantEvent();
   }
 
@@ -494,6 +502,9 @@ class GameState extends ChangeNotifier {
   }
 
   final Clock _clock;
+
+  /// L'heure du jeu, pour afficher un temps restant.
+  DateTime get now => _clock.now();
 
   /// Hasard du marché, à fournir pour rejouer deux fois la même partie.
   final Random? _random;
@@ -723,7 +734,8 @@ class GameState extends ChangeNotifier {
     _resetCount = 0;
     _oldGame = null;
 
-    restartStory();
+    _story.restart();
+    _backFromAbsence = false;
   }
   
   // ============================================================================
@@ -1083,7 +1095,7 @@ class GameState extends ChangeNotifier {
 
     final story = core['story'];
     if (story is Map) {
-      _story.fromJson(Map<String, dynamic>.from(story));
+      _story.fromJson(Map<String, dynamic>.from(story), again: _resetCount > 0);
     } else {
       _story.placeAt(_storyFacts);
     }
