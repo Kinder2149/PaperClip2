@@ -5,7 +5,7 @@
 > Toute décision technique qui contredit ce fichier est interdite.
 
 **Famille** : Perso
-**Dernière mise à jour** : 2026-12-31
+**Dernière mise à jour** : 2027-01-01
 
 ---
 
@@ -16,8 +16,8 @@ STATUT DU PROJET : En production
 MISSION : Refonte ClipFactory — En cours
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites ; première vérification finale passée, ses défauts corrigés (2 bloquants, 7 gênants, 8 mineurs ; version 3.0.0, code 20) ; seconde vérification échouée sur a32b0f7, second tour de corrections fait le 2027-01-01 (un seul chemin de démarrage et de retour au jeu, absences, message de mise à jour, choix entre deux parties, profil, défauts mineurs) ; tout est vérifié par tests automatiques, captures et parties simulées, non essayé sur téléphone
-  Reste : la troisième vérification finale, puis la documentation, la fusion et la publication (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
-  Prochaine action : troisième vérification finale, par une session neuve
+  Reste : fusion sur accord écrit de Kinder, paquet 3.0.0 construit sur le PC fixe, test interne, validation de Kinder. Deux défauts gênants à corriger avant la production (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide)
+  Prochaine action : accord écrit de Kinder pour la fusion. Troisième vérification réussie le 2027-01-01 (1604bed3) : bon pour un test sur téléphone, aucun défaut bloquant
   Branche : claude/gracious-hopper-87kqvv (Kinder2149/PaperClip2)
   Date : 2027-01-01
 SERVICES : section 2
@@ -256,6 +256,13 @@ Graphe mis à jour : non — à relancer (graphify claude install / graphify .) 
 | 7 | Ménage | moyen | le code jamais utilisé est retiré ; tous les parcours des étapes 1 à 6 marchent encore ; le nombre de services restants est annoncé |
 
 Ensuite : vérification finale par une session neuve, documentation, fusion sur accord écrit de Kinder, paquet construit sur le PC fixe sans réglages de développement, test interne Play Store par Kinder, puis sa validation écrite.
+
+### Refonte ClipFactory : reste à faire avant la production
+
+- Deux téléphones sur le même compte : des achats faits sur l'un peuvent être remplacés par la partie de l'autre (l'avance se juge sur les seuls trombones et le retour d'arrière-plan ne relit pas la partie en ligne).
+- Connexion Google en pleine partie, quand le compte a déjà une autre entreprise moins avancée : la partie en ligne peut être remplacée avant la réponse du joueur à « Deux parties trouvées ».
+- Mineurs : nom d'entreprise long illisible sur l'écran de choix ; nom avec « & » refusé sans explication.
+- Paquet 3.0.0 (code 20) : suivre les étapes F1 à F7 ci-dessous depuis `main`, avec un `.env` de production (celui du 2026-12-30 était en mode développement). Construction Android jamais essayée depuis la refonte.
 
 ### Publication de ClipFactory : marche à suivre (écrite le 2026-12-29)
 
