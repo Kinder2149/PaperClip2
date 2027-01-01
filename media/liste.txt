@@ -17,3 +17,5 @@
 2027-01-01_v31-etape3-nuit.png | étape 3 de la 3.1.0, une nuit d'absence simulée : un seul écran, « Niveaux 7 à 28 », primes additionnées | 01/01/2027
 2027-01-01_v31-etape3-petit-texte-grand.png | étape 3 de la 3.1.0, petit écran et texte doublé, niveaux 2 à 12 : le contenu défile, « Continuer » reste en bas | 01/01/2027
 2027-01-01_v31-etape3-conversation.png | étape 3 de la 3.1.0, les messages de niveau retrouvés dans la conversation | 01/01/2027
+2027-01-01_v31-etape5-production.png | étape 5 de la 3.1.0, pénurie de métal en cours : message de Camille et carte Métal avec le temps restant | 01/01/2027
+2027-01-01_v31-etape5-conversation.png | étape 5 de la 3.1.0, métal en promotion en cours dans l'historique de la conversation | 01/01/2027
