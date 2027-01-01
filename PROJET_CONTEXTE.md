@@ -13,7 +13,7 @@
 
 ```
 STATUT DU PROJET : En production
-MISSION : Conversation et progression (3.1.0) — En cours
+MISSION : Conversation et progression (3.1.0) — En chantier
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
   3.1.0 : étape 1 sur 7 faite et contrôlée (section 9, suivi)
