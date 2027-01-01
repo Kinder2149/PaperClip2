@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:paperclip2/services/cloud/cloud_persistence_port.dart';
 import 'package:paperclip2/services/cloud/cloud_persistence_adapter.dart';
 import 'package:paperclip2/services/persistence/game_persistence_orchestrator.dart';
@@ -106,9 +107,11 @@ class CloudPortManager {
     return setPort(NoopCloudPersistenceAdapter(), reason: reason);
   }
   
+  /// Accès au service en ligne ; remplacé dans les essais.
+  @visibleForTesting
+  CloudPersistencePort Function() createPort = CloudPersistenceAdapter.new;
+
   /// Crée une instance de CloudPersistenceAdapter
-  Future<CloudPersistencePort> _createActivePort() async {
-    return CloudPersistenceAdapter();
-  }
+  Future<CloudPersistencePort> _createActivePort() async => createPort();
 
 }

@@ -44,14 +44,20 @@ class ProductionPanel extends StatelessWidget {
                     CardRow(_MetalCard(compact), _PriceCard(compact)),
                     _MetalPurchase(gap),
                     _Autoclippers(gap, compact),
-                    if (over) _ReopenEnding(gap),
                   ],
                 ),
               ),
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(16, 4, 16, gap),
-              child: const _ProduceButton(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Hors de la liste : toujours visible en entier.
+                  if (over) ...[const _ReopenEnding(), SizedBox(height: gap)],
+                  const _ProduceButton(),
+                ],
+              ),
             ),
           ],
         );
@@ -236,26 +242,21 @@ class _Autoclippers extends StatelessWidget {
 }
 
 class _ReopenEnding extends StatelessWidget {
-  final double gap;
-
-  const _ReopenEnding(this.gap);
+  const _ReopenEnding();
 
   @override
   Widget build(BuildContext context) {
     final tone = GameTone.of(context);
-    return Padding(
-      padding: EdgeInsets.only(top: gap),
-      child: OutlinedButton(
-        onPressed: () => EndingScreen.open(context),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: tone.storyText,
-          side: BorderSide(color: tone.storyText),
-          minimumSize: const Size.fromHeight(48),
-          shape: const StadiumBorder(),
-          textStyle: Theme.of(context).textTheme.labelLarge,
-        ),
-        child: const Text(EndingTexts.reopen, textAlign: TextAlign.center),
+    return OutlinedButton(
+      onPressed: () => EndingScreen.open(context),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: tone.storyText,
+        side: BorderSide(color: tone.storyText),
+        minimumSize: const Size.fromHeight(48),
+        shape: const StadiumBorder(),
+        textStyle: Theme.of(context).textTheme.labelLarge,
       ),
+      child: const Text(EndingTexts.reopen, textAlign: TextAlign.center),
     );
   }
 }

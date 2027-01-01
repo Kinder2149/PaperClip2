@@ -1,5 +1,7 @@
 // lib/screens/profile_screen.dart
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
@@ -8,7 +10,8 @@ import 'package:paperclip2/services/google/google_bootstrap.dart';
 import 'package:paperclip2/services/persistence/game_persistence_orchestrator.dart';
 import 'package:paperclip2/services/runtime/runtime_actions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:intl/intl.dart';
+import 'package:paperclip2/services/format/game_format.dart';
+import 'package:paperclip2/widgets/design_system/game_cards.dart' show CardRow;
 import 'welcome_screen.dart';
 
 /// Page profil moderne et adaptative
@@ -27,9 +30,7 @@ class ProfileScreen extends StatelessWidget {
         // Si pas connecté, rediriger vers WelcomeScreen
         if (user == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-            );
+            if (context.mounted) _openWelcome(context);
           });
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
@@ -218,7 +219,7 @@ class ProfileScreen extends StatelessWidget {
             if (hasEnterprise && createdAt != null)
               _buildInfoRow(
                 'Créée le',
-                DateFormat('dd/MM/yyyy à HH:mm').format(createdAt),
+                GameFormat.dateTime(createdAt),
                 icon: Icons.calendar_today,
               ),
             if (hasEnterprise && createdAt != null)
@@ -325,42 +326,35 @@ class ProfileScreen extends StatelessWidget {
                 ),
               )
             else
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 1.5,
+              Column(
                 children: [
-                  _buildStatItem(
+                  CardRow(_buildStatItem(
                     icon: Icons.science,
                     emoji: '⚛️',
                     label: 'Quantum',
-                    value: NumberFormat.compact().format(gameState.quantum),
+                    value: GameFormat.intWithSeparators(gameState.quantum),
                     color: Colors.blue,
-                  ),
-                  _buildStatItem(
+                  ), _buildStatItem(
                     icon: Icons.lightbulb,
                     emoji: '💡',
-                    label: 'Points Innovation',
-                    value: NumberFormat.compact().format(gameState.pointsInnovation),
+                    label: 'Points d\'innovation',
+                    value: GameFormat.intWithSeparators(gameState.pointsInnovation),
                     color: Colors.orange,
-                  ),
-                  _buildStatItem(
+                  )),
+                  const SizedBox(height: 12),
+                  CardRow(_buildStatItem(
                     icon: Icons.trending_up,
                     emoji: '📈',
                     label: 'Niveau',
                     value: '${gameState.levelSystem.level}',
                     color: Colors.purple,
-                  ),
-                  _buildStatItem(
+                  ), _buildStatItem(
                     icon: Icons.content_cut,
                     emoji: '📎',
                     label: 'Trombones',
-                    value: NumberFormat.compact().format(gameState.playerManager.paperclips),
+                    value: GameFormat.intWithSeparators(gameState.playerManager.paperclips.floor()),
                     color: Colors.green,
-                  ),
+                  )),
                 ],
               ),
           ],
@@ -492,12 +486,17 @@ class ProfileScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 28),
           ),
           const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: color,
+          // Les grands nombres rétrécissent au lieu d'être coupés.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -508,8 +507,6 @@ class ProfileScreen extends StatelessWidget {
               color: Colors.grey[600],
             ),
             textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -558,6 +555,35 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  /// L'accueil, seul : aucun écran de jeu ne reste dessous.
+  void _openWelcome(BuildContext context) {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      (_) => false,
+    );
+  }
+
+  /// Sur ce téléphone, puis en ligne si le service répond vite. Sinon l'envoi se
+  /// fera à la prochaine connexion. Faux si le téléphone refuse.
+  Future<bool> _saveBeforeSignOut(GameState game) async {
+    final id = game.enterpriseId;
+    if (id == null || id.isEmpty) return true;
+    final games = GamePersistenceOrchestrator.instance;
+    try {
+      if (!await games.saveGameById(game)) return false;
+    } catch (_) {
+      return false;
+    }
+    final uid = FirebaseAuthService.instance.currentUser?.uid;
+    if (uid == null) return true;
+    try {
+      await games
+          .pushCloudById(enterpriseId: id, state: game, uid: uid, reason: 'sign_out')
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {}
+    return true;
+  }
+
   /// Gestion de la déconnexion
   Future<void> _handleSignOut(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -584,33 +610,59 @@ class ProfileScreen extends StatelessWidget {
 
     if (confirmed != true) return;
 
+    if (!context.mounted) return;
+
+    final game = context.read<GameState>();
+    final runtime = context.read<RuntimeActions>();
+    final google = context.read<GoogleServicesBundle>();
+    final messages = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    runtime.stopSession();
+
+    // Rien ne se ferme tant que la partie n'est pas en sécurité sur ce téléphone.
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(width: 20),
+              Expanded(child: Text('J\'enregistre ta partie…')),
+            ],
+          ),
+        ),
+      ),
+    ));
+    final saved = await _saveBeforeSignOut(game);
+    navigator.pop();
+    if (!saved) {
+      runtime.startSession();
+      messages.showSnackBar(const SnackBar(
+        content: Text('Ta partie n\'a pas pu être enregistrée. Tu restes connecté : réessaie.'),
+        backgroundColor: Colors.red,
+      ));
+      return;
+    }
+
     try {
       // IMPORTANT : remettre le GameState à zéro en mémoire avant de déconnecter.
       // Sans ça, enterpriseId reste non-null et bloque la navigation post-reconnexion.
-      try {
-        context.read<GameState>().deleteEnterprise();
-        context.read<RuntimeActions>().stopSession();
-      } catch (_) {}
-
+      await game.deleteEnterprise();
       await FirebaseAuthService.instance.signOut();
-
       try {
-        final google = context.read<GoogleServicesBundle>();
         await google.identity.signOut();
       } catch (_) {}
 
-      if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
+      messages.showSnackBar(
         const SnackBar(
           content: Text('Déconnecté avec succès'),
           backgroundColor: Colors.green,
         ),
       );
-
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-      );
+      if (context.mounted) _openWelcome(context);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

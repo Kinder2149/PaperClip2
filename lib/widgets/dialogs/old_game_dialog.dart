@@ -13,12 +13,25 @@ class OldGameDialog extends StatelessWidget {
   const OldGameDialog({super.key, required this.credit});
 
   /// Le bonus est déjà dans la partie : fermer dit seulement que c'est lu.
-  static Future<void> open(BuildContext context) async {
+  /// Seul un geste du joueur compte : le bouton ou le retour d'Android. Faux si
+  /// le message a disparu autrement.
+  static Future<bool> open(BuildContext context) async {
     final state = context.read<GameState>();
     final credit = state.oldGameToAnnounce;
-    if (credit == null) return;
-    await showDialog<void>(context: context, builder: (_) => OldGameDialog(credit: credit));
-    state.markOldGameAnnounced();
+    if (credit == null) return true;
+    final read = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => PopScope<bool>(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) Navigator.of(context).pop(true);
+        },
+        child: OldGameDialog(credit: credit),
+      ),
+    );
+    if (read == true) state.markOldGameAnnounced();
+    return read == true;
   }
 
   @override
@@ -57,7 +70,7 @@ class OldGameDialog extends StatelessWidget {
       ),
       actions: [
         FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).pop(true),
           child: const Text(OldGameTexts.close),
         ),
       ],

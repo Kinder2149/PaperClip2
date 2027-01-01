@@ -7,6 +7,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 class BackgroundMusicService {
   AudioPlayer? _audioPlayer;
   Future<void>? _preparation;
+  bool _inBackground = false;
+
+  /// En arrière-plan : la musique doit-elle reprendre au retour ?
+  bool _playOnReturn = false;
   
   // Clé pour stocker l'état du son par partie dans les préférences
   static const String _gameMusicStatePrefix = 'game_music_state_';
@@ -31,7 +35,24 @@ class BackgroundMusicService {
     }
   }
 
+  Future<void> setInBackground(bool inBackground) async {
+    if (inBackground == _inBackground) return;
+    _inBackground = inBackground;
+    if (inBackground) {
+      final wasPlaying = isPlaying;
+      final paused = pause();
+      _playOnReturn = wasPlaying;
+      await paused;
+    } else if (_playOnReturn) {
+      await play();
+    }
+  }
+
   Future<void> play() async {
+    if (_inBackground) {
+      _playOnReturn = true;
+      return;
+    }
     final player = _audioPlayer;
     if (player == null || player.playing) return;
     // En boucle, la lecture ne « finit » jamais : ne pas l'attendre.
@@ -39,6 +60,7 @@ class BackgroundMusicService {
   }
 
   Future<void> pause() async {
+    _playOnReturn = false;
     try {
       await _audioPlayer?.pause();
     } catch (e) {
@@ -59,7 +81,7 @@ class BackgroundMusicService {
   Future<void> setPlayingState(bool playing) async {
     if (playing && !isPlaying) {
       await play();
-    } else if (!playing && isPlaying) {
+    } else if (!playing) {
       await pause();
     }
     // Si l'état actuel correspond déjà à l'état demandé, ne rien faire

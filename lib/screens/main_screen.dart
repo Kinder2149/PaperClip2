@@ -40,7 +40,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// Messages à montrer, l'un après l'autre.
   final ValueNotifier<List<GameNotification>> _messages = ValueNotifier(const []);
   bool _endingOpen = false;
-  bool _oldGameOpen = false;
+
+  /// Bilans d'absence encore à montrer.
+  final List<OfflineProgressResult> _absences = [];
+  bool _welcoming = false;
+  late final GameRuntimeCoordinator _runtime = context.read<GameRuntimeCoordinator>();
 
   @override
   void initState() {
@@ -52,17 +56,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       
-      try {
-        final coordinator = context.read<GameRuntimeCoordinator>();
-        coordinator.setOfflineProgressCallback((result) {
-          // Seuil minimum: 60 secondes d'absence
-          if (result.absenceDuration.inSeconds >= 60) {
-            if (!mounted) return;
-            _showAbsence(result);
-          }
-        });
-      } catch (_) {}
-      
+      _runtime.setOfflineProgressCallback((result) {
+        if (mounted) setState(() => _absences.add(result));
+      });
       context.read<RuntimeActions>().startSession();
     });
     _playBackgroundMusic();
@@ -74,14 +70,29 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _backgroundMusicService ??= context.read<BackgroundMusicService>();
   }
 
-  /// Les messages de l'IA attendent que le bilan d'absence soit fermé.
-  Future<void> _showAbsence(OfflineProgressResult result) async {
+  /// Accueille le joueur, un message après l'autre : la mise à jour, puis
+  /// « Bon retour ». Ceux de l'IA attendent que tout soit fermé.
+  void _welcomeWhenDue() {
+    if (_welcoming) return;
+    _welcoming = true;
     final game = context.read<GameState>()..isStoryHidden = true;
-    try {
-      await OfflineProgressDialog.show(context, result);
-    } finally {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      while (true) {
+        if (!mounted) break;
+        if (!(ModalRoute.of(context)?.isCurrent ?? true)) break;
+        if (game.oldGameToAnnounce != null) {
+          // Fermé sans le joueur : il reste à lire.
+          if (!await OldGameDialog.open(context)) break;
+        } else if (_absences.isNotEmpty) {
+          await OfflineProgressDialog.show(context, _absences.removeAt(0));
+        } else {
+          break;
+        }
+      }
       game.isStoryHidden = false;
-    }
+      _welcoming = false;
+      if (mounted) setState(() {});
+    });
   }
 
   bool _showMessage(GameNotification message) {
@@ -112,6 +123,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _runtime.setOfflineProgressCallback(null);
     final manager = NotificationManager.instance;
     if (manager.gameScreen == _showMessage) manager.gameScreen = null;
     _messages.dispose();
@@ -133,16 +145,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (mounted) await EndingScreen.open(context);
       _endingOpen = false;
-    });
-  }
-
-  /// Une fois pour les joueurs d'avant la refonte. Il revient tant qu'il n'a pas été fermé.
-  void _openOldGameWhenDue() {
-    if (_oldGameOpen) return;
-    _oldGameOpen = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (mounted) await OldGameDialog.open(context);
-      _oldGameOpen = false;
     });
   }
 
@@ -192,8 +194,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final mood = context.select<GameState, int>((g) => g.storyMood);
     final endingDue = context.select<GameState, bool>((g) => g.isEndingDue);
     final oldGameDue = context.select<GameState, bool>((g) => g.oldGameToAnnounce != null);
-    if (oldGameDue) _openOldGameWhenDue();
-    if (endingDue && (ModalRoute.isCurrentOf(context) ?? true)) _openEndingWhenDue();
+    if (ModalRoute.isCurrentOf(context) ?? true) {
+      if (oldGameDue || _absences.isNotEmpty) {
+        _welcomeWhenDue();
+      } else if (endingDue && !_welcoming) {
+        _openEndingWhenDue();
+      }
+    }
 
     return AnimatedTheme(
       duration: const Duration(seconds: 2),

@@ -130,7 +130,7 @@ class OfflineProgressDialog extends StatelessWidget {
                     context,
                     icon: Icons.attach_file,
                     label: 'Trombones produits',
-                    value: GameFormat.quantityCompact(paperclipsProduced, decimals: 0),
+                    value: GameFormat.intWithSeparators(paperclipsProduced.round()),
                     color: Colors.blue,
                   ),
                   const SizedBox(height: 12),

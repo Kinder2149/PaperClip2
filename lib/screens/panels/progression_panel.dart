@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:paperclip2/services/format/game_format.dart';
 import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/screens/ending_screen.dart';
@@ -51,12 +52,12 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
       metrics: [
         MetricData(
           label: 'Quantum',
-          value: '${gameState.rareResources.quantum}',
+          value: GameFormat.intWithSeparators(gameState.rareResources.quantum),
           color: Colors.cyan,
         ),
         MetricData(
           label: 'Points d\'innovation',
-          value: '${gameState.rareResources.pointsInnovation}',
+          value: GameFormat.intWithSeparators(gameState.rareResources.pointsInnovation),
           color: Colors.purple,
         ),
       ],
@@ -79,8 +80,8 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
               borderRadius: BorderRadius.circular(5),
             ),
             DesignTokens.smallGap,
-            Text('Expérience : ${level.experience.toStringAsFixed(0)} / '
-                '${level.experienceForNextLevel.toStringAsFixed(0)}'),
+            Text('Expérience : ${GameFormat.number(level.experience, decimals: 0)} / '
+                '${GameFormat.number(level.experienceForNextLevel, decimals: 0)}'),
           ],
         ),
       ),
@@ -106,23 +107,23 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
             ),
             _buildStatRow(
               'Quantum au total',
-              gameState.rareResources.quantumLifetime.toString(),
+              GameFormat.intWithSeparators(gameState.rareResources.quantumLifetime),
               Icons.flash_on,
             ),
             _buildStatRow(
               'Points d\'innovation au total',
-              gameState.rareResources.innovationPointsLifetime.toString(),
+              GameFormat.intWithSeparators(gameState.rareResources.innovationPointsLifetime),
               Icons.lightbulb,
             ),
             const Divider(height: 24),
             _buildStatRow(
               'Trombones de cette partie',
-              _formatNumber(gameState.statistics.totalPaperclipsProduced.toDouble()),
+              GameFormat.intWithSeparators(gameState.statistics.totalPaperclipsProduced),
               Icons.attach_file,
             ),
             _buildStatRow(
               'Temps de jeu',
-              _formatDuration(Duration(seconds: gameState.statistics.totalGameTimeSec)),
+              GameFormat.duration(Duration(seconds: gameState.statistics.totalGameTimeSec)),
               Icons.timer,
             ),
           ],
@@ -179,26 +180,5 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
     final started = await EndingScreen.open(context);
     // Nouvelle partie lancée : retour à l'écran de jeu.
     if (started && mounted) Navigator.of(context).pop();
-  }
-
-  String _formatDuration(Duration duration) {
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
-    
-    if (hours > 0) {
-      return '${hours}h ${minutes}min';
-    } else {
-      return '${minutes}min';
-    }
-  }
-
-  String _formatNumber(double value) {
-    if (value >= 1000000) {
-      return '${(value / 1000000).toStringAsFixed(1)}M';
-    } else if (value >= 1000) {
-      return '${(value / 1000).toStringAsFixed(1)}K';
-    } else {
-      return value.toStringAsFixed(0);
-    }
   }
 }

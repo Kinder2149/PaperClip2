@@ -129,7 +129,31 @@ class GamePersistenceOrchestrator {
   // Etat de synchronisation applicatif
   final ValueNotifier<SyncState> syncState = ValueNotifier<SyncState>(SyncState.ready);
 
+  /// L'écran de choix entre deux versions est ouvert : le démarrage l'attend.
+  bool get isAskingPlayer => _isAskingPlayer;
+  bool _isAskingPlayer = false;
+
+  /// Ouverture ou remplacement en cours, s'il y en a un.
+  Future<void>? _turn;
+
+  /// Ouvrir une partie et la remplacer par la version en ligne se font l'un
+  /// après l'autre : sinon l'une effacerait l'autre.
+  Future<T> _oneAtATime<T>(Future<T> Function() action) async {
+    final before = _turn;
+    final done = Completer<void>();
+    final mine = _turn = done.future;
+    if (before != null) await before;
+    try {
+      return await action();
+    } finally {
+      if (identical(_turn, mine)) _turn = null;
+      done.complete();
+    }
+  }
+
   void resetForTesting() {
+    _turn = null;
+    _isAskingPlayer = false;
     _signInSuggested = false;
     _queue.clear();
     _isPumping = false;
@@ -207,6 +231,7 @@ class GamePersistenceOrchestrator {
       return null;
     }
 
+    _isAskingPlayer = true;
     try {
       final choice = await Navigator.of(context).push<ConflictChoice>(
         MaterialPageRoute(
@@ -231,6 +256,8 @@ class GamePersistenceOrchestrator {
         'error': e.toString(),
       });
       return null;
+    } finally {
+      _isAskingPlayer = false;
     }
   }
 
@@ -938,7 +965,8 @@ class GamePersistenceOrchestrator {
   /// Nouvelle API ID-first: sauvegarder la partie courante par identifiant technique.
   /// Conserve le nom affichable actuel via `state.enterpriseName`.
   /// MISSION STABILISATION: Push cloud automatique pour toutes les sauvegardes (cloud-first strict).
-  Future<void> saveGameById(GameState state) async {
+  /// Faux si le téléphone refuse l'écriture.
+  Future<bool> saveGameById(GameState state) async {
     if (!state.isInitialized) {
       throw SaveError('NOT_INITIALIZED', "Le jeu n'est pas initialisé");
     }
@@ -976,7 +1004,7 @@ class GamePersistenceOrchestrator {
       );
 
       final mgr = await LocalSaveGameManager.getInstance();
-      await mgr.saveGame(saveData);
+      return await mgr.saveGame(saveData);
       // CORRECTION: Push cloud supprimé ici - géré uniquement par la queue via _pump()
       // pour éviter les cascades de requêtes simultanées
     } catch (e) {
@@ -1128,7 +1156,7 @@ class GamePersistenceOrchestrator {
           final ok = await mgr.saveGame(restored);
           if (!ok) continue;
           // Charger strictement par identifiant technique
-          await loadGameById(state, pid, allowRestore: false);
+          await _loadGame(state, pid, allowRestore: false);
           return true;
         } catch (_) {
           // On essaie le backup suivant.
@@ -1183,7 +1211,10 @@ class GamePersistenceOrchestrator {
   /// Cette méthode sélectionne la sauvegarde par `id` puis applique le même
   /// pipeline de chargement que `loadGame`, y compris le traitement snapshot-first
   /// et la migration. Elle évite d'utiliser un nom arbitraire comme clé de lookup.
-  Future<void> loadGameById(GameState state, String id, {bool allowRestore = true}) async {
+  Future<void> loadGameById(GameState state, String id) =>
+      _oneAtATime(() => _loadGame(state, id));
+
+  Future<void> _loadGame(GameState state, String id, {bool allowRestore = true}) async {
     await OldGames.convertLocalGames();
     // CORRECTION POST-AUDIT: Matérialisation automatique des mondes cloud-only
     // Vérifier si le monde existe localement avant de tenter le chargement
@@ -1395,16 +1426,9 @@ class GamePersistenceOrchestrator {
         state.applyLoadedGameDataWithoutSnapshot(name, <String, dynamic>{});
         state.applySnapshot(snapshot);
         await state.finishLoadGameAfterSnapshot(name, <String, dynamic>{});
-        state.applyOfflineProgressV2();
+        state.requestAbsence();
         try {
           await saveGame(state, name);
-        } catch (_) {}
-        try {
-          final pid = state.enterpriseId ?? id;
-          final port = _cloudPort;
-          if (port != null && pid.isNotEmpty) {
-            Future.microtask(() => checkCloudAndPullIfNeeded(state: state, enterpriseId: pid));
-          }
         } catch (_) {}
         return;
       }
@@ -1414,13 +1438,6 @@ class GamePersistenceOrchestrator {
       await state.finishLoadGameAfterSnapshot(name, gameData);
       try {
         await saveGame(state, name);
-      } catch (_) {}
-      try {
-        final pid = state.enterpriseId ?? id;
-        final port = _cloudPort;
-        if (port != null && pid.isNotEmpty) {
-          Future.microtask(() => checkCloudAndPullIfNeeded(state: state, enterpriseId: pid));
-        }
       } catch (_) {}
     } catch (e) {
       // Aligner le comportement de fallback de loadGame()
@@ -1564,6 +1581,13 @@ class GamePersistenceOrchestrator {
       'uid': uid, // Identité Firebase canonique
       if (reason != null) 'reason': reason,
     };
+    // Le joueur a pu se déconnecter pendant un envoi lent : une partie fermée
+    // n'écrase pas celle en ligne. La copie du téléphone partira à la prochaine
+    // connexion.
+    void checkStillOpen() {
+      if (state.enterpriseId != enterpriseId) throw StateError('Partie fermée pendant l\'envoi');
+    }
+
     try {
       // NOUVEAU: Retry automatique avec backoff exponentiel
       await _retryWithBackoff(
@@ -1573,11 +1597,13 @@ class GamePersistenceOrchestrator {
             enterpriseId: enterpriseId,
             snapshot: state.toSnapshot().toJson(),
             onOldGame: (credit) async {
+              checkStillOpen();
               state.receiveOldGame(credit);
               await saveGameById(state);
             },
           );
           if (!allowed) return;
+          checkStillOpen();
           final snap = _normalizeSnapshotContract(state.toSnapshot()).toJson();
           await port.pushById(enterpriseId: enterpriseId, snapshot: snap, metadata: meta);
         },
@@ -1736,19 +1762,22 @@ class GamePersistenceOrchestrator {
     final online = await port.pullById(enterpriseId: enterpriseId);
     // Relu à chaque fois : la partie peut s'ouvrir pendant que le joueur choisit.
     GameState? inPlay() => (state?.enterpriseId ?? '').isNotEmpty ? state : null;
+    await _turn;
     final local = inPlay()?.toSnapshot().toJson() ?? await _latestLocalGame();
     final localId = (local?['metadata'] as Map?)?['enterpriseId'] as String?;
 
     Future<void> keepLocal(OldGameCredit? credit) async {
-      final live = inPlay();
-      if (credit != null) {
-        if (live != null) {
-          live.receiveOldGame(credit);
-        } else {
-          await _storeGame(await OldGames.withCredits(local!, [credit]));
+      await _oneAtATime(() async {
+        final live = inPlay();
+        if (credit != null) {
+          if (live != null) {
+            live.receiveOldGame(credit);
+          } else {
+            await _storeGame(await OldGames.withCredits(local!, [credit]));
+          }
         }
-      }
-      if (live != null) await saveGameById(live);
+        if (live != null) await saveGameById(live);
+      });
       if (playerId == null || playerId.isEmpty) return;
       await pushCloudFromSaveId(enterpriseId: localId!, uid: playerId, reason: 'sync_keep_local');
     }
@@ -1773,13 +1802,15 @@ class GamePersistenceOrchestrator {
 
     Future<void> keepOnline() async {
       final credit = local == null ? null : OldGames.creditIn(local);
-      await _storeGame(
-        credit == null ? online.snapshot : await OldGames.withCredits(online.snapshot, [credit]),
-        live: inPlay(),
-      );
-      if (localId != null && localId != online.enterpriseId) {
-        await _deleteSaveByIdViaLocalManager(localId);
-      }
+      await _oneAtATime(() async {
+        await _storeGame(
+          credit == null ? online.snapshot : await OldGames.withCredits(online.snapshot, [credit]),
+          live: inPlay(),
+        );
+        if (localId != null && localId != online.enterpriseId) {
+          await _deleteSaveByIdViaLocalManager(localId);
+        }
+      });
     }
 
     if (local == null) return keepOnline();
@@ -1811,7 +1842,7 @@ class GamePersistenceOrchestrator {
       await keepOnline();
     } else {
       NotificationManager.instance.showNotification(
-        message: '⚠️ Résolution de conflit annulée',
+        message: 'Choix reporté : les deux parties sont gardées pour l\'instant.',
         level: NotificationLevel.WARNING,
         duration: const Duration(seconds: 3),
       );
@@ -1819,8 +1850,8 @@ class GamePersistenceOrchestrator {
     }
     NotificationManager.instance.showNotification(
       message: choice == ConflictChoice.keepLocal
-          ? '✅ Version locale conservée et synchronisée'
-          : '✅ Version cloud conservée et appliquée',
+          ? 'C\'est noté : tu continues la partie du téléphone.'
+          : 'C\'est noté : tu continues la partie en ligne.',
       level: NotificationLevel.SUCCESS,
       duration: const Duration(seconds: 5),
     );
@@ -1858,6 +1889,7 @@ class GamePersistenceOrchestrator {
       live.applyLoadedGameDataWithoutSnapshot(name, <String, dynamic>{});
       live.applySnapshot(game);
       await live.finishLoadGameAfterSnapshot(name, <String, dynamic>{});
+      live.requestAbsence();
       await saveGameById(live);
       return;
     }

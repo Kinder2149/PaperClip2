@@ -1,14 +1,19 @@
 // Joue des parties complètes avec le vrai moteur du jeu, sans écran ni attente.
 //
 // Un joueur suit un emploi du temps (passages dans la journée), clique, achète
-// et règle son prix ; entre deux passages, l'absence passe par le même calcul
-// que dans l'application. Même graine, même partie.
+// et règle son prix ; entre deux passages, l'application reçoit les vrais états
+// d'Android et compte elle-même l'absence. Même graine, même partie.
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:flutter_test/flutter_test.dart' show TestWidgetsFlutterBinding;
 import 'package:paperclip2/constants/game_config.dart';
+import 'package:paperclip2/controllers/game_session_controller.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/models/research_node.dart';
+import 'package:paperclip2/services/game_runtime_coordinator.dart';
+import 'package:paperclip2/services/lifecycle/app_lifecycle_handler.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
 
 class HorlogeSimulee implements Clock {
@@ -138,6 +143,7 @@ class Simulateur {
   final Achats achats;
   final HorlogeSimulee horloge;
   late final GameState etat;
+  final _android = AppLifecycleHandler();
   late DateTime _debut;
   late Resultat _r;
   double _clics = 0;
@@ -146,7 +152,20 @@ class Simulateur {
 
   Simulateur(this.joueur, {this.achats = Achats.auMoinsCher, int graine = 1, DateTime? depart})
       : horloge = HorlogeSimulee(depart ?? DateTime.utc(2027, 1, 4, 18, 30)) {
-    etat = enSilence(() => GameState(clock: horloge, random: Random(graine)));
+    TestWidgetsFlutterBinding.ensureInitialized();
+    etat = enSilence(() {
+      final partie = GameState(clock: horloge, random: Random(graine));
+      unawaited(partie.createNewEnterprise('Usine Test'));
+      return partie;
+    });
+    GameRuntimeCoordinator(
+      gameState: etat,
+      lifecycleHandler: _android,
+      autoSaveService: etat.autoSaveService,
+      gameSessionController: GameSessionController(etat, clock: horloge),
+      clock: horloge,
+    ).register();
+    _android.unregister();
   }
 
   Duration get _ecoule => horloge.heure.difference(_debut);
@@ -228,17 +247,13 @@ class Simulateur {
     final avant = etat.statistics.totalPaperclipsProduced;
     final gains = etat.statistics.totalMoneyEarned;
     final taux = etat.productionManager.currentProductionRatePerSecond;
+    const depart = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
+    const retour = [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed];
+    depart.forEach(_android.didChangeAppLifecycleState);
     horloge.avancer(duree);
     final chrono = Stopwatch()..start();
-    final resultat = etat.applyOfflineWithService(
-      now: horloge.heure,
-      lastActiveAt: etat.lastActiveAt,
-      lastOfflineAppliedAt: etat.lastOfflineAppliedAt,
-    );
+    retour.forEach(_android.didChangeAppLifecycleState);
     _r.calculAbsenceMaxMs = max(_r.calculAbsenceMaxMs, chrono.elapsedMilliseconds);
-    etat
-      ..markLastActiveAt(resultat.lastActiveAt)
-      ..markLastOfflineAppliedAt(resultat.lastOfflineAppliedAt);
     _r.absences.add((
       duree: duree,
       trombones: etat.statistics.totalPaperclipsProduced - avant,

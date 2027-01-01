@@ -22,6 +22,11 @@ class GameSessionController with ChangeNotifier {
   DateTime? _lastTickTime;
 
   bool _isRunning = false;
+  bool get isRunning => _isRunning;
+
+  /// Renseignés par le runtime, d'après les états d'Android.
+  bool Function() isAway = () => false;
+  bool Function() hasFocus = () => true;
 
   GameSessionController(this.gameState, {Clock? clock}) : _clock = clock ?? SystemClock();
 
@@ -38,6 +43,8 @@ class GameSessionController with ChangeNotifier {
 
   void startGameLoop() {
     _gameLoopTimer?.cancel();
+    // En arrière-plan, la boucle attend le retour.
+    if (isAway()) return;
 
     _lastTickTime = _clock.now();
     _gameLoopTimer = Timer.periodic(
@@ -59,6 +66,8 @@ class GameSessionController with ChangeNotifier {
       final actualIntervalMs = _lastTickTime != null
           ? now.difference(_lastTickTime!).inMilliseconds
           : expectedIntervalMs;
+      // Android avait figé le jeu : c'est le retour qui compte cette absence.
+      if (actualIntervalMs > GameConstants.OFFLINE_STEP_SECONDS * 1000 && !hasFocus()) return;
       // Horloge du téléphone changée en cours de partie : ni retour en arrière,
       // ni bond de plusieurs heures en un seul tour.
       final elapsedSeconds = actualIntervalMs <= 0
@@ -89,16 +98,6 @@ class GameSessionController with ChangeNotifier {
     _gameLoopTimer?.cancel();
     _gameLoopTimer = null;
     gameState.pause();
-  }
-
-  /// Reprend une session en pause.
-  void resumeSession() {
-    // Redémarre la boucle et remet le domaine en exécution.
-    if (!_isRunning) {
-      _isRunning = true;
-    }
-    gameState.resume();
-    startGameLoop();
   }
 
   /// Arrête proprement la session (timers, ressources).

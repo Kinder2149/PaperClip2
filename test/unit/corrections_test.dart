@@ -21,8 +21,10 @@ import 'package:paperclip2/managers/market_manager.dart';
 import 'package:paperclip2/models/event_system.dart' show EventManager;
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/presentation/adapters/event_manager_domain_event_adapter.dart';
+import 'package:paperclip2/screens/conflict_resolution_screen.dart';
 import 'package:paperclip2/screens/ending_screen.dart';
 import 'package:paperclip2/screens/main_screen.dart';
+import 'package:paperclip2/screens/panels/progression_panel.dart';
 import 'package:paperclip2/screens/panels/statistics_panel.dart';
 import 'package:paperclip2/screens/profile_screen.dart';
 import 'package:paperclip2/screens/welcome_screen.dart';
@@ -36,6 +38,7 @@ import 'package:paperclip2/services/persistence/game_persistence_orchestrator.da
 import 'package:paperclip2/services/persistence/old_games.dart';
 import 'package:paperclip2/services/runtime/runtime_actions.dart';
 import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
+import 'package:paperclip2/widgets/dialogs/offline_progress_dialog.dart';
 import 'package:paperclip2/widgets/story/story_card.dart';
 import 'package:paperclip2/models/save_game.dart';
 import 'package:provider/provider.dart';
@@ -43,7 +46,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ecran_principal.dart';
 import 'faux_services.dart';
-import 'histoire_etape4_test.dart' show metalRestant, nouvellePartie, passer, recharger, texteDe;
+import 'histoire_etape4_test.dart' show metalRestant, nouvellePartie, partieFinie, passer, recharger, texteDe;
 import 'simulateur.dart';
 
 const petit = Size(360, 640);
@@ -906,7 +909,7 @@ void main() {
       gameSessionController: GameSessionController(etat),
     );
     await tester.runAsync(() async {
-      await runtime.register();
+      runtime.register();
       // Une autre sauvegarde importante juste avant.
       await etat.saveOnImportantEvent();
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -1016,5 +1019,190 @@ void main() {
     final etat = await nouvellePartie();
     expect(OldGames.isOld(etat.toSnapshot().toJson()), isFalse);
     etat.dispose();
+  });
+
+  group('Second tour : rien de coupé, des nombres écrits en français', () {
+    /// Les textes à l'écran, espaces normales.
+    List<String> textes(WidgetTester tester) => [
+          for (final r in tester.allRenderObjects.whereType<RenderParagraph>())
+            r.text.toPlainText().replaceAll(RegExp(r'[\u00a0\u202f]'), ' '),
+        ];
+
+    void toutSeLit(WidgetTester tester) {
+      expect(tester.takeException(), isNull, reason: 'aucun débordement');
+      for (final r in tester.allRenderObjects.whereType<RenderParagraph>()) {
+        expect(r.didExceedMaxLines, isFalse, reason: r.text.toPlainText());
+      }
+      final faux = RegExp(r'\d\s?[KMBT]\b|\$|\d\.\d|(?<!/)\b\d{4,}|\d(h|m|s)\b');
+      expect(textes(tester).where(faux.hasMatch), isEmpty);
+    }
+
+    Future<GameState> grandeEntreprise() async {
+      final etat = await nouvellePartie(niveau: 27);
+      etat.playerManager
+        ..updateMoney(74123456.78)
+        ..updatePaperclips(1741234);
+      etat.statistics
+        ..setTotalPaperclipsProduced(174123456)
+        ..updateGameTime(45296);
+      etat.rareResources
+        ..spendQuantum(etat.quantum)
+        ..spendPointsInnovation(etat.pointsInnovation)
+        ..addQuantum(12345)
+        ..addPointsInnovation(6789);
+      etat.levelSystem.addExperience(20);
+      return etat;
+    }
+
+    for (final taille in [petit, moyen]) {
+      final largeur = taille.width.toInt();
+
+      testWidgets('N5 : le profil en $largeur', (tester) async {
+        await FauxCompte.installer(connecte: true);
+        final (etat, cle) = await ouvrirSeul(tester, const ProfileScreen(),
+            partie: await grandeEntreprise(), taille: taille);
+        await capturer(tester, cle, 'profil_haut_$largeur');
+        toutSeLit(tester);
+        await tester.scrollUntilVisible(find.text('Se déconnecter'), 200,
+            scrollable: find.byType(Scrollable).first);
+        await passer(tester, 1);
+        await capturer(tester, cle, 'profil_bas_$largeur');
+        toutSeLit(tester);
+        expect(textes(tester), containsAll(['12 345', '6 789', '1 741 234']));
+        await refermer(tester, etat);
+      });
+
+      for (final choix in ConflictChoice.values) {
+        testWidgets('N4 : le choix entre deux parties en $largeur, ${choix.name}', (tester) async {
+          final telephone = await grandeEntreprise();
+          final ailleurs = await nouvellePartie(niveau: 12);
+          ailleurs.statistics
+            ..setTotalPaperclipsProduced(654321)
+            ..updateGameTime(7500);
+          ailleurs.playerManager
+            ..updateMoney(1234.5)
+            ..updatePaperclips(42);
+          ConflictChoice? reponse;
+          final ecran = ConflictResolutionScreen(
+            data: ConflictResolutionData(
+              localSnapshot: telephone.toSnapshot(),
+              cloudSnapshot: ailleurs.toSnapshot(),
+              enterpriseId: telephone.enterpriseId!,
+            ),
+          );
+          final (etat, cle) = await ouvrirSeul(
+            tester,
+            Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async => reponse = await Navigator.of(context)
+                      .push<ConflictChoice>(MaterialPageRoute(builder: (_) => ecran)),
+                  child: const Text('ouvrir'),
+                ),
+              ),
+            ),
+            taille: taille,
+          );
+          await tester.tap(find.text('ouvrir'));
+          await passer(tester, 2);
+          await capturer(tester, cle, 'choix_$largeur');
+          toutSeLit(tester);
+          expect(textes(tester),
+              containsAll(['174 123 456', '654 321', '74 123 456,78 €', '1 234,50 €', '12 h 34', '2 h 05']));
+
+          final garder = find.text(choix == ConflictChoice.keepLocal
+              ? 'Garder celle du téléphone'
+              : 'Garder celle en ligne');
+          Future<void> demander() async {
+            await tester.scrollUntilVisible(garder, 100, scrollable: find.byType(Scrollable).last);
+            await tester.tap(garder);
+            await passer(tester, 2);
+          }
+
+          await demander();
+          await capturer(tester, cle, 'choix_confirmation_${choix.name}_$largeur');
+          toutSeLit(tester);
+          // Ce qui sera perdu, c'est l'autre.
+          final perdu = choix == ConflictChoice.keepLocal ? '654 321' : '174 123 456';
+          expect(textes(tester).where((t) => t.contains('$perdu trombones')), isNotEmpty);
+          await tester.tap(find.text('Revenir au choix'));
+          await passer(tester, 2);
+          expect(reponse, isNull);
+          await demander();
+          await tester.tap(find.text('Garder et effacer l\'autre'));
+          await passer(tester, 1);
+          expect(reponse, choix);
+          await refermer(tester, etat);
+        });
+      }
+
+      testWidgets('tous les onglets en $largeur', (tester) async {
+        final cle = GlobalKey();
+        final jeu = await ouvrirEcranPrincipal(tester,
+            partie: await grandeEntreprise(), taille: taille, capture: cle);
+        jeu.session.stopSession();
+        for (final onglet in ['Production', 'Marché', 'Améliorations']) {
+          await tester.tap(find.text(onglet).last);
+          await passer(tester, 1);
+          final nombre = find.byType(Tab).evaluate().length;
+          for (var i = 0; i < max(1, nombre); i++) {
+            if (nombre > 0) {
+              await tester.tap(find.byType(Tab).at(i), warnIfMissed: false);
+              await passer(tester, 1);
+            }
+            await capturer(tester, cle, 'onglet_${onglet}_${i}_$largeur');
+            final faux = RegExp(r'\d\s?[KMBT]\b|\$|\d\.\d|(?<!/)\b\d{4,}|\d(h|m|s)\b');
+            expect(textes(tester).where(faux.hasMatch), isEmpty, reason: '$onglet $i');
+          }
+        }
+        await jeu.fermer(tester);
+      });
+
+      testWidgets('« Mon parcours » en $largeur', (tester) async {
+        final (etat, cle) = await ouvrirSeul(tester, const Scaffold(body: ProgressionPanel()),
+            partie: await grandeEntreprise(), taille: taille);
+        await capturer(tester, cle, 'parcours_$largeur');
+        toutSeLit(tester);
+        await tester.scrollUntilVisible(find.text('Temps de jeu'), 200,
+            scrollable: find.byType(Scrollable).first);
+        await capturer(tester, cle, 'parcours_bas_$largeur');
+        toutSeLit(tester);
+        expect(textes(tester), containsAll(['174 123 456', '12 h 34']));
+        await refermer(tester, etat);
+      });
+
+      testWidgets('« Bon retour » en $largeur', (tester) async {
+        final (etat, cle) = await ouvrirSeul(
+          tester,
+          const OfflineProgressDialog(
+            absenceDuration: Duration(hours: 8, minutes: 5),
+            paperclipsProduced: 176432,
+            moneyEarned: 44108.5,
+            wasCapped: false,
+          ),
+          taille: taille,
+        );
+        toutSeLit(tester);
+        expect(textes(tester).join(' '), contains('176 432'));
+        await capturer(tester, cle, 'bilan_grand_$largeur');
+        await refermer(tester, etat);
+      });
+
+      testWidgets('« Revoir la fin » est visible en entier en $largeur', (tester) async {
+        final cle = GlobalKey();
+        final jeu = await ouvrirEcranPrincipal(tester,
+            partie: await partieFinie(), taille: taille, capture: cle);
+        await passer(tester, 15);
+        await tester.ensureVisible(find.text('Garder ma partie terminée'));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Garder ma partie terminée'));
+        await passer(tester, 6);
+        await capturer(tester, cle, 'penurie_$largeur');
+        final bouton = tester.getRect(boutonDe('Revoir la fin'));
+        expect(bouton.bottom, lessThanOrEqualTo(tester.getRect(boutonDe('Produire')).top));
+        expect(vraimentVisible(tester, find.text('Revoir la fin')), isTrue);
+        await jeu.fermer(tester);
+      });
+    }
   });
 }

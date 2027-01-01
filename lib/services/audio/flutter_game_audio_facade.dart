@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:paperclip2/services/audio/game_audio_port.dart';
 import 'package:paperclip2/services/background_music.dart';
 
@@ -10,6 +12,10 @@ class FlutterGameAudioFacade implements GameAudioPort {
   Future<void> loadGameMusicState(String gameName) {
     return _backgroundMusicService.loadGameMusicState(gameName);
   }
+
+  @override
+  void setInBackground(bool inBackground) =>
+      unawaited(_backgroundMusicService.setInBackground(inBackground));
 
   @override
   Future<void> playSfx(String cue) async {

@@ -1,4 +1,3 @@
-import 'dart:math';
 
 
 import 'events/bus/game_event_bus.dart';
@@ -33,11 +32,6 @@ class GameEngine {
     required double elapsedSeconds,
     required bool autoSellEnabled,
   }) {
-    final int elapsedWholeSeconds = max(0, elapsedSeconds.round());
-    if (elapsedWholeSeconds > 0) {
-      statistics.updateGameTime(elapsedWholeSeconds);
-    }
-
     level.elapse(elapsedSeconds);
     production.processProduction(elapsedSeconds: elapsedSeconds);
 

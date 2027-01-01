@@ -1,12 +1,14 @@
 // lib/screens/conflict_resolution_screen.dart
 import 'package:flutter/material.dart';
+import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/services/persistence/game_snapshot.dart';
-import 'package:intl/intl.dart';
+import 'package:paperclip2/theme/game_tone.dart';
+import 'package:paperclip2/theme/paperclip_colors.dart';
+import 'package:paperclip2/widgets/design_system/game_cards.dart';
 
 enum ConflictChoice {
   keepLocal,
   keepCloud,
-  cancel,
 }
 
 class ConflictResolutionData {
@@ -21,10 +23,8 @@ class ConflictResolutionData {
   });
 }
 
-/// Écran de résolution de conflits entre sauvegarde locale et cloud
-/// 
-/// Affiche les statistiques des deux versions et permet à l'utilisateur
-/// de choisir quelle version conserver. La version non choisie sera supprimée.
+/// Le téléphone et le service en ligne n'ont pas la même partie : le joueur
+/// garde l'une, l'autre est effacée. Aucun retour sans choix.
 class ConflictResolutionScreen extends StatelessWidget {
   final ConflictResolutionData data;
 
@@ -35,288 +35,188 @@ class ConflictResolutionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        // Empêcher le retour arrière sans choix
-        return false;
-      },
+    final tone = GameTone.of(context);
+    final phone = _Version.of(data.localSnapshot);
+    final online = _Version.of(data.cloudSnapshot);
+
+    return PopScope(
+      canPop: false,
       child: Scaffold(
+        backgroundColor: tone.background,
         appBar: AppBar(
-          title: const Text('Conflit de Sauvegarde'),
+          title: const Text('Deux parties trouvées'),
           automaticallyImplyLeading: false,
+          backgroundColor: tone.bar,
+          foregroundColor: Colors.white,
         ),
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Message d'avertissement
-                Card(
-                  color: Colors.orange.shade100,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          size: 48,
-                          color: Colors.orange.shade900,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Conflit Détecté',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.orange.shade900,
-                              ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Deux versions différentes de ton entreprise ont été trouvées.\n'
-                          'Choisis la version à conserver.',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '⚠️ La version non choisie sera définitivement supprimée',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.red.shade700,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Comparaison des deux versions
-                Expanded(
-                  child: Row(
-                    children: [
-                      // Version Locale
-                      Expanded(
-                        child: _buildVersionCard(
-                          context,
-                          title: '📱 Version Locale',
-                          snapshot: data.localSnapshot,
-                          color: Colors.blue,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      // Version Cloud
-                      Expanded(
-                        child: _buildVersionCard(
-                          context,
-                          title: '☁️ Version Cloud',
-                          snapshot: data.cloudSnapshot,
-                          color: Colors.green,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Boutons de choix
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).pop(ConflictChoice.keepLocal);
-                        },
-                        icon: const Icon(Icons.phone_android),
-                        label: const Text('Garder Local'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).pop(ConflictChoice.keepCloud);
-                        },
-                        icon: const Icon(Icons.cloud),
-                        label: const Text('Garder Cloud'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildVersionCard(
-    BuildContext context, {
-    required String title,
-    required GameSnapshot snapshot,
-    required MaterialColor color,
-  }) {
-    final metadata = snapshot.metadata;
-    final core = snapshot.core;
-
-    // Extraire les statistiques
-    final enterpriseName = metadata['enterpriseName'] as String? ?? 'Inconnu';
-    final lastModified = metadata['lastModified'] as String?;
-    final gameVersion = metadata['gameVersion'] as String? ?? '?';
-    
-    // Extraire les données du PlayerManager
-    final playerData = core['playerManager'] as Map<String, dynamic>?;
-    final paperclips = playerData?['paperclips'] as num? ?? 0;
-    final money = playerData?['money'] as num? ?? 0;
-    
-    // Extraire le niveau
-    final levelData = core['levelSystem'] as Map<String, dynamic>?;
-    final level = levelData?['level'] as int? ?? 0;
-    final xp = levelData?['experience'] as num? ?? 0;
-    
-    // Extraire les statistiques
-    final statsData = core['statistics'] as Map<String, dynamic>?;
-    final totalTimeSec = statsData?['totalGameTimeSec'] as int? ?? 0;
-    final totalTimeHours = (totalTimeSec / 3600).toStringAsFixed(1);
-
-    // Formater la date
-    String formattedDate = 'Date inconnue';
-    if (lastModified != null) {
-      try {
-        final date = DateTime.parse(lastModified);
-        formattedDate = DateFormat('dd/MM/yyyy HH:mm').format(date);
-      } catch (_) {}
-    }
-
-    return Card(
-      elevation: 4,
-      color: color.shade50,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Titre
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: color.shade900,
-                  ),
-            ),
-            const Divider(),
-            const SizedBox(height: 8),
-
-            // Nom entreprise
-            _buildStatRow(
-              context,
-              icon: Icons.business,
-              label: 'Entreprise',
-              value: enterpriseName,
-            ),
-            const SizedBox(height: 12),
-
-            // Niveau
-            _buildStatRow(
-              context,
-              icon: Icons.star,
-              label: 'Niveau',
-              value: '$level (${xp.toStringAsFixed(0)} XP)',
-            ),
-            const SizedBox(height: 12),
-
-            // Paperclips
-            _buildStatRow(
-              context,
-              icon: Icons.attach_file,
-              label: 'Trombones',
-              value: paperclips.toStringAsFixed(0),
-            ),
-            const SizedBox(height: 12),
-
-            // Money
-            _buildStatRow(
-              context,
-              icon: Icons.attach_money,
-              label: 'Argent',
-              value: '\$${money.toStringAsFixed(2)}',
-            ),
-            const SizedBox(height: 12),
-
-            // Temps de jeu
-            _buildStatRow(
-              context,
-              icon: Icons.access_time,
-              label: 'Temps de jeu',
-              value: '${totalTimeHours}h',
-            ),
-            const SizedBox(height: 12),
-
-            // Date de sauvegarde
-            _buildStatRow(
-              context,
-              icon: Icons.calendar_today,
-              label: 'Dernière sauvegarde',
-              value: formattedDate,
-            ),
-            const SizedBox(height: 12),
-
-            // Version du jeu
-            _buildStatRow(
-              context,
-              icon: Icons.info_outline,
-              label: 'Version',
-              value: gameVersion,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatRow(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: Colors.grey.shade700),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
             children: [
               Text(
-                label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.grey.shade600,
-                    ),
+                'Ton entreprise n\'en est pas au même point sur ce téléphone et en ligne. '
+                'Choisis celle que tu continues.',
+                style: onCard(context).copyWith(fontSize: 15),
               ),
-              Text(
-                value,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
+              const SizedBox(height: 12),
+              _comparison(context, phone, online),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: tone.alertText),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'L\'autre sera effacée pour toujours.',
+                      style: TextStyle(color: tone.alertText, fontWeight: FontWeight.bold),
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              BuyButton(
+                icon: Icons.phone_android,
+                label: 'Garder celle du téléphone',
+                onPressed: () => _confirm(context, ConflictChoice.keepLocal, lost: online),
+              ),
+              const SizedBox(height: 10),
+              BuyButton(
+                icon: Icons.cloud_outlined,
+                label: 'Garder celle en ligne',
+                onPressed: () => _confirm(context, ConflictChoice.keepCloud, lost: phone),
               ),
             ],
           ),
         ),
-      ],
+      ),
+    );
+  }
+
+  /// Le choix est définitif : rappelle ce qui va disparaître.
+  Future<void> _confirm(BuildContext context, ConflictChoice choice, {required _Version lost}) async {
+    final keepsPhone = choice == ConflictChoice.keepLocal;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(keepsPhone ? 'Garder celle du téléphone ?' : 'Garder celle en ligne ?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Tu perds pour toujours celle ${keepsPhone ? 'en ligne' : 'du téléphone'} :'),
+            const SizedBox(height: 12),
+            Text(
+              [
+                '« ${lost.name} », niveau ${lost.level}',
+                '${lost.total} trombones produits',
+                lost.money,
+                '${lost.playTime} de jeu',
+              ].join('\n'),
+              style: const TextStyle(fontWeight: FontWeight.bold, height: 1.5),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: PaperclipColors.alertText),
+            child: const Text('Garder et effacer l\'autre'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Revenir au choix'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) Navigator.of(context).pop(choice);
+  }
+
+  Widget _comparison(BuildContext context, _Version phone, _Version online) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: GameTone.of(context).card(PaperclipColors.cardStock),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          _row(context, '', 'Ce téléphone', 'En ligne', isHeader: true),
+          _row(context, 'Entreprise', phone.name, online.name),
+          _row(context, 'Niveau', phone.level, online.level),
+          _row(context, 'Trombones produits', phone.total, online.total),
+          _row(context, 'Argent', phone.money, online.money),
+          _row(context, 'Temps de jeu', phone.playTime, online.playTime),
+          _row(context, 'Dernière fois', phone.lastPlayed, online.lastPlayed),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, String label, String phone, String online,
+      {bool isHeader = false}) {
+    // Les grands nombres rétrécissent au lieu d'être coupés.
+    Widget value(String text) => Expanded(
+          flex: 5,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: onCard(context)
+                    .copyWith(fontSize: isHeader ? 14 : 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Expanded(flex: 4, child: Text(label, style: onCardSoft(context))),
+          value(phone),
+          value(online),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ce que le joueur reconnaît d'une partie, prêt à afficher.
+class _Version {
+  final String name;
+  final String level;
+  final String total;
+  final String money;
+  final String playTime;
+  final String lastPlayed;
+
+  const _Version({
+    required this.name,
+    required this.level,
+    required this.total,
+    required this.money,
+    required this.playTime,
+    required this.lastPlayed,
+  });
+
+  factory _Version.of(GameSnapshot snapshot) {
+    final player = snapshot.core['playerManager'] as Map? ?? const {};
+    final level = snapshot.core['levelSystem'] as Map? ?? const {};
+    final stats = snapshot.stats ?? const <String, dynamic>{};
+    final played = DateTime.tryParse(
+        '${snapshot.metadata['lastActiveAt'] ?? snapshot.metadata['lastModified']}');
+    num number(Object? value) => value is num ? value : 0;
+    return _Version(
+      name: snapshot.metadata['enterpriseName'] as String? ?? 'Sans nom',
+      level: '${number(level['level'])}',
+      total: GameFormat.intWithSeparators(number(stats['totalPaperclipsProduced']).round()),
+      money: GameFormat.money(number(player['money']).toDouble()),
+      playTime: GameFormat.duration(Duration(seconds: number(stats['totalGameTimeSec']).round())),
+      lastPlayed: played == null ? 'Inconnue' : GameFormat.dateTime(played).replaceFirst(' à ', '\n'),
     );
   }
 }

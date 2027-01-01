@@ -56,24 +56,14 @@ class GameFormat {
   /// Une décimale au plus : « 24 », « 14,4 ».
   static String upToOneDecimal(double value) => _upToOneDecimal.format(value);
 
-  static String quantityCompact(num value, {int decimals = 1}) {
-    final abs = value.abs().toDouble();
-    if (abs < 1000) {
-      if (value is int) return value.toString();
-      return number(value.toDouble(), decimals: decimals);
-    }
-
-    final suffixes = <String>['K', 'M', 'B', 'T'];
-    double scaled = value.toDouble();
-    int suffixIndex = -1;
-
-    while (scaled.abs() >= 1000 && suffixIndex < suffixes.length - 1) {
-      scaled /= 1000;
-      suffixIndex++;
-    }
-
-    final formatted = number(scaled, decimals: decimals);
-    return '$formatted${suffixes[suffixIndex]}';
+  /// « 3 h 05 », « 12 min », « moins d'une minute ».
+  static String duration(Duration value) {
+    final minutes = value.inMinutes;
+    if (minutes >= 60) return '${intWithSeparators(value.inHours)} h ${'${minutes % 60}'.padLeft(2, '0')}';
+    return minutes == 0 ? 'moins d\'une minute' : '$minutes min';
   }
 
+  static String date(DateTime value) => DateFormat('dd/MM/yyyy').format(value.toLocal());
+
+  static String dateTime(DateTime value) => DateFormat("dd/MM/yyyy 'à' HH:mm").format(value.toLocal());
 }

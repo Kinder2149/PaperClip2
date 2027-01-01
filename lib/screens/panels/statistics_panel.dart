@@ -150,10 +150,7 @@ class StatisticsPanel extends StatelessWidget {
 
   Widget _buildTimeStats(GameState gameState) {
     final totalSeconds = gameState.statistics.totalGameTimeSec;
-    final hours = totalSeconds ~/ 3600;
-    final minutes = (totalSeconds % 3600) ~/ 60;
-    final seconds = totalSeconds % 60;
-    
+
     return Card(
       elevation: 2,
       child: Padding(
@@ -177,7 +174,7 @@ class StatisticsPanel extends StatelessWidget {
             const SizedBox(height: 16),
             Center(
               child: Text(
-                '${hours}h ${minutes}m ${seconds}s',
+                GameFormat.duration(Duration(seconds: totalSeconds)),
                 style: const TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,

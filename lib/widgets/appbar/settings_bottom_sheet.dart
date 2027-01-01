@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/services/background_music.dart';
+import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/screens/welcome_screen.dart';
 import 'package:paperclip2/screens/profile_screen.dart';
 import 'package:paperclip2/services/save_system/local_save_game_manager.dart';
@@ -83,32 +84,31 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
                           subtitle: Builder(builder: (context) {
                             final enterpriseId = gameState.enterpriseId;
                             if (enterpriseId == null || enterpriseId.isEmpty) {
-                              return const Text('Dernière sauvegarde: Jamais');
+                              return const Text('Dernière sauvegarde : Jamais');
                             }
                             return FutureBuilder(
                               future: LocalSaveGameManager.getInstance().then((mgr) => mgr.loadSave(enterpriseId)),
                               builder: (context, snapshot) {
                                 if (snapshot.connectionState == ConnectionState.waiting) {
-                                  return const Text('Dernière sauvegarde: …');
+                                  return const Text('Dernière sauvegarde : …');
                                 }
                                 final save = snapshot.data;
                                 if (save == null) {
-                                  return const Text('Dernière sauvegarde: Jamais');
+                                  return const Text('Dernière sauvegarde : Jamais');
                                 }
                                 final dt = save.lastSaveTime;
                                 final diff = DateTime.now().difference(dt);
                                 String humanized;
                                 if (diff.inSeconds < 60) {
-                                  humanized = 'il y a ${diff.inSeconds}s';
+                                  humanized = 'à l\'instant';
                                 } else if (diff.inMinutes < 60) {
-                                  humanized = 'il y a ${diff.inMinutes}m';
+                                  humanized = 'il y a ${diff.inMinutes} min';
                                 } else if (diff.inHours < 24) {
-                                  humanized = 'il y a ${diff.inHours}h';
+                                  humanized = 'il y a ${diff.inHours} h';
                                 } else {
-                                  final d = dt.toLocal();
-                                  humanized = '${d.year}-${d.month.toString().padLeft(2,'0')}-${d.day.toString().padLeft(2,'0')} ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';
+                                  humanized = 'le ${GameFormat.dateTime(dt)}';
                                 }
-                                return Text('Dernière sauvegarde: $humanized');
+                                return Text('Dernière sauvegarde : $humanized');
                               },
                             );
                           }),
@@ -197,14 +197,14 @@ Future<void> showSettingsBottomSheet(BuildContext context) async {
                           subtitle: Text([
                             gameState.enterpriseName,
                             if (gameState.enterpriseCreatedAt != null)
-                              'créée le ${gameState.enterpriseCreatedAt!.toString().split(' ')[0]}',
+                              'créée le ${GameFormat.date(gameState.enterpriseCreatedAt!)}',
                             if (gameState.enterpriseId != null) 'ID ${gameState.enterpriseId}',
                           ].join('\n')),
                         ),
                         ListTile(
                           leading: const Icon(Icons.timer_outlined),
                           title: const Text('Temps de jeu'),
-                          subtitle: Text(gameState.formattedPlayTime),
+                          subtitle: Text(GameFormat.duration(Duration(seconds: gameState.statistics.totalGameTimeSec))),
                         ),
                         ListTile(
                           leading: const Icon(Icons.stars_outlined),

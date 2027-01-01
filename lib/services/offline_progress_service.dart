@@ -58,7 +58,7 @@ class OfflineProgressService {
     }
 
     var delta = now.difference(base);
-    if (delta.isNegative || delta.inSeconds <= 0) {
+    if (delta.inMilliseconds <= 0) {
       // Horloge du téléphone reculée : rien à rattraper, et on repart de
       // maintenant pour que la prochaine absence compte.
       return OfflineProgressResult(

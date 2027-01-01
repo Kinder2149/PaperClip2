@@ -15,11 +15,11 @@
 STATUT DU PROJET : En production
 MISSION : Refonte ClipFactory — En cours
 REPRISE
-  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites ; première vérification finale passée, ses défauts corrigés (2 bloquants, 7 gênants, 8 mineurs ; version 3.0.0, code 20) ; tout est vérifié par tests automatiques, captures et parties simulées, non essayé sur téléphone
-  Reste : la seconde vérification finale, puis la documentation, la fusion et la publication (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
-  Prochaine action : accord de Kinder pour un nouveau tour de corrections. Seconde vérification échouée le 2026-12-31 (a32b0f7) : absences sans gain au retour d'arrière-plan et pour un joueur connecté ; message de mise à jour refermé tout seul pour un joueur connecté
+  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites ; première vérification finale passée, ses défauts corrigés (2 bloquants, 7 gênants, 8 mineurs ; version 3.0.0, code 20) ; seconde vérification échouée sur a32b0f7, second tour de corrections fait le 2027-01-01 (un seul chemin de démarrage et de retour au jeu, absences, message de mise à jour, choix entre deux parties, profil, défauts mineurs) ; tout est vérifié par tests automatiques, captures et parties simulées, non essayé sur téléphone
+  Reste : la troisième vérification finale, puis la documentation, la fusion et la publication (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide). Le paquet du 2026-12-30 embarquait un .env en mode développement
+  Prochaine action : troisième vérification finale, par une session neuve
   Branche : claude/gracious-hopper-87kqvv (Kinder2149/PaperClip2)
-  Date : 2026-12-31
+  Date : 2027-01-01
 SERVICES : section 2
 IDÉES PARQUÉES :
   - Google Play Games (achievements, leaderboards) à tester en production
@@ -99,7 +99,7 @@ PaperClip2/
 │   └── domain/, presentation/, core/, utils/
 ├── functions/             # Backend Firebase Functions (TypeScript) : src/index.ts, GET/PUT/DELETE /enterprise/:uid
 ├── test/
-│   ├── unit/              # Un fichier par étape de la refonte, parcours_complet_test.dart, corrections_test.dart (un groupe par défaut de la vérification), simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
+│   ├── unit/              # Un fichier par étape de la refonte, parcours_complet_test.dart, corrections_test.dart (un groupe par défaut de la vérification), demarrage_test.dart (démarrage et retour au jeu), vraie_application.dart (l'application complète sur un téléphone factice), simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
 │   └── persistence/       # Tests HTTP multi-appareils
 └── PROJET_CONTEXTE.md     # Ce fichier
 ```
@@ -109,9 +109,12 @@ PaperClip2/
 **Flux principal :**
 ```
 Démarrage → BootstrapScreen → AppBootstrapController
-  → Firebase Auth check → sync cloud (onPlayerConnected)
-  → si entreprise locale : LoadGameById → MainScreen
-  → si aucune entreprise  : WelcomeScreen (Créer ou Reprendre)
+  → lire la partie du téléphone (convertie si elle est ancienne)
+  → décider avec la version en ligne (6 secondes au plus, sauf choix demandé au joueur)
+  → ouvrir la partie et compter l'absence, une seule fois
+  → une entreprise : MainScreen ; aucune : WelcomeScreen
+  → messages l'un après l'autre : mise à jour, « Bon retour », histoire
+Retour d'arrière-plan → GameRuntimeCoordinator : même calcul d'absence, au même endroit
 ```
 
 ---

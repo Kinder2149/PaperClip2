@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:firebase_auth_platform_interface/firebase_auth_platform_interface.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 import 'package:paperclip2/services/cloud/cloud_persistence_port.dart';
 import 'package:paperclip2/services/cloud/models/cloud_world_detail.dart';
@@ -95,6 +96,9 @@ class FauxServiceEnLigne implements CloudPersistencePort {
   bool enPanne = false;
   int envois = 0;
 
+  /// Temps de réponse du service : zéro, quelques secondes, ou jamais.
+  Duration? delai;
+
   Map<String, dynamic> get metadata => emplacement!['metadata'] as Map<String, dynamic>;
   Map<String, dynamic> get core => emplacement!['core'] as Map<String, dynamic>;
   int get trombones => (emplacement!['stats']['totalPaperclipsProduced'] as num).toInt();
@@ -146,7 +150,8 @@ class FauxServiceEnLigne implements CloudPersistencePort {
         _ => v,
       };
 
-  void _reseau() {
+  Future<void> _reseau() async {
+    if (delai case final d?) await Future<void>.delayed(d);
     if (enPanne) throw StateError('pull_failed_503');
   }
 
@@ -156,13 +161,13 @@ class FauxServiceEnLigne implements CloudPersistencePort {
     required Map<String, dynamic> snapshot,
     required Map<String, dynamic> metadata,
   }) async {
-    _reseau();
+    await _reseau();
     _recevoir(enterpriseId, snapshot);
   }
 
   @override
   Future<CloudWorldDetail?> pullById({required String enterpriseId}) async {
-    _reseau();
+    await _reseau();
     if (emplacement == null) return null;
     return CloudWorldDetail.fromJson({
       'enterprise_id': _id,
@@ -176,12 +181,14 @@ class FauxServiceEnLigne implements CloudPersistencePort {
   }
 
   @override
-  Future<CloudStatus> statusById({required String enterpriseId}) async =>
-      CloudStatus(exists: !enPanne && emplacement != null, lastSavedAt: modifie);
+  Future<CloudStatus> statusById({required String enterpriseId}) async {
+    if (delai case final d?) await Future<void>.delayed(d);
+    return CloudStatus(exists: !enPanne && emplacement != null, lastSavedAt: modifie);
+  }
 
   @override
   Future<List<CloudIndexEntry>> listParties() async {
-    _reseau();
+    await _reseau();
     return [
       if (emplacement != null)
         CloudIndexEntry(enterpriseId: _id!, remoteVersion: 1, lastPushAt: modifie, lastPullAt: null),
@@ -190,7 +197,7 @@ class FauxServiceEnLigne implements CloudPersistencePort {
 
   @override
   Future<void> deleteById({required String enterpriseId}) async {
-    _reseau();
+    await _reseau();
     emplacement = null;
   }
 }
@@ -204,6 +211,9 @@ class FauxCompte extends FirebaseAuthPlatform {
   /// Vrai : Google demande de se reconnecter avant de supprimer le compte.
   bool refuseSuppression = false;
 
+  /// Attente avant que Google confirme la connexion.
+  Duration? delaiJeton;
+
   FauxCompte._();
 
   static FauxCompte? _seul;
@@ -214,10 +224,12 @@ class FauxCompte extends FirebaseAuthPlatform {
       setupFirebaseCoreMocks();
       await Firebase.initializeApp();
       FirebaseAuthPlatform.instance = _seul = FauxCompte._();
+      GoogleSignInPlatform.instance = _FauxGoogle(_seul!);
     }
     _seul!
       ..suppressions = 0
       ..refuseSuppression = false
+      ..delaiJeton = null
       .._utilisateur = connecte ? _FauxUtilisateur(_seul!) : null;
     return _seul!;
   }
@@ -246,6 +258,48 @@ class FauxCompte extends FirebaseAuthPlatform {
   }
 }
 
+/// Aucun compte Google déjà autorisé sur ce téléphone.
+class _FauxGoogle extends GoogleSignInPlatform {
+  final FauxCompte _compte;
+  _FauxGoogle(this._compte);
+
+  @override
+  Future<void> init(InitParameters params) async {}
+
+  @override
+  Future<AuthenticationResults?>? attemptLightweightAuthentication(
+      AttemptLightweightAuthenticationParameters params) async {
+    if (_compte.delaiJeton case final d?) await Future<void>.delayed(d);
+    return null;
+  }
+
+  @override
+  bool supportsAuthenticate() => true;
+
+  @override
+  Future<AuthenticationResults> authenticate(AuthenticateParameters params) =>
+      throw const GoogleSignInException(code: GoogleSignInExceptionCode.canceled);
+
+  @override
+  bool authorizationRequiresUserInteraction() => true;
+
+  @override
+  Future<ClientAuthorizationTokenData?> clientAuthorizationTokensForScopes(
+          ClientAuthorizationTokensForScopesParameters params) async =>
+      null;
+
+  @override
+  Future<ServerAuthorizationTokenData?> serverAuthorizationTokensForScopes(
+          ServerAuthorizationTokensForScopesParameters params) async =>
+      null;
+
+  @override
+  Future<void> signOut(SignOutParams params) async {}
+
+  @override
+  Future<void> disconnect(DisconnectParams params) async {}
+}
+
 class _FauxMultiFactor extends MultiFactorPlatform {
   _FauxMultiFactor(super.auth);
 }
@@ -262,6 +316,12 @@ class _FauxUtilisateur extends UserPlatform {
             providerData: [],
           ),
         );
+
+  @override
+  Future<String?> getIdToken(bool forceRefresh) async {
+    if (_compte.delaiJeton case final d?) await Future<void>.delayed(d);
+    return 'jeton-de-test';
+  }
 
   @override
   Future<void> delete() async {

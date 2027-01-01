@@ -23,7 +23,6 @@ import 'statistics_manager.dart';
 import '../services/auto_save_service.dart';
 import '../services/save_game.dart';
 import '../services/offline_progress_service.dart';
-import '../ui/utils/ui_formatting_utils.dart';
 import '../services/progression/progression_rules_service.dart';
 import '../services/persistence/game_persistence_mapper.dart';
 import '../services/pricing/pricing_advice_service.dart';
@@ -100,18 +99,16 @@ class GameState extends ChangeNotifier {
     _offlineSpecVersion = value;
   }
 
-  void applyOfflineProgressV2({DateTime? nowOverride}) {
-    if (!_isInitialized || isPaused) return;
-    // PR3: déporté vers GameRuntimeCoordinator via événement
+  /// Demande au runtime de compter l'absence : à chaque partie ouverte, ou
+  /// remplacée par la version en ligne.
+  void requestAbsence() {
+    if (!_isInitialized) return;
     _eventBus.emit(
       GameEvent(
         type: GameEventType.importantEventOccurred,
         source: 'GameState',
         severity: GameEventSeverity.info,
-        data: {
-          'reason': 'offline_progress_request',
-          if (nowOverride != null) 'nowOverride': nowOverride.toIso8601String(),
-        },
+        data: {'reason': 'offline_progress_request'},
       ),
     );
   }
@@ -542,10 +539,16 @@ class GameState extends ChangeNotifier {
     if (_playerManager.autoMetalBuyerEnabled && isMetalLow) purchaseMetal();
   }
 
+  double _playedSeconds = 0;
+
   void tick({required double elapsedSeconds}) {
     if (!_isInitialized || _isPaused) return;
     try {
       _playStep(elapsedSeconds);
+      // Temps réellement joué : l'absence calculée ne passe pas par ici.
+      _playedSeconds += elapsedSeconds;
+      _statistics.updateGameTime(_playedSeconds.floor());
+      _playedSeconds -= _playedSeconds.floor();
       _lastActiveAt = _clock.now();
       _advanceStory(elapsedSeconds);
     } catch (e) {
@@ -575,7 +578,8 @@ class GameState extends ChangeNotifier {
     _isAbsent = false;
     if (result.didSimulate) {
       if (result.absenceDuration.inHours >= 1) _backFromAbsence = true;
-      _story.catchUp(_storyFacts);
+      // Quelques secondes dans un autre écran ne font sauter aucun message.
+      if (result.absenceDuration.inMinutes >= 1) _story.catchUp(_storyFacts);
       _advanceStory();
       notifyListeners();
     }
@@ -637,13 +641,6 @@ class GameState extends ChangeNotifier {
   PlayerManager get player => _playerManager;
   MarketManager get market => _marketManager;
   LevelSystem get level => _levelSystem;
-
-  // Représentation formatée du temps de jeu total
-  String get formattedPlayTime {
-    return UiFormattingUtils.formatDurationHms(
-      Duration(seconds: _statistics.totalGameTimeSec),
-    );
-  }
 
   void buyAutoclipper() {
     // GameEngine émet l'événement d'achat, qui déclenche l'autosave côté runtime.
@@ -870,9 +867,9 @@ class GameState extends ChangeNotifier {
       'createdAt': (_enterpriseCreatedAt ?? now).toIso8601String(),
       'lastModified': now.toIso8601String(),
       'enterpriseName': _enterpriseName,
-      'lastActiveAt': (_lastActiveAt ?? now).toIso8601String(),
+      'lastActiveAt': (_lastActiveAt ?? now).toUtc().toIso8601String(),
       if (_lastOfflineAppliedAt != null)
-        'lastOfflineAppliedAt': _lastOfflineAppliedAt!.toIso8601String(),
+        'lastOfflineAppliedAt': _lastOfflineAppliedAt!.toUtc().toIso8601String(),
       if (_offlineSpecVersion != null) 'offlineSpecVersion': _offlineSpecVersion,
       'gameVersion': GameConstants.VERSION,
       'appVersion': GameConstants.VERSION,
@@ -917,7 +914,7 @@ class GameState extends ChangeNotifier {
     final lastOfflineAppliedRaw = metadata['lastOfflineAppliedAt'] as String?;
     _lastOfflineAppliedAt = lastOfflineAppliedRaw != null
         ? DateTime.tryParse(lastOfflineAppliedRaw)
-        : _lastOfflineAppliedAt;
+        : null;
 
     _offlineSpecVersion = metadata['offlineSpecVersion'] as String? ?? _offlineSpecVersion;
 
