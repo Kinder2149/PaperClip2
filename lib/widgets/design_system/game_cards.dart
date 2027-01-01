@@ -73,12 +73,15 @@ class ValueCard extends StatelessWidget {
   final String value;
   final Color color;
   final bool compact;
+  /// Petite ligne sous la valeur : un taux, un total.
+  final String? detail;
 
   const ValueCard({
     super.key,
     required this.label,
     required this.value,
     required this.color,
+    this.detail,
     this.compact = false,
   });
 
@@ -86,7 +89,7 @@ class ValueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return MergeSemantics(
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 5 : 12),
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 2 : 12),
         decoration: BoxDecoration(
           color: GameTone.of(context).card(color),
           borderRadius: BorderRadius.circular(12),
@@ -115,6 +118,11 @@ class ValueCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (detail != null)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(detail!, maxLines: 1, style: onCardSoft(context)),
+              ),
           ],
         ),
       ),
@@ -127,8 +135,15 @@ class BuyButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final bool compact;
 
-  const BuyButton({super.key, required this.icon, required this.label, required this.onPressed});
+  const BuyButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -140,8 +155,9 @@ class BuyButton extends StatelessWidget {
         foregroundColor: Colors.white,
         disabledBackgroundColor: tone.disabledFill,
         disabledForegroundColor: tone.disabledText,
-        minimumSize: const Size.fromHeight(48),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        minimumSize: Size.fromHeight(compact ? 40 : 48),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 4 : 10),
+        tapTargetSize: compact ? MaterialTapTargetSize.shrinkWrap : null,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -181,7 +197,7 @@ class GameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: compact ? const EdgeInsets.fromLTRB(12, 6, 12, 8) : const EdgeInsets.all(12),
+      padding: compact ? const EdgeInsets.fromLTRB(12, 4, 12, 4) : const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: GameTone.of(context).card(color),
         borderRadius: BorderRadius.circular(14),
@@ -216,7 +232,7 @@ class GameCard extends StatelessWidget {
             ),
           ),
           if (action != null) ...[
-            SizedBox(height: compact ? 6 : 10),
+            SizedBox(height: compact ? 2 : 10),
             action!,
           ],
         ],

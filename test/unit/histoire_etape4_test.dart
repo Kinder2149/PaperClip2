@@ -264,7 +264,7 @@ void main() {
     /// Couleur de fond réellement peinte sous « Total trombones ».
     Color carteTotal(WidgetTester tester) => (tester
             .widget<Container>(find
-                .ancestor(of: find.text('Total trombones'), matching: find.byType(Container))
+                .ancestor(of: find.text('Trombones en stock'), matching: find.byType(Container))
                 .first)
             .decoration! as BoxDecoration)
         .color!;
@@ -290,11 +290,11 @@ void main() {
 
       await afficher();
       expect(etat.storyChapter, 3);
-      expect(carteTotal(tester), PaperclipColors.cardTotal);
+      expect(carteTotal(tester), PaperclipColors.cardStock);
       final places = boutons();
 
       monterAuNiveau(etat, 7);
-      final saturations = <double>[HSLColor.fromColor(PaperclipColors.cardTotal).saturation];
+      final saturations = <double>[HSLColor.fromColor(PaperclipColors.cardStock).saturation];
       for (final metal in [100.0, 50.0, 25.0, 10.0]) {
         metalRestant(etat, metal);
         await afficher();

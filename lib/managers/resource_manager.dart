@@ -63,9 +63,11 @@ class ResourceManager extends ChangeNotifier {
 
   bool canPurchaseMetal(double unitPrice) => _canPurchase(metalLot(unitPrice), unitPrice);
 
-  /// Achète un lot de métal et rend la quantité achetée (0 si l'achat est refusé).
-  double purchaseMetal(double unitPrice) {
-    final double amount = metalLot(unitPrice);
+  /// Achète [lot] métal, ou le lot automatique, et rend la quantité achetée
+  /// (0 si l'achat est refusé).
+  double purchaseMetal(double unitPrice, {double? lot}) {
+    final double amount = lot ?? metalLot(unitPrice);
+    if (amount <= 0) return 0;
     if (!_canPurchase(amount, unitPrice)) return 0;
     final double price = amount * unitPrice;
 

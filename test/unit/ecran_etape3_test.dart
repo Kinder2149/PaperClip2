@@ -101,21 +101,15 @@ void main() {
         findsOneWidget,
       );
       expect(etat.marketManager.lastTickSalesPerSecond, greaterThan(0));
-      expect(
-        valeur(tester, 'Ventes'),
-        '${GameFormat.upToOneDecimal(etat.marketManager.lastTickSalesPerSecond)} / s',
-      );
-      expect(
-        valeur(tester, 'Gains'),
-        '${GameFormat.money(etat.marketManager.lastTickSalesPerSecond * etat.playerManager.sellPrice)} / s',
-      );
+      expect(valeur(tester, 'Vendus'), '${GameFormat.upToOneDecimal(etat.rates.sold)} / s');
+      expect(valeur(tester, 'Gains'), '${GameFormat.money(etat.rates.earned)} / s');
       expect(find.text('Vente automatique'), findsOneWidget);
 
       // Ordre de la maquette, de haut en bas.
       final hauteurs = [
         'Métal restant sur Terre',
+        'Vendus',
         'Ton prix de vente',
-        'Ventes',
         'Vente automatique',
       ].map((t) => tester.getTopLeft(find.text(t)).dy).toList();
       expect(hauteurs, orderedEquals([...hauteurs]..sort()));
@@ -155,7 +149,7 @@ void main() {
       await tester.tap(find.byType(Switch));
       await tester.pump();
       expect(etat.autoSellEnabled, isFalse);
-      expect(valeur(tester, 'Ventes'), '0 / s');
+      expect(valeur(tester, 'Vendus'), '0 / s');
       expect(valeur(tester, 'Gains'), '${GameFormat.money(0)} / s');
       expect(find.text('Coupée : rien ne se vend'), findsOneWidget);
       await jeu.fermer(tester);

@@ -24,7 +24,7 @@ class ProductionPanel extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = isCompact(constraints);
-        final gap = compact ? 6.0 : 12.0;
+        final gap = compact ? 4.0 : 12.0;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -34,15 +34,14 @@ class ProductionPanel extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (over)
-                      const ResourceStatusWidget()
-                    else
-                      Center(child: MoneyBadge(compact: compact)),
+                    if (over) ...[
+                      const ResourceStatusWidget(),
+                      SizedBox(height: gap),
+                      _StockCard(compact),
+                    ] else
+                      CardRow(_MoneyCard(compact), _StockCard(compact)),
                     SizedBox(height: gap),
-                    CardRow(_TotalCard(compact), _StockCard(compact)),
-                    SizedBox(height: gap),
-                    CardRow(_MetalCard(compact), _PriceCard(compact)),
-                    _MetalPurchase(gap),
+                    _MetalCard(gap, compact),
                     _Autoclippers(gap, compact),
                   ],
                 ),
@@ -66,18 +65,24 @@ class ProductionPanel extends StatelessWidget {
   }
 }
 
-class _TotalCard extends StatelessWidget {
+class _MoneyCard extends StatelessWidget {
   final bool compact;
 
-  const _TotalCard(this.compact);
+  const _MoneyCard(this.compact);
 
   @override
   Widget build(BuildContext context) {
-    final total = context.select<GameState, int>((g) => g.statistics.totalPaperclipsProduced);
+    final view = context.select<GameState, ({String money, String earned})>(
+      (g) => (
+        money: GameFormat.money(g.playerManager.money),
+        earned: GameFormat.money(g.rates.earned),
+      ),
+    );
     return ValueCard(
-      label: 'Total trombones',
-      value: GameFormat.intWithSeparators(total),
-      color: PaperclipColors.cardTotal,
+      label: 'Argent',
+      value: view.money,
+      detail: '+${view.earned} / s',
+      color: PaperclipColors.cardMoney,
       compact: compact,
     );
   }
@@ -90,108 +95,211 @@ class _StockCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stock = context.select<GameState, int>((g) => g.playerManager.paperclips.floor());
+    final view = context.select<GameState, ({int stock, int total})>(
+      (g) => (
+        stock: g.playerManager.paperclips.floor(),
+        total: g.statistics.totalPaperclipsProduced,
+      ),
+    );
     return ValueCard(
-      label: 'En stock',
-      value: GameFormat.intWithSeparators(stock),
+      label: 'Trombones en stock',
+      value: GameFormat.intWithSeparators(view.stock),
+      detail: 'Total ${GameFormat.intWithSeparators(view.total)}',
       color: PaperclipColors.cardStock,
       compact: compact,
     );
   }
 }
 
+/// Métal : stock, consommation, prix et sa raison, quantité au choix et achat.
 class _MetalCard extends StatelessWidget {
-  final bool compact;
-
-  const _MetalCard(this.compact);
-
-  @override
-  Widget build(BuildContext context) {
-    final value = context.select<GameState, String>(
-      (g) => '${GameFormat.upToOneDecimal(g.playerManager.metal)} / '
-          '${GameFormat.upToOneDecimal(g.playerManager.maxMetalStorage)}',
-    );
-    return ValueCard(
-      label: 'Métal',
-      value: value,
-      color: PaperclipColors.cardMetal,
-      compact: compact,
-    );
-  }
-}
-
-class _PriceCard extends StatelessWidget {
-  final bool compact;
-
-  const _PriceCard(this.compact);
-
-  @override
-  Widget build(BuildContext context) {
-    final price = context.select<GameState, String>(
-      (g) => GameFormat.money(g.playerManager.sellPrice),
-    );
-    return ValueCard(
-      label: 'Prix de vente',
-      value: price,
-      color: PaperclipColors.cardMoney,
-      compact: compact,
-    );
-  }
-}
-
-/// Achat de métal ; à la place, une explication quand la Terre n'en a plus.
-class _MetalPurchase extends StatelessWidget {
   final double gap;
+  final bool compact;
 
-  const _MetalPurchase(this.gap);
+  const _MetalCard(this.gap, this.compact);
 
   @override
   Widget build(BuildContext context) {
     final view = context.select<GameState,
-        ({bool visible, bool depleted, bool over, bool enabled, String lot, String price})>(
-      (g) => (
-        visible: g.isMetalPurchaseVisible,
-        depleted: g.marketManager.isMetalDepleted,
-        over: g.isStoryOver,
-        enabled: g.canBuyMetal(),
-        lot: GameFormat.upToOneDecimal(g.metalLot),
-        price: GameFormat.money(g.metalLotPrice),
+        ({String stock, String use, String? price, bool buying, bool rescue, bool depleted})>(
+      (g) {
+        final depleted = g.marketManager.isMetalDepleted;
+        return (
+          stock: '${GameFormat.upToOneDecimal(g.playerManager.metal)} / '
+              '${GameFormat.upToOneDecimal(g.playerManager.maxMetalStorage)}',
+          use: _use(g),
+          price: depleted || g.isStoryOver ? null : _price(g),
+          buying: !depleted && !g.isStoryOver && g.isMetalPurchaseVisible,
+          rescue: g.needsRescueMetal,
+          depleted: depleted && !g.isStoryOver,
+        );
+      },
+    );
+    final tone = GameTone.of(context);
+
+    return Container(
+      padding: compact ? const EdgeInsets.fromLTRB(12, 4, 12, 4) : const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tone.card(PaperclipColors.cardMetal),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MergeSemantics(
+            child: Row(
+              children: [
+                // Petit écran : toute la largeur au texte, qui tient sur moins de lignes.
+                if (!compact) ...[
+                  Icon(Icons.inventory_2, color: tone.text),
+                  const SizedBox(width: 14),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Métal : ${view.stock}',
+                        style: onCard(context).copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      Text(view.use, style: onCardSoft(context)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (view.price != null) ...[
+            SizedBox(height: compact ? 0 : 4),
+            Text(view.price!, style: onCardSoft(context)),
+          ],
+          if (view.depleted) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Il n\'y a plus de métal sur Terre. Tu peux encore utiliser ton stock.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tone.alertText),
+            ),
+          ],
+          if (view.rescue) ...[
+            SizedBox(height: gap),
+            BuyButton(
+              icon: Icons.recycling,
+              label: RescueTexts.button(GameFormat.upToOneDecimal(GameConstants.RESCUE_METAL)),
+              onPressed: () => context.read<GameState>().takeRescueMetal(),
+            ),
+          ] else if (view.buying) ...[
+            SizedBox(height: compact ? 2 : 8),
+            _LotChoices(compact),
+            SizedBox(height: compact ? 2 : 8),
+            _BuyMetal(compact),
+          ],
+        ],
       ),
     );
-    if (context.select<GameState, bool>((g) => g.needsRescueMetal)) {
-      return Padding(
-        padding: EdgeInsets.only(top: gap),
-        child: BuyButton(
-          icon: Icons.recycling,
-          label: RescueTexts.button(GameFormat.upToOneDecimal(GameConstants.RESCUE_METAL)),
-          onPressed: () => context.read<GameState>().takeRescueMetal(),
-        ),
-      );
+  }
+
+  static String _use(GameState g) {
+    final rates = g.rates;
+    if (rates.metalLasts != null) {
+      return '−${GameFormat.upToOneDecimal(rates.metalUsed)} / s · '
+          'de quoi tenir ${GameFormat.duration(rates.metalLasts!)}';
     }
-    if (view.over || (!view.visible && !view.depleted)) return const SizedBox.shrink();
-    return Padding(
-      padding: EdgeInsets.only(top: gap),
-      child: view.depleted
-          ? ConstrainedBox(
-              // Même place que le bouton : rien ne bouge en dessous.
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Center(
-                child: Text(
-                  'Il n\'y a plus de métal sur Terre. Tu peux encore utiliser ton stock.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: GameTone.of(context).alertText,
+    if (g.playerManager.autoClipperCount == 0) return 'Aucun automate n\'en consomme';
+    return 'Automates à l\'arrêt : plus de métal';
+  }
+
+  static String _price(GameState g) {
+    final price = GameFormat.money(GameConstants.METAL_PACK_AMOUNT * g.effectiveMetalUnitPrice);
+    final rise =
+        ((g.marketManager.marketMetalPrice / GameConstants.MIN_METAL_PRICE - 1) * 100).round();
+    return rise > 0
+        ? '$price les 100 · +$rise % : la Terre se vide'
+        : '$price les 100 · monte si la Terre se vide';
+  }
+}
+
+/// Les quatre quantités ; seul un appui du joueur change la sélection.
+class _LotChoices extends StatelessWidget {
+  final bool compact;
+
+  const _LotChoices(this.compact);
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = context.select<GameState, int>((g) => g.metalLotChoice);
+    final tone = GameTone.of(context);
+    return Row(
+      children: [
+        for (final choice in GameConstants.METAL_LOT_CHOICES) ...[
+          if (choice != GameConstants.METAL_LOT_CHOICES.first) const SizedBox(width: 6),
+          Expanded(
+            child: Semantics(
+              selected: choice == selected,
+              child: OutlinedButton(
+                onPressed: () => context.read<GameState>().setMetalLotChoice(choice),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: tone.text,
+                  backgroundColor: choice == selected
+                      ? PaperclipColors.gameBar.withValues(alpha: 0.22)
+                      : null,
+                  side: BorderSide(
+                    color: choice == selected ? PaperclipColors.gameBar : tone.textSoft,
+                    width: choice == selected ? 2 : 1,
+                  ),
+                  minimumSize: Size(0, compact ? 32 : 40),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.standard,
+                  textStyle: Theme.of(context).textTheme.labelLarge,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  shape: const StadiumBorder(),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    choice == 0 ? 'Plein' : GameFormat.intWithSeparators(choice),
+                    style: TextStyle(
+                      fontWeight: choice == selected ? FontWeight.bold : FontWeight.normal,
+                    ),
                   ),
                 ),
               ),
-            )
-          : BuyButton(
-              icon: Icons.shopping_cart,
-              label: 'Acheter ${view.lot} métal · ${view.price}',
-              onPressed: view.enabled ? () => context.read<GameState>().purchaseMetal() : null,
             ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _BuyMetal extends StatelessWidget {
+  final bool compact;
+
+  const _BuyMetal(this.compact);
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.select<GameState, ({String text, bool enabled})>((g) {
+      final offer = g.metalOffer;
+      final amount = GameFormat.intWithSeparators(offer.amount.round());
+      final buy = 'Acheter $amount métal · ${GameFormat.money(offer.price)}';
+      final text = switch (offer.block) {
+        null => buy,
+        MetalBlock.money => g.metalLotChoice == 0
+            ? 'Il manque ${GameFormat.money(offer.missing)}'
+            : '$buy\nIl manque ${GameFormat.money(offer.missing)}',
+        MetalBlock.full => g.metalLotChoice == 0
+            ? 'Ton stock de métal est plein'
+            : 'Pas assez de place pour $amount métal',
+        MetalBlock.earth => 'Il ne reste pas $amount métal sur Terre',
+      };
+      return (text: text, enabled: offer.block == null);
+    });
+    return BuyButton(
+      compact: compact,
+      icon: Icons.shopping_cart,
+      label: label.text,
+      onPressed: label.enabled ? () => context.read<GameState>().buyChosenMetal() : null,
     );
   }
 }
@@ -230,6 +338,7 @@ class _Autoclippers extends StatelessWidget {
         color: PaperclipColors.cardAutomates,
         compact: compact,
         action: BuyButton(
+          compact: compact,
           icon: Icons.add_shopping_cart,
           label: view.over ? 'Automates à l\'arrêt' : 'Acheter un automate · ${view.cost}',
           onPressed: view.enabled && !view.over

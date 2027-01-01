@@ -183,14 +183,14 @@ void main() {
           Expanded(child: MarketPanel()),
         ]),
       );
-      final argent = find.descendant(of: find.byType(MoneyBadge), matching: find.byType(Text));
-      expect(tester.widget<Text>(argent).data, GameFormat.money(0));
+      final argent = find.widgetWithText(ValueCard, 'Argent');
+      expect(tester.widget<ValueCard>(argent).value, GameFormat.money(0));
 
       await tester.tap(find.text('Produire'));
       etat.tick(elapsedSeconds: 1);
       await tester.pump();
 
-      expect(tester.widget<Text>(argent).data, GameFormat.money(0.25));
+      expect(tester.widget<ValueCard>(argent).value, GameFormat.money(0.25));
       etat.dispose();
     });
 
@@ -269,7 +269,7 @@ void main() {
       etat.setSellPrice(0.45);
       etat.tick(elapsedSeconds: 1);
       await afficher(tester, etat, const MarketPanel());
-      final ventesCher = nombre(valeurAffichee(tester, 'Ventes'));
+      final ventesCher = nombre(valeurAffichee(tester, 'Vendus'));
       final partCher = etat.marketManager.playerMarketShare;
 
       await tester.drag(find.byType(Slider), const Offset(-500, 0));
@@ -277,7 +277,7 @@ void main() {
       etat.tick(elapsedSeconds: 1);
       await tester.pump();
 
-      expect(nombre(valeurAffichee(tester, 'Ventes')), greaterThan(ventesCher));
+      expect(nombre(valeurAffichee(tester, 'Vendus')), greaterThan(ventesCher));
       expect(etat.marketManager.playerMarketShare, greaterThan(partCher));
       etat.dispose();
     });

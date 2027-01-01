@@ -64,6 +64,9 @@ class GameConstants {
   static const double INITIAL_PRICE = 0.25;
   static const double METAL_PER_PAPERCLIP = 0.1;
   static const double METAL_PACK_AMOUNT = 100.0; // Plus petit lot de métal
+  /// Quantités au choix du joueur ; 0 veut dire « Plein ».
+  // ignore: constant_identifier_names
+  static const List<int> METAL_LOT_CHOICES = [100, 1000, 10000, 0];
   // Secours gratuit quand plus rien n'est possible : 200 trombones, de quoi
   // racheter un lot même au prix du métal le plus haut.
   // ignore: constant_identifier_names

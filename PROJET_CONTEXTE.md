@@ -16,8 +16,9 @@ STATUT DU PROJET : En production
 MISSION : Conversation et progression (3.1.0) — En cours
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
-  Reste : les sept étapes de la 3.1.0 (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
-  Prochaine action : la conversation mère lance l'étape 1, « Métal clair et taux » (section 9)
+  3.1.0 : étape 1 sur 7 faite et contrôlée (section 9, suivi)
+  Reste : les étapes 2 à 7 de la 3.1.0 (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
+  Prochaine action : la conversation mère lance l'étape 2, « Conversation » (section 9)
   Branche : claude/gallant-hamilton-toegaz (Kinder2149/PaperClip2)
   Date : 2027-01-01
 SERVICES : section 2
@@ -334,6 +335,13 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 | 5 | Événements | D12 | fort | chaque événement arrive par un message de Camille avec effet et durée ; son effet se voit sur les taux et s'arrête à l'heure dite ; premier événement favorable ; jamais deux malus de suite ; aucun malus ne bloque une partie ; fermer puis rouvrir le jeu ne relance ni n'efface l'événement ; aucun ne commence pendant une absence |
 | 6 | Bonus actifs | D9 | moyen | acheter une recherche l'ajoute aussitôt à la liste ; un agent ou un événement y apparaît avec son temps restant puis disparaît ; les valeurs affichées, combinées, donnent le taux affiché |
 | 7 | Rythme et textes | toutes | fort | joueur de référence : fin en 3 à 5 jours, premier automate en 1 à 2 minutes, Marché dans le premier quart d'heure, Labo le premier jour ; chaque nouvelle version plus rapide que la précédente ; une partie complète jouée sans erreur ; tous les textes relus ensemble : tutoiement, ton de l'histoire, fin non dévoilée, rien de coupé sur petit écran |
+
+**Suivi des étapes**
+
+| N° | Résultat | Note |
+|---|---|---|
+| 1 | Réussie au contrôle le 2027-01-01 | Petits défauts pour l'étape 7 : petit écran en texte agrandi, bouton d'achat de métal à faire défiler ; coupures de ligne maladroites ; boutons un peu bas pour le doigt ; « Il manque » peu contrasté ; icône du métal absente en petit écran ; ventes annoncées 8 % sous le réel quand le prix est trop haut. Un test de persistance échoue faute de compte de test sur ce poste (attendu) ; un autre échec vu une seule fois, non identifié |
+
 
 **Consignes de la conversation mère**
 1. Elle ne code pas : elle confie chaque étape à un sous-agent neuf, une à la fois, dans l'ordre. Niveau « fort » : Opus ; « moyen » : Sonnet.

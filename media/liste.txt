@@ -4,3 +4,7 @@
 2026-10-28_clipfactory-logo.png | logo de ClipFactory Empire (trombone jaune et orange), carré 512 px, tiré du logo du portfolio | 28/10/2026
 2026-10-28_script-reel-2-clipfactory-v2.txt | script V2 du Reel 2 (cinq phrases, fin avec logo), textes validés par Kinder le 28/10/2026 | 28/10/2026
 2027-01-01_maquette-conversation.png | maquette du plan « Conversation et progression » (six écrans), validée par Kinder | 01/01/2027
+2027-01-01_v31-etape1-production-360.png | étape 1 de la 3.1.0, Production sur petit écran : prix du métal et sa raison, quantité choisie, « Il manque », « Produire » visible | 01/01/2027
+2027-01-01_v31-etape1-production-412.png | étape 1 de la 3.1.0, même situation sur grand écran | 01/01/2027
+2027-01-01_v31-etape1-marche-412.png | étape 1 de la 3.1.0, Marché avec prix trop haut : fabriqués, vendus, stock, gains et conseil | 01/01/2027
+2027-01-01_v31-etape1-production-grand-texte.png | étape 1 de la 3.1.0, petit écran et texte agrandi : le bouton d'achat du métal est à moitié caché, il faut faire défiler | 01/01/2027

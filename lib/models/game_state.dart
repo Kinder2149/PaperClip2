@@ -35,6 +35,21 @@ import 'package:paperclip2/constants/story_texts.dart';
 import 'story.dart';
 import 'research_node.dart';
 
+/// Ce qui empêche l'achat de métal.
+enum MetalBlock { money, full, earth }
+
+typedef MetalOffer = ({double amount, double price, MetalBlock? block, double missing});
+
+typedef GameRates = ({
+  double made,
+  double metalUsed,
+  Duration? metalLasts,
+  double demand,
+  double sold,
+  double stockChange,
+  double earned,
+});
+
 class GameState extends ChangeNotifier {
   // Managers coeur de jeu
   late final PlayerManager _playerManager;
@@ -364,11 +379,96 @@ class GameState extends ChangeNotifier {
       _playerManager.metal <
       _playerManager.maxMetalStorage * GameConstants.METAL_AUTO_BUY_STOCK_SHARE;
 
-  // Alias de compatibilité pour les écrans qui appellent gameState.purchaseMetal()
-  bool purchaseMetal() {
+  // ---------------------------------------------------------------------------
+  // Métal choisi par le joueur
+  // ---------------------------------------------------------------------------
+
+  int get metalLotChoice => _playerManager.metalLotChoice;
+
+  void setMetalLotChoice(int choice) {
+    _playerManager.setMetalLotChoice(choice);
+    notifyListeners();
+    saveOnImportantEvent();
+  }
+
+  /// Ce que ferait un appui sur le bouton d'achat. La quantité suit le seul
+  /// choix du joueur ; « Plein » prend ce que permettent la place, l'argent et
+  /// le métal restant sur Terre.
+  MetalOffer get metalOffer {
+    final unit = effectiveMetalUnitPrice;
+    final choice = _playerManager.metalLotChoice;
+    final room = (_playerManager.maxMetalStorage - _playerManager.metal + 1e-6).floorToDouble();
+    final earth = _marketManager.marketMetalStock.floorToDouble();
+    final money = _playerManager.money;
+
+    var amount = choice.toDouble();
+    MetalBlock? block;
+    if (choice == 0) {
+      final affordable = (money / unit + 1e-6).floorToDouble();
+      amount = max(0.0, min(min(room, earth), affordable));
+      if (room < 1) {
+        block = MetalBlock.full;
+      } else if (earth < 1) {
+        block = MetalBlock.earth;
+      } else if (affordable < 1) {
+        block = MetalBlock.money;
+        amount = 1;
+      }
+    } else if (amount > earth) {
+      block = MetalBlock.earth;
+    } else if (amount > room) {
+      block = MetalBlock.full;
+    } else if (money < amount * unit) {
+      block = MetalBlock.money;
+    }
+    final price = amount * unit;
+    return (
+      amount: amount,
+      price: price,
+      block: block,
+      // Arrondi au centime supérieur : « il manque 0,00 € » ne veut rien dire.
+      missing: block == MetalBlock.money ? ((price - money) * 100 - 1e-6).ceil() / 100 : 0.0,
+    );
+  }
+
+  /// Achat au bouton : la quantité choisie, ni plus ni moins.
+  bool buyChosenMetal() {
+    final offer = metalOffer;
+    return offer.block == null && purchaseMetal(lot: offer.amount);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Taux affichés
+  // ---------------------------------------------------------------------------
+
+  /// Ce qui se passe par seconde au rythme actuel, hors appuis sur « Produire ».
+  GameRates get rates {
+    final perClip = _productionManager.metalPerPaperclip;
+    final made = _productionManager.canProducePaperclip
+        ? _productionManager.currentProductionRatePerSecond
+        : 0.0;
+    final metalUsed = made * perClip;
+    final price = _playerManager.sellPrice;
+    final demand = autoSellEnabled ? _marketManager.expectedDemandPerSecond(price) : 0.0;
+    // Sur une minute, on vend la demande, dans la limite du stock et de ce qui
+    // sort des automates.
+    final sold = min(demand, made + _playerManager.paperclips.floor() / 60);
+    return (
+      made: made,
+      metalUsed: metalUsed,
+      metalLasts: metalUsed > 0 ? Duration(seconds: (_playerManager.metal / metalUsed).floor()) : null,
+      demand: demand,
+      sold: sold,
+      stockChange: made - sold,
+      earned: sold * _marketManager.effectiveSellPrice(price),
+    );
+  }
+
+  /// Achat automatique et agent acheteur : sans [lot], le lot suit la place.
+  bool purchaseMetal({double? lot}) {
     final researchDiscount = _researchManager.getResearchBonus('metalPurchaseDiscount');
     final appliedUnitPrice = effectiveMetalUnitPrice;
-    final amount = _resourceManager.purchaseMetal(appliedUnitPrice);
+    final amount = _resourceManager.purchaseMetal(appliedUnitPrice, lot: lot);
     final success = amount > 0;
     if (success) {
       // Émission d'un événement analytics/jeu: achat de métal

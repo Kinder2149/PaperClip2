@@ -212,22 +212,22 @@ void main() {
       expect(tester.widget<AppBar>(find.byType(AppBar)).toolbarHeight, 68);
       expect(find.text('Usine Test'), findsOneWidget);
       expect(find.byIcon(Icons.settings), findsOneWidget);
+      // Maquette 3.1.0 : argent et stock, puis le métal ; le prix est au Marché.
       expect(find.text(GameFormat.money(0)), findsOneWidget);
-      expect(fond(tester, 'Total trombones'), PaperclipColors.cardTotal);
-      expect(fond(tester, 'En stock'), PaperclipColors.cardStock);
-      expect(fond(tester, 'Métal'), PaperclipColors.cardMetal);
-      expect(fond(tester, 'Prix de vente'), PaperclipColors.cardMoney);
-      expect(find.text('100 / 1\u202f000'), findsOneWidget);
+      expect(fond(tester, 'Argent'), PaperclipColors.cardMoney);
+      expect(fond(tester, 'Trombones en stock'), PaperclipColors.cardStock);
+      expect(fond(tester, 'Métal : 100 / 1\u202f000'), PaperclipColors.cardMetal);
+      expect(find.text('Prix de vente'), findsNothing);
       expect(find.text('0,10 métal'), findsOneWidget);
       expect(bouton('Acheter'), findsNothing);
 
-      // Ordre de haut en bas, deux cartes par ligne.
-      final total = tester.getTopLeft(find.text('Total trombones'));
-      final stock = tester.getTopLeft(find.text('En stock'));
-      final metal = tester.getTopLeft(find.text('Métal'));
-      expect(stock.dy, total.dy);
-      expect(stock.dx, greaterThan(total.dx));
-      expect(metal.dy, greaterThan(total.dy));
+      // Ordre de haut en bas, deux cartes sur la première ligne.
+      final argent = tester.getTopLeft(find.text('Argent'));
+      final stock = tester.getTopLeft(find.text('Trombones en stock'));
+      final metal = tester.getTopLeft(find.textContaining('Métal :'));
+      expect(stock.dy, argent.dy);
+      expect(stock.dx, greaterThan(argent.dx));
+      expect(metal.dy, greaterThan(argent.dy));
       await jeu.fermer(tester);
     });
 
@@ -238,8 +238,8 @@ void main() {
       jeu.etat.buyAutoclipper();
       await tester.pump(const Duration(seconds: 1));
 
-      // Un lot de métal grandit avec la place gagnée par l'automate.
-      final achatMetal = 'Acheter ${GameFormat.upToOneDecimal(jeu.etat.metalLot)} métal';
+      // La quantité reste celle du joueur, même avec plus de place.
+      const achatMetal = 'Acheter 100 métal';
       for (final achat in [achatMetal, 'Acheter un automate']) {
         final style = tester.widget<FilledButton>(bouton(achat)).style!;
         expect(style.backgroundColor!.resolve({}), PaperclipColors.actionBuy);
