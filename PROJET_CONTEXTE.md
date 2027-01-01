@@ -13,12 +13,12 @@
 
 ```
 STATUT DU PROJET : En production
-MISSION : Sécuriser les comptes de test — En attente de ton test
+MISSION : Conversation et progression (3.1.0) — En cours
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
-  Reste : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
-  Prochaine action : test interne du paquet 3.0.0 par Kinder (section 9, F6)
-  Branche : main (Kinder2149/PaperClip2)
+  Reste : les sept étapes de la 3.1.0 (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
+  Prochaine action : la conversation mère lance l'étape 1, « Métal clair et taux » (section 9)
+  Branche : claude/gallant-hamilton-toegaz (Kinder2149/PaperClip2)
   Date : 2027-01-01
 SERVICES : section 2
 IDÉES PARQUÉES :
@@ -198,6 +198,19 @@ Retour d'arrière-plan → GameRuntimeCoordinator : même calcul d'absence, au m
 | 2026-12-31 | Un seul système d'améliorations : l'arbre de recherche, avec la Réputation en plus | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
 | 2026-12-31 | Les huit problèmes graves de l'audit et la latence à l'achat d'un automate sont corrigés ; code inutile retiré en dernier | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
 | 2026-12-31 | Hors de cette version : récupération du métal déjà transformé, succès et classements Google Play, tout nouveau paquet | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2027-01-01 | D1, Conversation : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D2, Qui parle quand : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D3, Silence de Camille : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D4, Écran de niveau : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D5, Prime : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D6, Augmentations : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D7, Métal : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D8, Taux : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D9, Bonus actifs : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D10, Améliorations : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D11, Labo : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D12, Événements : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | Modifie trois décisions du 2026-12-31 : quatre onglets au lieu de trois ; agents dans le Labo ; conversation avec historique à la place des messages courts en haut | Conversation et progression, figée par Kinder le 2027-01-01 |
 
 ---
 
@@ -264,9 +277,9 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 - Mineurs : nom d'entreprise long illisible sur l'écran de choix ; nom avec « & » refusé sans explication.
 - Paquet 3.0.0 (code 20) : construit le 2027-01-01 depuis `main` avec un `.env` de production, ainsi qu'un APK ; vérifiés : version, cible Android 16, signature. Non essayé sur téléphone. Reste F6 et F7.
 
-### Conversation et progression (3.1.0) : plan PROPOSÉ, pas encore validé par Kinder
+### Conversation et progression (3.1.0) : plan validé par Kinder le 2027-01-01
 
-> Écrit le 2027-01-01 à partir des retours de Kinder. Maquette : `media/2027-01-01_maquette-conversation.png`. Tant que ce titre dit « PROPOSÉ », aucun code. Une étape par session neuve, dans l'ordre.
+> Écrit le 2027-01-01 à partir des retours de Kinder. Maquette : `media/2027-01-01_maquette-conversation.png`. Lancé sans attendre « Sécuriser les comptes de test », qui reste ouverte. Une étape par session neuve, dans l'ordre.
 
 **Constats mesurés (simulateur, joueur de référence, partie de 4 jours)**
 - La quantité de métal proposée change 132 fois par partie : elle suit la place disponible et retombe à 100 dès que l'argent manque. C'est la cause de la confusion.
@@ -274,7 +287,7 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 - Une absence fait gagner jusqu'à 11 niveaux d'un coup ; la partie finit au niveau 42. Le temps réellement joué est d'environ 2 h 15, par passages de 5 à 10 minutes.
 - Base saine : 276 tests réussis avec Flutter 3.41.4. Avec Flutter 3.50.3, 8 tests échouent sans que le jeu soit modifié : ne pas utiliser cette version.
 
-**Décisions proposées**
+**Décisions (figées le 2027-01-01)**
 
 | N° | Sujet | Décision |
 |---|---|---|

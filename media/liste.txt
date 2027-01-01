@@ -3,4 +3,4 @@
 2026-10-28_script-reel-2-clipfactory.txt | script du Reel 2 (angle La machine), validé par Kinder | 28/10/2026
 2026-10-28_clipfactory-logo.png | logo de ClipFactory Empire (trombone jaune et orange), carré 512 px, tiré du logo du portfolio | 28/10/2026
 2026-10-28_script-reel-2-clipfactory-v2.txt | script V2 du Reel 2 (cinq phrases, fin avec logo), textes validés par Kinder le 28/10/2026 | 28/10/2026
-2027-01-01_maquette-conversation.png | maquette proposée du plan « Conversation et progression » (six écrans), à valider par Kinder | 01/01/2027
+2027-01-01_maquette-conversation.png | maquette du plan « Conversation et progression » (six écrans), validée par Kinder | 01/01/2027
