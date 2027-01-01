@@ -12,7 +12,6 @@ import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/screens/ending_screen.dart';
 import 'package:paperclip2/screens/panels/market_panel.dart';
 import 'package:paperclip2/services/persistence/game_snapshot.dart';
-import 'package:paperclip2/presentation/adapters/event_manager_domain_event_adapter.dart';
 import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
@@ -51,6 +50,7 @@ List<String> tousLesTextes() => [
         m.text, ?m.again, ?m.reply, ?m.replyAgain,
       ],
       for (final a in camilleAlerts) ...[...a.texts, ...a.autoTexts],
+      for (var niveau = 2; niveau <= 46; niveau++) LevelTexts.message(niveau),
     ];
 
 String texteDe(String id) => storyMessages.firstWhere((m) => m.id == id).text;
@@ -183,41 +183,6 @@ void main() {
       await jeu.fermer(tester);
     });
 
-    testWidgets('l\'ouverture des onglets n\'est pas annoncée deux fois', (tester) async {
-      final etat = await nouvellePartie();
-      etat.levelSystem.setDomainEventSink(EventManagerDomainEventAdapter());
-      final annonces = <String>[];
-      etat.addEventListener((e) => annonces.add('${e.data['message']}'));
-      final jeu = await ouvrirEcranPrincipal(tester, partie: etat);
-      monterAuNiveau(etat, 4);
-      await passer(tester, 8);
-      EventManager.instance.notificationStream.value = null;
-      final titres = <String>[];
-      void noter() => titres.add('${EventManager.instance.notificationStream.value?.description}');
-      EventManager.instance.notificationStream.addListener(noter);
-      monterAuNiveau(etat, 7);
-      await passer(tester, 8);
-      EventManager.instance.notificationStream.removeListener(noter);
-      expect(annonces, contains('Automates disponibles !'));
-      expect(annonces.where((a) => a.contains('marché') || a.contains('Améliorations')), isEmpty);
-      expect(titres.where((t) => t.contains('Marché') || t == 'Améliorations'), isEmpty);
-      await jeu.fermer(tester);
-    });
-
-    testWidgets('une annonce de niveau ne couvre pas le message', (tester) async {
-      final etat = await nouvellePartie();
-      etat.levelSystem.setDomainEventSink(EventManagerDomainEventAdapter());
-      final jeu = await ouvrirEcranPrincipal(tester, partie: etat);
-      monterAuNiveau(etat, 2);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(
-        tester.getRect(find.text('Niveau 2 Atteint !')).top,
-        greaterThan(tester.getRect(find.byType(StoryCard)).bottom),
-      );
-      await jeu.fermer(tester);
-    });
-
     test('Camille parle de moins en moins', () {
       int parole(int chapitre) => storyMessages
           .where((m) => m.chapter == chapitre && m.from == Speaker.camille)
@@ -302,7 +267,9 @@ void main() {
       expect(carteTotal(tester), PaperclipColors.cardStock);
       final places = boutons();
 
+      final argent = etat.playerManager.money;
       monterAuNiveau(etat, 7);
+      etat.playerManager.updateMoney(argent);
       final saturations = <double>[HSLColor.fromColor(PaperclipColors.cardStock).saturation];
       for (final metal in [100.0, 50.0, 25.0, 10.0]) {
         metalRestant(etat, metal);

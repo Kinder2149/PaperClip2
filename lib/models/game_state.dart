@@ -78,6 +78,7 @@ class GameState extends ChangeNotifier {
   // État global
   final Story _story = Story();
   bool _backFromAbsence = false;
+  LevelUps? _levelUps;
 
   bool _isInitialized = false;
   Object? _initializationError;
@@ -326,7 +327,26 @@ class GameState extends ChangeNotifier {
   /// conversation.
   void restartStory() {
     _story.restart(again: true, keepThread: true);
+    _levelUps = null;
     _backFromAbsence = false;
+  }
+
+  /// Niveaux gagnés que le joueur n'a pas encore vus. Leur prime est déjà versée.
+  LevelUps? get levelUps => _levelUps;
+
+  /// Le joueur a fermé l'écran qui montrait [seen].
+  void markLevelUpsSeen(LevelUps seen) {
+    if (_levelUps == null) return;
+    _levelUps = _levelUps!.without(seen);
+    notifyListeners();
+    saveOnImportantEvent();
+  }
+
+  /// Écrit à Camille ce qu'affichera l'écran de niveau.
+  void _sendLevelMessages(int from, int to) {
+    for (final level in LevelUps.messagesBetween(from, to)) {
+      _story.post(ChatMessage(Speaker.ai, LevelTexts.message(level), level: level));
+    }
   }
 
   StoryFacts get _storyFacts => (
@@ -585,21 +605,14 @@ class GameState extends ChangeNotifier {
         playerManager: _playerManager,
       );
 
+      _playerManager.setLevelSystem(_levelSystem);
       _levelSystem.onLevelUp = (level, newFeatures) {
-        _progressionRules.handleLevelUp(
-          newLevel: level,
-          newFeatures: newFeatures,
-          notifyUnlock: (message) {
-            _showUnlockNotification(message);
-          },
-          onLevelReward: (innovation, quantum) {
-            _rareResourcesManager.addPointsInnovation(innovation, source: 'niveau $level');
-            _rareResourcesManager.addQuantum(quantum, source: 'niveau $level');
-          },
-          saveOnImportantEvent: () async {
-            await saveOnImportantEvent();
-          },
-        );
+        final gained = _progressionRules.handleLevelUp(level);
+        _rareResourcesManager.addPointsInnovation(gained.innovation, source: 'niveau $level');
+        _rareResourcesManager.addQuantum(gained.quantum, source: 'niveau $level');
+        _levelUps = _levelUps?.followedBy(gained) ?? gained;
+        if (!_isAbsent) _sendLevelMessages(level, level);
+        saveOnImportantEvent();
       };
 
       // Manager de production basé sur les managers cœur de jeu
@@ -678,16 +691,22 @@ class GameState extends ChangeNotifier {
   }) {
     // Personne ne lit pendant l'absence : l'histoire reprend au retour.
     _isAbsent = true;
-    final result = OfflineProgressService.apply(
-      playStep: (seconds, at) => _playStep(seconds, at: at),
-      statistics: _statistics,
-      lastActiveAt: lastActiveAt,
-      lastOfflineAppliedAt: lastOfflineAppliedAt,
-      nowOverride: now,
-      researchManager: _researchManager,
-    );
-    _isAbsent = false;
+    final levelBefore = _levelSystem.level;
+    final OfflineProgressResult result;
+    try {
+      result = OfflineProgressService.apply(
+        playStep: (seconds, at) => _playStep(seconds, at: at),
+        statistics: _statistics,
+        lastActiveAt: lastActiveAt,
+        lastOfflineAppliedAt: lastOfflineAppliedAt,
+        nowOverride: now,
+        researchManager: _researchManager,
+      );
+    } finally {
+      _isAbsent = false;
+    }
     if (result.didSimulate) {
+      _sendLevelMessages(levelBefore + 1, _levelSystem.level);
       if (result.absenceDuration.inHours >= 1) _backFromAbsence = true;
       // Quelques secondes dans un autre écran ne font sauter aucun message.
       if (result.absenceDuration.inMinutes >= 1) _story.catchUp(_storyFacts);
@@ -735,6 +754,7 @@ class GameState extends ChangeNotifier {
     _oldGame = null;
 
     _story.restart();
+    _levelUps = null;
     _backFromAbsence = false;
   }
   
@@ -1000,6 +1020,7 @@ class GameState extends ChangeNotifier {
       'resetHistory': _resetHistory.map((e) => e.toJson()).toList(),
       'resetCount': _resetCount,
       'story': _story.toJson(),
+      'levelUps': LevelUps.toJson(_levelUps),
       'oldGame': _oldGame?.toJson(),
       'game': {
         'enterpriseName': _enterpriseName,
@@ -1057,6 +1078,7 @@ class GameState extends ChangeNotifier {
       _resourceManager.fromJson(Map<String, dynamic>.from(core['resourceManager'] as Map));
     }
 
+    _levelUps = LevelUps.fromJson(core['levelUps']);
     if (core['levelSystem'] is Map) {
       _levelSystem.fromJson(Map<String, dynamic>.from(core['levelSystem'] as Map));
     }
@@ -1105,6 +1127,8 @@ class GameState extends ChangeNotifier {
 
   /// [always] : même si une autre sauvegarde vient d'avoir lieu.
   Future<void> saveOnImportantEvent({bool always = false}) async {
+    // Une absence s'enregistre une fois comptée, jamais à moitié.
+    if (_isAbsent) return;
     try {
       // Émission d'un événement pour orchestration externe (autosave, télémétrie, etc.)
       _eventBus.emit(
@@ -1124,21 +1148,6 @@ class GameState extends ChangeNotifier {
         print('[GameState] Erreur lors de la sauvegarde événementielle: $e');
       }
     }
-  }
-
-  void _showUnlockNotification(String message) {
-    // Événement pour la façade UI
-    _eventBus.emit(
-      GameEvent(
-        type: GameEventType.importantEventOccurred,
-        source: 'GameState',
-        severity: GameEventSeverity.info,
-        data: {
-          'reason': 'ui_unlock_notification',
-          'message': message,
-        },
-      ),
-    );
   }
 
   // Contrôle explicite de la pause par le runtime

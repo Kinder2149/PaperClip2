@@ -127,6 +127,16 @@ class GameConstants {
   static const double LEVEL_XP_GROWTH = 1.35;
   // ignore: constant_identifier_names
   static const double PRODUCTION_BONUS_PER_LEVEL = 0.05;
+  /// Place pour le métal gagnée à chaque niveau, à partir du deuxième.
+  // ignore: constant_identifier_names
+  static const double STORAGE_BONUS_PER_LEVEL = 0.05;
+
+  // Prime de niveau : LEVEL_PRIME_BASE au niveau 2, puis LEVEL_PRIME_GROWTH fois
+  // plus à chaque niveau. Le niveau 3 donne le prix du premier automate.
+  // ignore: constant_identifier_names
+  static const double LEVEL_PRIME_BASE = 10.0;
+  // ignore: constant_identifier_names
+  static const double LEVEL_PRIME_GROWTH = 1.35;
 
   /// Points gagnés en atteignant ces niveaux, à chaque partie.
   // ignore: constant_identifier_names

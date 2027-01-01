@@ -2,12 +2,14 @@
 import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'package:paperclip2/constants/game_config.dart'; // Mis à jour pour utiliser le dossier constants
+import 'package:paperclip2/models/progression_system.dart' show LevelSystem;
 import 'research_manager.dart';
 
 /// Manager pour les ressources et états du joueur
 class PlayerManager extends ChangeNotifier {
   // Référence au ResearchManager pour les bonus
   ResearchManager? _researchManager;
+  LevelSystem? _levelSystem;
   
   // Ressources du joueur
   double _money = GameConstants.INITIAL_MONEY;
@@ -64,7 +66,8 @@ class PlayerManager extends ChangeNotifier {
   double get maxMetalStorage {
     final storageBonus = _researchManager?.getResearchBonus('metalStorage') ?? 0.0;
     return (_maxMetalStorage + _autoClipperCount * GameConstants.STORAGE_PER_AUTOCLIPPER) *
-        (1.0 + storageBonus);
+        (1.0 + storageBonus) *
+        (_levelSystem?.storageMultiplier ?? 1.0);
   }
   
   // Les dix anciennes améliorations n'existent plus. Les sauvegardes gardent leur
@@ -96,6 +99,11 @@ class PlayerManager extends ChangeNotifier {
     notifyListeners();
   }
   
+  /// Chaque niveau agrandit la place pour le métal.
+  void setLevelSystem(LevelSystem levelSystem) {
+    _levelSystem = levelSystem;
+  }
+
   /// Configure le ResearchManager pour les bonus de recherche
   void setResearchManager(ResearchManager researchManager) {
     _researchManager = researchManager;

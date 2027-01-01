@@ -2,7 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
-import 'dart:math' show pow, max, min;
+import 'dart:math' show pow, max, min, log, ln10;
 import 'package:paperclip2/utils/logger.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import '../services/xp/xp_config.dart';
@@ -171,6 +171,11 @@ class LevelSystem with ChangeNotifier {
   double get productionMultiplier => 1.0 + (level * GameConstants.PRODUCTION_BONUS_PER_LEVEL);
   double get salesMultiplier =>
       pow(GameConstants.SALES_GROWTH_PER_LEVEL, level - 1).toDouble();
+  double get storageMultiplier => 1.0 + (level - 1) * GameConstants.STORAGE_BONUS_PER_LEVEL;
+
+  /// Temps restant du bonus d'expérience ; zéro s'il n'y en a pas.
+  Duration get xpBoostLeft =>
+      _xpMultiplier > 1 ? Duration(seconds: _xpBoostSeconds.ceil()) : Duration.zero;
 
   double get experienceForNextLevel => calculateExperienceRequirement(_level + 1);
   double get experienceProgress => _experience / experienceForNextLevel;
@@ -366,24 +371,6 @@ class LevelSystem with ChangeNotifier {
     // Bonus de base du chemin + bonus par milestone débloqué sur ce chemin.
     final milestoneBonus = 0.05 * _countUnlockedMilestonesForPath(_currentPath);
     return 1.2 + milestoneBonus;
-  }
-
-  void _handleLevelUp(int newLevel) {
-    final unlocks = _levelUnlocks[newLevel];
-    if (unlocks != null) {
-      _eventSink.publish(
-        DomainEvent(
-          type: DomainEventType.levelUp,
-          data: <String, Object?>{
-            'title': 'Niveau $newLevel Atteint !',
-            'description': unlocks.description,
-            'level': newLevel,
-            'unlockedFeatures': List<String>.from(unlocks.unlockedFeatures),
-          },
-        ),
-      );
-    }
-    notifyListeners();
   }
 
   static UnlockDetails getUnlockDetails(UnlockableFeature feature) {
@@ -592,19 +579,6 @@ class LevelSystem with ChangeNotifier {
 
   void applyXPBoost(double multiplier, Duration duration) {
     _xpMultiplier = multiplier;
-    _eventSink.publish(
-      DomainEvent(
-        type: DomainEventType.xpBoostActivated,
-        data: <String, Object?>{
-          'title': "Bonus d'XP activé !",
-          'description':
-              "Multiplicateur x$multiplier pendant ${duration.inMinutes} minutes",
-          'multiplier': multiplier,
-          'durationMinutes': duration.inMinutes,
-        },
-      ),
-    );
-
     _xpBoostSeconds = duration.inSeconds.toDouble();
   }
 
@@ -628,8 +602,6 @@ class LevelSystem with ChangeNotifier {
       List<UnlockableFeature> newFeatures =
       _featureUnlocker.getNewlyUnlockedFeatures(_level - 1, _level);
 
-      _handleLevelUp(_level);
-      _triggerLevelUpEvent(_level, newFeatures);
 
       final unlock = _levelUnlocks[_level];
       final options = unlock?.pathOptions;
@@ -645,46 +617,6 @@ class LevelSystem with ChangeNotifier {
     }
 
     notifyListeners();
-  }
-
-  void _triggerLevelUpEvent(int newLevel, List<UnlockableFeature> newFeatures) {
-    // Déjà annoncé par [_handleLevelUp] : une seconde annonce prendrait sa place.
-    if (_levelUnlocks.containsKey(newLevel)) return;
-    if (newFeatures.isEmpty) {
-      _eventSink.publish(
-        DomainEvent(
-          type: DomainEventType.levelUp,
-          data: <String, Object?>{
-            'title': 'Niveau $newLevel atteint !',
-            'description': 'Continue comme ça !',
-            'level': newLevel,
-          },
-        ),
-      );
-    } else {
-      for (var feature in newFeatures) {
-        // Ces deux onglets sont annoncés par le message de leur chapitre.
-        if (feature == UnlockableFeature.MARKET_SCREEN || feature == UnlockableFeature.UPGRADES) {
-          continue;
-        }
-        final details = LevelSystem.getUnlockDetails(feature);
-        _eventSink.publish(
-          DomainEvent(
-            type: DomainEventType.levelUp,
-            data: <String, Object?>{
-              'title': 'Niveau $newLevel atteint !',
-              'description': details.name,
-              'unlockedFeature': feature.toString(),
-              'level': newLevel,
-              'featureName': details.name,
-              'howToUse': details.howToUse,
-              'benefits': details.benefits.join('\n'),
-              'tips': details.tips.join('\n'),
-            },
-          ),
-        );
-      }
-    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -786,6 +718,101 @@ class LevelSystem with ChangeNotifier {
     comboSystem.dispose();
     dailyBonus.dispose();
     super.dispose();
+  }
+}
+
+/// Niveaux gagnés et ce qu'ils ont donné : ce que montre l'écran de niveau.
+@immutable
+class LevelUps {
+  final int from;
+  final int to;
+  final double prime;
+  final int innovation;
+  final int quantum;
+
+  const LevelUps({
+    required this.from,
+    required this.to,
+    required this.prime,
+    this.innovation = 0,
+    this.quantum = 0,
+  });
+
+  /// 10 € au niveau 2, puis ×1,35, avec deux chiffres qui comptent (201 € : 200 €).
+  static double primeFor(int level) {
+    if (level < 2) return 0;
+    if (level == GameConstants.AUTOCLIPPERS_UNLOCK_LEVEL) return GameConstants.BASE_AUTOCLIPPER_COST;
+    final exact =
+        GameConstants.LEVEL_PRIME_BASE * pow(GameConstants.LEVEL_PRIME_GROWTH, level - 2);
+    final unit = pow(10, max(0, (log(exact) / ln10 + 1e-9).floor() - 1));
+    return ((exact / unit).round() * unit).toDouble();
+  }
+
+  /// Ce qui s'ouvre entre ces deux niveaux, le premier compris.
+  static List<UnlockableFeature> featuresBetween(int from, int to) =>
+      GameFeatureUnlocker().getNewlyUnlockedFeatures(from - 1, to);
+
+  /// Niveaux dont le message est envoyé : ceux qui ouvrent quelque chose, et le
+  /// dernier.
+  static List<int> messagesBetween(int from, int to) => [
+        for (var level = from; level <= to; level++)
+          if (level == to || featuresBetween(level, level).isNotEmpty) level,
+      ];
+
+  int get count => to - from + 1;
+  List<UnlockableFeature> get features => featuresBetween(from, to);
+  List<int> get messages => messagesBetween(from, to);
+
+  /// Ce que ces niveaux ajoutent, en pour cent.
+  int get productionGain => (count * GameConstants.PRODUCTION_BONUS_PER_LEVEL * 100).round();
+  int get storageGain => (count * GameConstants.STORAGE_BONUS_PER_LEVEL * 100).round();
+  int get demandGain => ((pow(GameConstants.SALES_GROWTH_PER_LEVEL, count) - 1) * 100).round();
+
+  /// Avec les niveaux gagnés ensuite.
+  LevelUps followedBy(LevelUps next) => LevelUps(
+        from: from,
+        to: next.to,
+        prime: prime + next.prime,
+        innovation: innovation + next.innovation,
+        quantum: quantum + next.quantum,
+      );
+
+  /// Sans les niveaux que le joueur vient de voir ; rien s'il a tout vu.
+  LevelUps? without(LevelUps seen) {
+    if (seen.to >= to) return null;
+    if (seen.from != from) return this;
+    return LevelUps(
+      from: seen.to + 1,
+      to: to,
+      prime: prime - seen.prime,
+      innovation: innovation - seen.innovation,
+      quantum: quantum - seen.quantum,
+    );
+  }
+
+  /// Toutes les clés, même sans niveau à montrer : en ligne, une clé absente
+  /// garderait son ancienne valeur.
+  static Map<String, dynamic> toJson(LevelUps? ups) => {
+        'from': ups?.from ?? 0,
+        'to': ups?.to ?? 0,
+        'prime': ups?.prime ?? 0.0,
+        'innovation': ups?.innovation ?? 0,
+        'quantum': ups?.quantum ?? 0,
+      };
+
+  static LevelUps? fromJson(Object? json) {
+    if (json is! Map) return null;
+    num read(String key) => json[key] is num ? json[key] as num : 0;
+    final from = read('from').toInt();
+    final to = read('to').toInt();
+    if (from < 2 || to < from) return null;
+    return LevelUps(
+      from: from,
+      to: to,
+      prime: read('prime').toDouble(),
+      innovation: read('innovation').toInt(),
+      quantum: read('quantum').toInt(),
+    );
   }
 }
 

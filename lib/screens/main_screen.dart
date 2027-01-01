@@ -19,6 +19,7 @@ import '../services/game_runtime_coordinator.dart';
 import '../theme/game_tone.dart';
 import '../widgets/story/story_card.dart';
 import 'ending_screen.dart';
+import 'level_up_screen.dart';
 
 import 'panels/production_panel.dart';
 import 'panels/market_panel.dart';
@@ -70,8 +71,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _backgroundMusicService ??= context.read<BackgroundMusicService>();
   }
 
-  /// Accueille le joueur, un message après l'autre : la mise à jour, puis
-  /// « Bon retour ». Ceux de l'IA attendent que tout soit fermé.
+  /// Montre au joueur, l'un après l'autre : la mise à jour, « Bon retour », puis
+  /// ses nouveaux niveaux. La conversation attend que tout soit fermé.
   void _welcomeWhenDue() {
     if (_welcoming) return;
     _welcoming = true;
@@ -85,6 +86,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           if (!await OldGameDialog.open(context)) break;
         } else if (_absences.isNotEmpty) {
           await OfflineProgressDialog.show(context, _absences.removeAt(0));
+        } else if (game.levelUps != null) {
+          await LevelUpScreen.open(context);
         } else {
           break;
         }
@@ -194,8 +197,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final mood = context.select<GameState, int>((g) => g.storyMood);
     final endingDue = context.select<GameState, bool>((g) => g.isEndingDue);
     final oldGameDue = context.select<GameState, bool>((g) => g.oldGameToAnnounce != null);
+    final levelsDue = context.select<GameState, bool>((g) => g.levelUps != null);
     if (ModalRoute.isCurrentOf(context) ?? true) {
-      if (oldGameDue || _absences.isNotEmpty) {
+      if (oldGameDue || levelsDue || _absences.isNotEmpty) {
         _welcomeWhenDue();
       } else if (endingDue && !_welcoming) {
         _openEndingWhenDue();

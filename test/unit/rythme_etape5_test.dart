@@ -280,6 +280,8 @@ void main() {
       final horloge = nouvelleHorloge();
       final etat = partieLancee(horloge);
       etat.marketManager.updateMarketStock(1000);
+      // Pleine, la réserve tiendrait plus que la nuit.
+      etat.playerManager.updateMetal(100);
       expect(etat.isEndingDue, isFalse);
       final relance = await fermerEtRouvrir(etat, horloge, const Duration(hours: 11));
       expect(relance.marketManager.isMetalDepleted, isTrue);

@@ -47,48 +47,22 @@ class ProgressionRulesService {
     }
   }
 
-  void handleLevelUp({
-    required int newLevel,
-    required List<UnlockableFeature> newFeatures,
-    void Function(String message)? notifyUnlock,
-    void Function(int innovation, int quantum)? onLevelReward,
-    Future<void> Function()? saveOnImportantEvent,
-  }) {
-    for (final feature in newFeatures) {
-      switch (feature) {
-        case UnlockableFeature.MANUAL_PRODUCTION:
-          notifyUnlock?.call('Production manuelle débloquée !');
-          break;
-        case UnlockableFeature.MARKET_SALES:
-          notifyUnlock?.call('Ventes débloquées !');
-          break;
-        case UnlockableFeature.AUTOCLIPPERS:
-          notifyUnlock?.call('Automates disponibles !');
-          _playerManager.updateMoney(
-            _playerManager.money + GameConstants.BASE_AUTOCLIPPER_COST,
-          );
-          break;
-        case UnlockableFeature.METAL_PURCHASE:
-          notifyUnlock?.call('Achat de métal débloqué !');
-          break;
-        case UnlockableFeature.MARKET_SCREEN:
-        case UnlockableFeature.UPGRADES:
-          // Annoncés par le message du chapitre.
-          break;
-      }
-    }
+  /// Verse ce que donne un niveau, une seule fois : quand il est atteint.
+  LevelUps handleLevelUp(int level) {
+    final prime = LevelUps.primeFor(level);
+    _playerManager.updateMoney(_playerManager.money + prime);
 
-    final reward = GameConstants.LEVEL_REWARDS[newLevel];
-    if (reward != null) {
-      onLevelReward?.call(reward.innovation, reward.quantum);
-      notifyUnlock?.call('Étape franchie : +${reward.innovation} points d\'innovation '
-          'et +${reward.quantum} quantum');
-    }
-
-    if (newLevel % 5 == 0) {
+    if (level % 5 == 0) {
       _levelSystem.applyXPBoost(2.0, const Duration(minutes: 5));
     }
 
-    saveOnImportantEvent?.call();
+    final points = GameConstants.LEVEL_REWARDS[level];
+    return LevelUps(
+      from: level,
+      to: level,
+      prime: prime,
+      innovation: points?.innovation ?? 0,
+      quantum: points?.quantum ?? 0,
+    );
   }
 }

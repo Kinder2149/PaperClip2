@@ -513,14 +513,18 @@ void main() {
       monterAuNiveau(app.etat, 6);
       await app.passer(60);
       expect(find.text('Niveau 7'), findsOneWidget);
-      monterAuNiveau(app.etat, 7);
+      monterAuNiveau(app.etat, 7, vu: false);
       var annonce = false, histoire = false;
       for (var i = 0; i < 60; i++) {
         await app.passer(1);
         final premiere = !annonce;
-        annonce |= find.textContaining('Améliorations débloquées').evaluate().isNotEmpty;
+        annonce |= find.text('Les Améliorations sont ouvertes').evaluate().isNotEmpty;
         histoire |= find.textContaining('Je peux m\'améliorer moi-même').evaluate().isNotEmpty;
-        if (premiere && annonce) await app.capturer('ameliorations_${taille.width.toInt()}');
+        if (premiere && annonce) {
+          await app.passer(2);
+          await app.capturer('ameliorations_${taille.width.toInt()}');
+          await tester.tap(find.text('Continuer'));
+        }
       }
       expect((annonce, histoire), (true, true));
       expect(find.text('Améliorations'), findsOneWidget);

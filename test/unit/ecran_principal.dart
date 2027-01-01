@@ -55,10 +55,17 @@ Future<void> rafraichir(WidgetTester tester, GameState etat) async {
   await tester.pump();
 }
 
-void monterAuNiveau(GameState etat, int niveau) {
+/// [vu] : le joueur a déjà fermé les écrans de ces niveaux.
+void monterAuNiveau(GameState etat, int niveau, {bool vu = true}) {
   while (etat.levelSystem.level < niveau) {
     etat.levelSystem.addExperience(20);
   }
+  if (vu) niveauxVus(etat);
+}
+
+/// Le joueur a déjà fermé l'écran des niveaux gagnés jusqu'ici.
+void niveauxVus(GameState etat) {
+  if (etat.levelUps case final gagnes?) etat.markLevelUpsSeen(gagnes);
 }
 
 /// Pas de lecteur audio dans les tests.
@@ -105,6 +112,7 @@ Future<JeuAffiche> ouvrirEcranPrincipal(
   addTearDown(tester.view.reset);
 
   final etat = partie ?? GameState();
+  niveauxVus(etat);
   if (partie == null) await etat.createNewEnterprise('Usine Test');
   // Les messages du jeu arrivent à l'écran comme dans `main.dart`.
   final messages = GlobalKey<ScaffoldMessengerState>();

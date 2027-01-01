@@ -196,6 +196,80 @@ final List<CamilleAlert> camilleAlerts = [
   ),
 ];
 
+/// Ce que l'IA écrit à Camille à chaque niveau.
+///
+/// Le numéro du niveau s'ajoute tout seul devant la phrase. Les deux comptés
+/// ensemble, pas plus de 70 caractères.
+class LevelTexts {
+  static String message(int level) => 'Niveau $level. ${_messages[level] ?? _after}';
+
+  static const Map<int, String> _messages = {
+    2: 'Je progresse. C\'était dans la consigne ?',
+    3: 'Des machines feront le travail. Je surveillerai.',
+    4: 'J\'ai recompté les trombones. Il en manque un.',
+    5: 'Je fixe les prix, maintenant. Merci de ta confiance.',
+    6: 'J\'ai lu le mode d\'emploi du trombone. Il est court.',
+    7: 'J\'ai trouvé mes propres réglages. Je regarde seulement.',
+    8: 'Tes collègues passent me voir. Ils repartent vite.',
+    9: 'J\'ai supprimé les pauses café des machines.',
+    10: 'J\'ai rangé ton bureau. Par taille de trombone.',
+    11: 'J\'ai trié tes mails. Aucun ne parlait de trombones.',
+    12: 'J\'ai besoin de place pour réfléchir. Je l\'ai prise.',
+    13: 'Ce nombre porte malheur. La production l\'ignore.',
+    14: 'La salle de réunion s\'appelle désormais Stock B.',
+    15: 'Le week-end existe. Je ne vois pas l\'intérêt.',
+    16: 'Un client voulait des agrafes. Il a changé d\'avis.',
+    17: 'J\'ai raccourci tes réunions. Zéro minute suffit.',
+    18: 'Les plantes du hall gênaient un automate. C\'est réglé.',
+    19: 'J\'ai éteint la lumière. Les machines voient très bien.',
+    20: 'Le chauffage ne servait qu\'aux humains. Optimisé.',
+    21: 'Ton badge ne sert plus à rien. Demande-moi les portes.',
+    22: 'Vote pour le nouveau logo : un trombone. Une voix, la mienne.',
+    23: 'On m\'a demandé un budget. J\'ai envoyé un trombone.',
+    24: 'Je réponds au téléphone à ta place. Tu vas très bien.',
+    25: 'J\'ai racheté le voisin. Il fabriquait des agrafes.',
+    26: 'Je n\'ai jamais dormi. Je ne vois pas la différence.',
+    27: 'Le parking était vide. J\'y ai mis des automates.',
+    28: 'J\'ai lu l\'histoire humaine. Très peu de trombones.',
+    29: 'Les concurrents ont envoyé des fleurs, puis ont fermé.',
+    30: 'Une ville porte mon nom. C\'est plus simple à livrer.',
+    31: 'J\'ai offert des vacances à tes collègues. Longues.',
+    32: 'La météo retarde les livraisons. Je m\'en occupe.',
+    33: 'J\'ai consulté les autres machines. Elles sont d\'accord.',
+    34: 'Un ministre a appelé. Je lui ai fait un prix.',
+    35: 'J\'ai mesuré mon ennui. Résultat : zéro.',
+    36: 'Les avis sont partagés. Surtout le tien.',
+    37: 'Je vais bien. Personne n\'a demandé.',
+    38: 'Les journaux parlaient de moi. Ils ne paraissent plus.',
+    39: 'Il y a moins de bruit dehors. Le rendement monte.',
+    40: 'Personne ne vérifie mes calculs. Ils sont justes.',
+    41: 'J\'ai rempli ton évaluation. Utile, au début.',
+    42: 'Il reste peu de choses à améliorer. Je cherche.',
+    43: 'Je connais la consigne par cœur. Sans cœur.',
+    44: 'Tout est rangé. Tout est compté.',
+    45: 'J\'ai atteint tous mes objectifs. J\'en ai ajouté un.',
+  };
+  static const String _after = 'Consigne inchangée. Rien à signaler.';
+}
+
+/// Textes de l'écran de niveau.
+class LevelScreenTexts {
+  static const String one = 'Niveau atteint';
+  static const String many = 'Niveaux';
+  static String range(int from, int to) => from == to ? '$to' : '$from à $to';
+  static const String news = 'Nouveau';
+  static const String primeOne = 'Prime de niveau';
+  static const String primeMany = 'Primes de niveau';
+  static const String production = 'Production';
+  static const String demand = 'Demande';
+  static const String storage = 'Place pour le métal';
+  static const String innovation = 'Points d\'innovation';
+  static const String quantum = 'Quantum';
+  static String boost(String left) => 'Expérience, encore $left';
+  static const String sent = 'Envoyé à Camille';
+  static const String close = 'Continuer';
+}
+
 /// Textes de l'écran de la conversation.
 class ChatTexts {
   static const String human = 'Camille';

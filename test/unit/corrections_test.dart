@@ -23,6 +23,7 @@ import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/presentation/adapters/event_manager_domain_event_adapter.dart';
 import 'package:paperclip2/screens/conflict_resolution_screen.dart';
 import 'package:paperclip2/screens/ending_screen.dart';
+import 'package:paperclip2/screens/level_up_screen.dart';
 import 'package:paperclip2/screens/main_screen.dart';
 import 'package:paperclip2/screens/panels/progression_panel.dart';
 import 'package:paperclip2/screens/panels/statistics_panel.dart';
@@ -296,44 +297,34 @@ void main() {
     });
   });
 
-  group('B2 : chaque annonce de niveau se voit', () {
-    for (final taille in [petit, moyen]) {
-      testWidgets('des niveaux 2 à 15, espacés de 30 secondes, $taille', (tester) async {
-        final etat = await nouvellePartie();
-        etat.levelSystem.setDomainEventSink(EventManagerDomainEventAdapter());
-        final cle = GlobalKey();
-        final jeu = await ouvrirEcranPrincipal(tester, partie: etat, taille: taille, capture: cle);
-        jeu.session.stopSession();
-        for (var niveau = 2; niveau <= 15; niveau++) {
-          monterAuNiveau(etat, niveau);
-          final annonce = find.textContaining(RegExp('Niveau $niveau [Aa]tteint'));
-          var vue = 0;
-          for (var i = 0; i < 30; i++) {
-            await tester.pump(const Duration(milliseconds: 500));
-            if (vraimentVisible(tester, annonce)) vue++;
-            if (niveau == 3 && i == 3) await capturer(tester, cle, 'niveau_${taille.width.toInt()}');
-          }
-          if (const [2, 3, 5, 7, 15].contains(niveau)) {
-            expect(vue, greaterThanOrEqualTo(6), reason: 'niveau $niveau : au moins 3 secondes');
-          }
-          expect(vraimentVisible(tester, annonce), isFalse, reason: 'niveau $niveau : se referme');
-          await passer(tester, 15);
-        }
-        await jeu.fermer(tester);
-      });
+  testWidgets('B2 : l\'écran de niveau remplace toutes les annonces de niveau', (tester) async {
+    final etat = await nouvellePartie();
+    etat.levelSystem.setDomainEventSink(EventManagerDomainEventAdapter());
+    EventManager.instance.notificationStream.value = null;
+    final annonces = <String>[];
+    etat.addEventListener((e) {
+      if (e.data['message'] != null) annonces.add('${e.data['message']}');
+    });
+    void noter() {
+      if (EventManager.instance.notificationStream.value case final n?) annonces.add(n.title);
     }
 
-    testWidgets('même quand une annonce remplace la précédente', (tester) async {
-      final etat = await nouvellePartie();
-      etat.levelSystem.setDomainEventSink(EventManagerDomainEventAdapter());
-      final jeu = await ouvrirEcranPrincipal(tester, partie: etat);
-      monterAuNiveau(etat, 2);
-      await passer(tester, 1);
-      monterAuNiveau(etat, 3);
+    EventManager.instance.notificationStream.addListener(noter);
+    final jeu = await ouvrirEcranPrincipal(tester, partie: etat);
+    jeu.session.stopSession();
+    for (var niveau = 2; niveau <= 15; niveau++) {
+      monterAuNiveau(etat, niveau, vu: false);
+      await rafraichir(tester, etat);
       await passer(tester, 3);
-      expect(vraimentVisible(tester, find.textContaining(RegExp('Niveau 3 [Aa]tteint'))), isTrue);
-      await jeu.fermer(tester);
-    });
+      expect(find.byType(LevelUpScreen), findsOneWidget, reason: 'niveau $niveau');
+      await tester.tap(find.text('Continuer'));
+      await passer(tester, 2);
+      expect(find.byType(LevelUpScreen), findsNothing);
+    }
+    EventManager.instance.notificationStream.removeListener(noter);
+    // Les paliers de progression ne sont pas des annonces de niveau.
+    expect(annonces.toSet().difference({'Palier de progression atteint !'}), isEmpty);
+    await jeu.fermer(tester);
   });
 
   group('G1 : aucun message ne couvre « Produire » ni les onglets', () {
@@ -454,6 +445,8 @@ void main() {
     }
 
     void dormir(GameState etat, HorlogeSimulee horloge) {
+      // La place pour le métal suffit à passer la nuit : la réserve est presque vide.
+      etat.playerManager.updateMetal(100);
       horloge.avancer(const Duration(hours: 11));
       etat.applyOfflineWithService(now: horloge.now(), lastActiveAt: etat.lastActiveAt);
       expect(etat.isStoryOver, isTrue);
@@ -782,8 +775,9 @@ void main() {
         for (final achats in [Achats.gourmand, Achats.sansEconomie]) {
           final partie = Simulateur(joueur, achats: achats).jouer();
           expect(partie.etapes, contains('pénurie'));
-          // Marge : la cible est 3 jours.
-          expect(partie.jours, inInclusiveRange(3.3, 5), reason: achats.name);
+          // Marge : la cible est 3 jours. La place gagnée à chaque niveau (3.1.0)
+          // a pris 0,1 jour ; le rythme se règle à la fin du chantier (étape 7).
+          expect(partie.jours, inInclusiveRange(3.1, 5), reason: achats.name);
         }
       });
     }

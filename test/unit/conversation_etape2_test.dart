@@ -340,9 +340,10 @@ void main() {
       ecouter(etat);
       final relance = await recharger(commeEn300(etat));
       expect(relance.statistics.totalPaperclipsProduced, etat.statistics.totalPaperclipsProduced);
-      // Les alertes n'existaient pas ; tout le reste revient, réponses comprises.
+      // Ni les alertes ni les messages de niveau n'existaient ; tout le reste
+      // revient, réponses comprises.
       final alertes = {for (final a in camilleAlerts) ...a.texts};
-      final attendus = textes(etat).where((t) => !alertes.contains(t)).toList();
+      final attendus = textes(etat).where((t) => !alertes.contains(t) && !t.startsWith('Niveau ')).toList();
       expect(attendus.length, greaterThan(15));
       expect(textes(relance), attendus);
 
