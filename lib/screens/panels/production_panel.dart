@@ -7,6 +7,7 @@ import 'package:paperclip2/theme/paperclip_colors.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/constants/story_texts.dart';
 import 'package:paperclip2/screens/ending_screen.dart';
+import 'package:paperclip2/widgets/design_system/bonus_card.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
 import 'package:paperclip2/widgets/resources/resource_widgets.dart';
 
@@ -43,6 +44,7 @@ class ProductionPanel extends StatelessWidget {
                     SizedBox(height: gap),
                     _MetalCard(gap, compact),
                     _Autoclippers(gap, compact),
+                    const ProductionBonusCard(),
                   ],
                 ),
               ),

@@ -286,10 +286,21 @@ class MarketManager extends ChangeNotifier {
     final reputationExtra = _researchManager?.getResearchBonus('reputationBonus') ?? 0.0;
     final reputationFactor = reputation.clamp(0.5, 1.5) * (1.0 + reputationExtra);
 
+    final share = _saturatedShare(playerPrice, competitor,
+        _researchManager?.getResearchBonus('marketSaturation') ?? 0.0);
+
+    // Plus le niveau monte, plus le monde veut de trombones
+    final levelSalesMultiplier = _levelSystem?.salesMultiplier ?? 1.0;
+
+    return (worldDemand ?? _worldDemand) * share.share * marketingMultiplier * reputationFactor * share.saturation * levelSalesMultiplier * eventFactor(EventTarget.demand);
+  }
+
+  /// Part de marché et pénalité de saturation à ce prix ([relief] : la part de
+  /// la pénalité que la recherche enlève).
+  ({double share, double saturation}) _saturatedShare(
+      double playerPrice, double? competitor, double relief) {
     // Pénalité de saturation du marché (atténuée par recherche)
-    final saturationBonus = _researchManager?.getResearchBonus('marketSaturation') ?? 0.0;
-    final effectivePenalty =
-        GameConstants.MARKET_SATURATION_MAX_PENALTY * (1.0 - saturationBonus);
+    final effectivePenalty = GameConstants.MARKET_SATURATION_MAX_PENALTY * (1.0 - relief);
     final saturationSlope = effectivePenalty /
         (GameConstants.MARKET_SHARE_MAX - GameConstants.MARKET_SATURATION_THRESHOLD);
     var marketShare = _marketShareForPrice(playerPrice, competitor);
@@ -302,11 +313,28 @@ class MarketManager extends ChangeNotifier {
     }
     final saturationFactor = 1.0 -
         max(0.0, marketShare - GameConstants.MARKET_SATURATION_THRESHOLD) * saturationSlope;
+    return (share: marketShare, saturation: saturationFactor);
+  }
 
-    // Plus le niveau monte, plus le monde veut de trombones
-    final levelSalesMultiplier = _levelSystem?.salesMultiplier ?? 1.0;
+  /// La demande attendue, découpée pour les « bonus actifs » : ce que le monde
+  /// achèterait à ce prix sans rien, puis ce que font la recherche sur la
+  /// saturation et un concurrent bousculé par un événement. Les autres
+  /// multiplicateurs sont ceux de [calculateDemand].
+  ({double base, double saturation, double competitor}) expectedDemandParts(double playerPrice) {
+    final middle = _totalGameTime + 30;
+    final rival = _competitorPriceAt(middle);
+    final usual = rival / eventFactor(EventTarget.competitorPrice);
+    final relief = _researchManager?.getResearchBonus('marketSaturation') ?? 0.0;
+    double part(double competitor, double r) {
+      final s = _saturatedShare(playerPrice, competitor, r);
+      return s.share * s.saturation;
+    }
 
-    return (worldDemand ?? _worldDemand) * marketShare * marketingMultiplier * reputationFactor * saturationFactor * levelSalesMultiplier * eventFactor(EventTarget.demand);
+    return (
+      base: _worldDemandAt(middle) * part(usual, 0),
+      saturation: part(usual, relief) / part(usual, 0),
+      competitor: part(rival, relief) / part(usual, relief),
+    );
   }
 
   /// Demande moyenne par seconde attendue à ce prix pendant la minute qui

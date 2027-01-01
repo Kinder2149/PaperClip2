@@ -5,6 +5,7 @@ import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
+import 'package:paperclip2/widgets/design_system/bonus_card.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
 import 'package:paperclip2/widgets/resources/resource_widgets.dart';
 
@@ -28,6 +29,7 @@ class MarketPanel extends StatelessWidget {
           _SellPrice(),
           SizedBox(height: 4),
           _AutoSell(),
+          SalesBonusCard(),
         ],
       ),
     );
