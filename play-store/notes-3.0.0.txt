@@ -1,0 +1,9 @@
+<fr-FR>
+Grande refonte de ClipFactory !
+• Une histoire : une IA chargée de fabriquer des trombones prend sa mission très à cœur
+• Nouvel écran de production et trois onglets clairs
+• Marché et améliorations repensés
+• Une aventure de plusieurs jours, qui avance aussi sans toi (12 h au plus)
+• De nombreux bugs corrigés
+Important : tout le monde commence une nouvelle partie. Tes quantum, points d'innovation et recherches permanentes sont conservés, avec un bonus.
+</fr-FR>

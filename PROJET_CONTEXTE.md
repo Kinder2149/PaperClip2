@@ -15,10 +15,10 @@
 STATUT DU PROJET : En production
 MISSION : Refonte ClipFactory — En attente de ton test
 REPRISE
-  Fait : 2.3.0 en production sur le Play Store ; refonte figée et plan en sept étapes validé par Kinder le 2026-12-31 (sections 6 et 9) ; étape 1 « Réparer les règles », étape 2 « Écran Production et trois onglets », étape 3 « Marché et Améliorations », étape 4 « Histoire », étape 5 « Rythme » (avec ses deux corrections : découverte progressive, parties suivantes plus courtes), étape 6 « Joueurs actuels » et étape 7 « Ménage » faites : les sept étapes sont faites ; première vérification finale passée, ses défauts corrigés (2 bloquants, 7 gênants, 8 mineurs ; version 3.0.0, code 20) ; seconde vérification échouée sur a32b0f7, second tour de corrections fait le 2027-01-01 (un seul chemin de démarrage et de retour au jeu, absences, message de mise à jour, choix entre deux parties, profil, défauts mineurs) ; tout est vérifié par tests automatiques, captures et parties simulées, non essayé sur téléphone
-  Reste : test interne (paquet 3.0.0 construit sur le PC fixe), validation de Kinder. Deux défauts gênants à corriger avant la production (section 9). À part : « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide)
-  Prochaine action : test interne du paquet 3.0.0 par Kinder (section 9, F6). Troisième vérification réussie et fusion dans main le 2027-01-01 (accord écrit de Kinder)
-  Branche : main (Kinder2149/PaperClip2)
+  Fait : refonte 3.0.0 fusionnée dans main ; paquet (.aab) et APK 3.0.0 (code 20) construits sur le PC fixe le 2027-01-01 depuis main avec un .env de production, version, cible Android 16 et signature vérifiées ; notes de version dans play-store/notes-3.0.0.txt ; non essayé sur téléphone
+  Reste : test interne avec les notes de version (F6), validation de Kinder, puis production (F7) ; deux défauts gênants à corriger avant la production (section 9) ; fusionner la branche relais-3.0.0 dans main (accord de Kinder) ; « Sécuriser les comptes de test » en attente de ton test (Kinder change le mot de passe de test exposé, puis valide)
+  Prochaine action : Kinder envoie build/app/outputs/bundle/release/app-release.aab en test interne dans la Play Console avec les notes de play-store/notes-3.0.0.txt ; critère : depuis le Play Store, sur un téléphone en 2.2.0, la partie est reprise (bonus annoncé), connexion Google et sauvegarde en ligne fonctionnent
+  Branche : relais-3.0.0, issue de main (Kinder2149/PaperClip2)
   Date : 2027-01-01
 SERVICES : section 2
 IDÉES PARQUÉES :
