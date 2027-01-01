@@ -16,9 +16,9 @@ STATUT DU PROJET : En production
 MISSION : Conversation et progression (3.1.0) — En chantier
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
-  3.1.0 : étapes 1 à 3 sur 7 faites et contrôlées ; étapes 4 et 5 faites et contrôlées (section 9, suivi)
-  Reste : les étapes 6 et 7 de la 3.1.0 (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
-  Prochaine action : étape 6 « Bonus actifs » (section 9)
+  3.1.0 : étapes 1 à 3 sur 7 faites et contrôlées ; étapes 4 à 6 faites et contrôlées (section 9, suivi)
+  Reste : l'étape 7, la vérification finale et la documentation de la 3.1.0 (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
+  Prochaine action : étape 7 « Rythme et textes » (section 9)
   Branche : claude/gallant-hamilton-toegaz (Kinder2149/PaperClip2)
   Date : 2027-01-01
 SERVICES : section 2
@@ -345,6 +345,7 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 | 3 | Réussie au contrôle le 2027-01-01 (6 critères sur 6) | Pour l'étape 7 : joueurs les plus rapides à 3,17 jours (seuil d'essai abaissé de 3,3 à 3,1) ; en texte agrandi, rien n'indique qu'il faut faire défiler ; les messages des niveaux 38 et 39 laissent deviner la suite, à juger par Kinder. Le niveau 12 n'annonce pas encore le Labo (étape 4) |
 | 4 | Réussie au contrôle le 2027-01-01 (tous les critères, dont les 60 recherches et 5 agents accessibles) | Ajout à D11 à signaler à Kinder : le Labo est aussi ouvert à une partie 3.0.0 qui a déjà gagné ses points au niveau 7 (elle reçoit quand même 25 et 15 au niveau 12). Profil modifié sans essai. Nouveaux fichiers : lib/screens/panels/lab_panel.dart (ex agents_panel.dart), test/unit/labo_etape4_test.dart |
 | 5 | Réussie au contrôle le 2027-01-01 (7 critères sur 7) | À signaler à Kinder : bulles colorées aussi en haut des onglets ; pendant un événement sur le métal, sa raison remplace « la Terre se vide ». Un bonus ou malus de demande peut ne changer aucun chiffre au Marché (à rendre visible à l'étape 6). Étape 7 : un concurrent peut casser ses prix après le niveau 29, qui annonce leur fermeture. Nouveaux fichiers : lib/models/camille_events.dart, test/unit/evenements_etape5_test.dart |
+| 6 | Réussie au contrôle le 2027-01-01 (4 critères sur 4 ; 411 essais réussis) | Petits défauts : liste « Et aussi » redondante qui gonfle le compte ; « Par trombone » arrondi à 2 décimales masque un bonus ; liste longue quand tout est acquis. Nouveaux fichiers : lib/services/progression/active_bonuses.dart, lib/widgets/design_system/bonus_card.dart, test/unit/bonus_etape6_test.dart |
 
 
 **Consignes de la conversation mère**
