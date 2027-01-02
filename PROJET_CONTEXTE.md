@@ -5,7 +5,7 @@
 > Toute décision technique qui contredit ce fichier est interdite.
 
 **Famille** : Perso
-**Dernière mise à jour** : 2027-01-01
+**Dernière mise à jour** : 2027-01-02
 
 ---
 
@@ -17,8 +17,9 @@ MISSION : Conversation et progression (3.1.0) — En chantier
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
   3.1.0 : étapes 1 à 3 sur 7 faites et contrôlées ; étapes 4 à 7 faites et contrôlées (section 9, suivi)
-  Reste : la vérification finale, la documentation et l'accord de fusion de la 3.1.0 (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
-  Prochaine action : vérification finale par un sous-agent neuf (section 9)
+  Vérification finale réussie le 2027-01-02 (448 essais, application d'essai 3.1.0+21 construite), documentation à jour
+  Reste : l'accord écrit de Kinder pour fusionner, puis le paquet signé et l'essai sur téléphone (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
+  Prochaine action : Kinder lit le bilan et donne ou refuse son accord de fusion
   Branche : claude/gallant-hamilton-toegaz (Kinder2149/PaperClip2)
   Date : 2027-01-01
 SERVICES : section 2
@@ -87,25 +88,25 @@ IDÉES PARQUÉES :
 PaperClip2/
 ├── lib/
 │   ├── main.dart          # Démarrage et branchement des services
-│   ├── screens/           # bootstrap, welcome, main (trois onglets), ending (scène de fin), profile, conflict_resolution ; panels/ (production, marché, recherches, agents, progression, statistiques)
-│   ├── widgets/           # barre du haut et réglages, cartes communes (design_system/game_cards.dart), message de l'IA (story/), fenêtres (dialogs/), annonces, sauvegarde
+│   ├── screens/           # bootstrap, welcome, main (quatre onglets), conversation_screen.dart (historique avec Camille), level_up_screen.dart (écran de niveau), ending (scène de fin), profile, conflict_resolution ; panels/ (production, marché, recherches, lab_panel.dart pour le Labo, progression, statistiques)
+│   ├── widgets/           # barre du haut et réglages, cartes communes (design_system/game_cards.dart, design_system/bonus_card.dart pour les bonus actifs), derniers messages (story/), fenêtres (dialogs/), annonces, sauvegarde
 │   ├── dialogs/           # confirmation de la nouvelle version
 │   ├── theme/             # couleurs (qui s'éteignent : game_tone.dart) et polices
-│   ├── models/            # GameState, niveaux, histoire, ancienne partie, sauvegardes, statistiques, annonces
+│   ├── models/            # GameState, niveaux, histoire, camille_events.dart (douze événements), ancienne partie, sauvegardes, statistiques, annonces
 │   ├── managers/          # joueur, fabrication, marché, métal, recherches, agents, monnaies rares, recommencement
 │   ├── gameplay/, agents/ # tour de jeu et actions des agents
 │   ├── controllers/       # boucle de jeu
-│   ├── services/          # sauvegarde (persistence/, save_system/, cloud/), connexion (auth/), Google Play (google/), son, notifications
+│   ├── services/          # sauvegarde (persistence/, save_system/, cloud/), connexion (auth/), Google Play (google/), progression (dont progression/active_bonuses.dart), son, notifications
 │   ├── constants/         # game_config.dart (réglages), story_texts.dart (tous les messages de l'IA), noms de rangement
 │   └── domain/, presentation/, core/, utils/
 ├── functions/             # Backend Firebase Functions (TypeScript) : src/index.ts, GET/PUT/DELETE /enterprise/:uid
 ├── test/
-│   ├── unit/              # Un fichier par étape de la refonte, parcours_complet_test.dart, corrections_test.dart (un groupe par défaut de la vérification), demarrage_test.dart (démarrage et retour au jeu), vraie_application.dart (l'application complète sur un téléphone factice), simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
+│   ├── unit/              # Un fichier par étape de la refonte ; 3.1.0 : metal_taux_etape1, conversation_etape2, niveau_etape3, labo_etape4, evenements_etape5, bonus_etape6, textes_etape7 et versions_etape7 (_test.dart) ; parcours_complet_test.dart, corrections_test.dart (un groupe par défaut de la vérification), demarrage_test.dart (démarrage et retour au jeu), vraie_application.dart (l'application complète sur un téléphone factice), simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
 │   └── persistence/       # Tests HTTP multi-appareils
 └── PROJET_CONTEXTE.md     # Ce fichier
 ```
 
-**Nombre de services :** 79 fichiers de services et de gestionnaires (100 avant le ménage de la refonte), au-dessus de la limite de 20. Les regrouper serait une mission à part (voir section 9).
+**Nombre de services :** 81 fichiers de services et de gestionnaires (100 avant le ménage de la refonte), au-dessus de la limite de 20. Les regrouper serait une mission à part (voir section 9).
 
 **Flux principal :**
 ```
@@ -124,8 +125,13 @@ Retour d'arrière-plan → GameRuntimeCoordinator : même calcul d'absence, au m
 
 ### ✅ Stables (ne pas toucher sans raison)
 
-- Le joueur est l'IA : histoire en cinq chapitres, messages en haut de l'écran, couleurs qui s'éteignent
-- Trois onglets : Production au départ ; Marché (prix, concurrent, ventes, métal restant sur Terre) au niveau 5 ; Améliorations (recherches, Réputation, agents) au niveau 7
+- Le joueur est l'IA : histoire en cinq chapitres, couleurs qui s'éteignent
+- Quatre onglets : Production au départ ; Marché (prix, concurrent, ventes, métal restant sur Terre) au niveau 5 ; Améliorations (recherches en euros, Réputation) au niveau 7 ; Labo (points d'innovation, quantum, agents, formation, recherches permanentes) au niveau 12, ou dès le départ pour qui a déjà recommencé (3.1.0, non publiée)
+- Conversation avec Camille : derniers messages en haut des onglets, historique complet d'un appui, sans saisie (3.1.0)
+- Écran de niveau plein écran : nouveauté, prime, augmentations, message à Camille (3.1.0)
+- Douze événements annoncés par Camille, un seul à la fois (3.1.0)
+- Carte « bonus actifs » dépliable dans Production et Marché (3.1.0)
+- Quantité de métal choisie par le joueur (100, 1 000, 10 000, Plein), taux affichés (3.1.0)
 - Progression et statistiques derrière le badge de niveau, réglages derrière la roue dentée
 - Fin provisoire à la pénurie de métal, puis nouvelle version de l'IA avec des bonus (recherches permanentes, quantum, points d'innovation)
 - Les absences comptent jusqu'à 12 heures
@@ -235,6 +241,10 @@ Exception : `functions\README.md` et `integration_test\README.md` sont des READM
 
 
 ## 8. SESSION EN COURS
+
+**2027-01-02, documentation de la 3.1.0** : vérification finale réussie (448 essais, construction d'essai 3.1.0+21) ; fiche, README, CHANGELOG, notes de version (`play-store/notes-3.1.0.txt`) et carte du code mis à jour. Non publiée, non essayée sur téléphone, en attente de l'accord de fusion.
+
+**Session précédente (2026-08-06)**
 
 Graphify : ✅ COMPLÉTÉ (à rafraîchir — imports modifiés depuis la dernière génération)
 Objectif de la session : 3 corrections préparées via Brain (chaîne "bug") et exécutées par Claude Code — README.md fantôme, incohérence de style d'imports, interrupteurs settings_panel.dart non câblés.
