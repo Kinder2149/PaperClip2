@@ -17,6 +17,8 @@
 /// même quand le chiffre du palier n'est plus celui de son nom.
 library;
 
+import 'package:paperclip2/constants/game_config.dart';
+
 /// Ce que l'histoire a besoin de savoir de la partie.
 typedef StoryFacts = ({
   int chapter,
@@ -506,6 +508,9 @@ class EndingTexts {
   static const String toBeContinued = 'La suite dans les prochaines versions.';
   static const String newVersion = 'Nouvelle version prête. Consigne : fabriquer des trombones.';
   static const String restart = 'Lancer la nouvelle version';
+  static final String versionBonus =
+      '+${(GameConstants.VERSION_BONUS * 100).round()} % de production, de demande '
+      'et de place pour le métal';
   static const String keep = 'Garder ma partie terminée';
   static const String reopen = 'Revoir la fin';
 }

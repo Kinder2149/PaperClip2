@@ -934,6 +934,9 @@ class ResearchManager extends ChangeNotifier {
     }
   }
   
+  /// Bonus de la version de l'IA, sans recherche : voir [RareResourcesManager].
+  double get versionMultiplier => _rareResourcesManager.versionMultiplier;
+
   /// Obtenir bonus total d'un stat
   double getResearchBonus(String stat) {
     double total = 0.0;

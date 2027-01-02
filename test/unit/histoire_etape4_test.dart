@@ -359,6 +359,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 2500));
       }
       await tester.pump(const Duration(seconds: 1));
+      expect(find.text('+12 % de production, de demande et de place pour le métal'), findsOneWidget);
       expect(find.text('+${bonus.quantum} quantum'), findsOneWidget);
       expect(find.text('+${bonus.innovationPoints} points d\'innovation'), findsOneWidget);
 

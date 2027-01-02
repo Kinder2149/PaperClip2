@@ -231,6 +231,43 @@ void main() {
     }
   });
 
+  test('le bonus des nouvelles versions est compté et affiché, même après rechargement', () async {
+    final horloge = nouvelleHorloge();
+    final etat = await partie(horloge, niveau: 20, automates: 90);
+    final production = etat.productionManager.currentProductionRatePerSecond;
+    final demande = etat.marketManager.calculateDemand(0.25, 0);
+    final place = etat.playerManager.maxMetalStorage;
+    expect(texte(ActiveBonuses.production(etat)), isNot(contains('Nouvelles versions')));
+
+    etat.statistics.setTotalPaperclipsProduced(200000000);
+    for (var version = 1; version <= 2; version++) {
+      monterAuNiveau(etat, 20);
+      expect((await etat.performProgressionReset()).success, isTrue);
+      etat.statistics.setTotalPaperclipsProduced(200000000);
+    }
+    monterAuNiveau(etat, 20);
+    etat.playerManager.updateAutoclippers(90);
+    for (final jeu in [etat, GameState(clock: horloge)..applySnapshot(etat.toSnapshot())]) {
+      expect(jeu.totalResets, 2);
+      expect(jeu.productionManager.currentProductionRatePerSecond,
+          closeTo(production * 1.12 * 1.12, production * 1e-6));
+      expect(jeu.playerManager.maxMetalStorage, closeTo(place * 1.12 * 1.12, place * 1e-6));
+      if (identical(jeu, etat)) {
+        expect(jeu.marketManager.calculateDemand(0.25, 0),
+            closeTo(demande * 1.12 * 1.12, demande * 1e-6));
+      }
+      for (final (liste, fois) in [
+        (ActiveBonuses.production(jeu), 2), // Automates, puis place pour le métal.
+        (ActiveBonuses.sales(jeu), 1),
+      ]) {
+        final lignes = liste.where((l) => l.label == 'Nouvelles versions : 2');
+        expect(lignes.map((l) => l.value), List.filled(fois, '×1,25'));
+      }
+      verifierTaux(jeu);
+      jeu.dispose();
+    }
+  });
+
   group('À l\'écran', () {
     for (final taille in [const Size(360, 640), const Size(412, 915)]) {
       testWidgets('cartes dépliables, demande visible, ${taille.width.round()}', (tester) async {

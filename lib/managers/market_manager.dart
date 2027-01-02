@@ -288,7 +288,8 @@ class MarketManager extends ChangeNotifier {
     final extraMarketing = _researchManager?.getResearchBonus('marketDemand') ?? 0.0;
     final marketingMultiplier = (1.0 + marketingLevel * GameConstants.MARKETING_BOOST_PER_LEVEL) *
         (1.0 + extraMarketing) *
-        (1.0 + (_researchManager?.getResearchBonus('heritageDemand') ?? 0.0));
+        (1.0 + (_researchManager?.getResearchBonus('heritageDemand') ?? 0.0)) *
+        (_researchManager?.versionMultiplier ?? 1.0);
 
     // Bonus réputation : dynamique + recherche
     final reputationExtra = _researchManager?.getResearchBonus('reputationBonus') ?? 0.0;

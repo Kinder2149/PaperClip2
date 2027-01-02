@@ -194,6 +194,11 @@ class _NewVersion extends StatelessWidget {
             style: TextStyle(fontSize: 13, color: tone.textSoft),
           ),
           Text(
+            EndingTexts.versionBonus,
+            textAlign: TextAlign.center,
+            style: bonus,
+          ),
+          Text(
             '+${GameFormat.intWithSeparators(rewards.quantum)} quantum',
             textAlign: TextAlign.center,
             style: bonus,

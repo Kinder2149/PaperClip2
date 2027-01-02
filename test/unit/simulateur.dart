@@ -105,9 +105,14 @@ class Resultat {
   final List<({Duration duree, int trombones, double gains, double tauxAvant})> absences = [];
   late Duration fin;
 
-  /// Instant où la Terre s'est vidée, même pendant une absence : [fin] attend le
-  /// retour du joueur, et ne tombe donc qu'aux heures de ses passages.
-  Duration? vide;
+  /// Instant où le dernier trombone est sorti, même pendant une absence. [fin]
+  /// attend le retour du joueur, et ne tombe donc qu'aux heures de ses passages.
+  late Duration usineArretee;
+
+  /// Temps pendant lequel l'usine a fabriqué : présence, et absences dans la limite
+  /// que le jeu compte, bonus d'absence compris, sans les arrêts faute de métal.
+  /// Ni les nuits ni les heures de passage n'y comptent.
+  late Duration travail;
   Duration enJeu = Duration.zero;
   int calculAbsenceMaxMs = 0;
   int trombones = 0;
@@ -149,7 +154,6 @@ class Simulateur {
   final HorlogeSimulee horloge;
   late final GameState etat;
   final _android = AppLifecycleHandler();
-  late final DateTime _premiereHeure;
   late DateTime _debut;
   late Resultat _r;
   double _clics = 0;
@@ -158,7 +162,6 @@ class Simulateur {
 
   Simulateur(this.joueur, {this.achats = Achats.auMoinsCher, int graine = 1, DateTime? depart})
       : horloge = HorlogeSimulee(depart ?? DateTime.utc(2027, 1, 4, 18, 30)) {
-    _premiereHeure = horloge.heure;
     TestWidgetsFlutterBinding.ensureInitialized();
     etat = enSilence(() {
       final partie = GameState(clock: horloge, random: Random(graine));
@@ -181,7 +184,12 @@ class Simulateur {
   Resultat jouer({int joursMax = 40, void Function(Simulateur)? aChaquePassage}) => enSilence(() {
         _r = Resultat();
         _debut = horloge.heure;
-        etat.marketManager.addListener(_surveillerLaTerre);
+        _arretee = false;
+        _travail = 0;
+        _mesure = _tempsMarche;
+        _fabriques = 0;
+        etat.productionManager.addListener(_compterLeTravail);
+        etat.playerManager.addListener(_surveillerLUsine);
         _message = 0;
         _dernierMessage = '';
         _noter();
@@ -196,9 +204,11 @@ class Simulateur {
           _absence(depart.difference(horloge.heure));
           duree = minutes;
         }
-        etat.marketManager.removeListener(_surveillerLaTerre);
+        etat.playerManager.removeListener(_surveillerLUsine);
+        etat.productionManager.removeListener(_compterLeTravail);
         _r
           ..fin = _ecoule
+          ..travail = Duration(seconds: _travail.round())
           ..trombones = etat.statistics.totalPaperclipsProduced
           ..niveau = etat.levelSystem.level
           ..automates = etat.playerManager.autoClipperCount
@@ -212,11 +222,26 @@ class Simulateur {
   double get _tempsMarche => etat.marketManager.toJson()['totalGameTime'] as double;
   double _marcheAuDepart = 0;
 
-  void _surveillerLaTerre() {
-    if (_r.vide != null || !etat.marketManager.isMetalDepleted) return;
+  double _travail = 0;
+  double _mesure = 0;
+  int _fabriques = 0;
+
+  void _compterLeTravail() {
+    final temps = _tempsMarche;
+    final fabriques = etat.statistics.totalPaperclipsProduced;
+    if (fabriques > _fabriques) _travail += temps - _mesure;
+    _mesure = temps;
+    _fabriques = fabriques;
+  }
+
+  bool _arretee = false;
+
+  void _surveillerLUsine() {
+    if (_arretee || !etat.isStoryOver) return;
+    _arretee = true;
     // Pendant une absence, l'horloge est déjà au retour.
     final depart = _departAbsence;
-    _r.vide = depart == null
+    _r.usineArretee = depart == null
         ? _ecoule
         : depart +
             Duration(
@@ -226,14 +251,9 @@ class Simulateur {
 
   Duration? _departAbsence;
 
-  /// Lance la nouvelle version, comme à la fin de la scène, à l'heure où la
-  /// première partie a commencé : une partie lancée le matin et une lancée le soir
-  /// n'ont pas les mêmes nuits, leurs durées ne se comparent pas.
+  /// Lance la nouvelle version aussitôt, comme à la fin de la scène : elle commence
+  /// à l'heure où la précédente a fini.
   Future<({int quantum, int innovation})> recommencer() async {
-    final h = horloge.heure;
-    var depart = DateTime.utc(h.year, h.month, h.day, _premiereHeure.hour, _premiereHeure.minute);
-    if (depart.isBefore(h)) depart = depart.add(const Duration(days: 1));
-    horloge.heure = depart;
     final resultat = await runZoned(
       etat.performProgressionReset,
       zoneSpecification: ZoneSpecification(print: (_, _, _, _) {}),

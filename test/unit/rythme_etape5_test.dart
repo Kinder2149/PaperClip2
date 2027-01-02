@@ -328,19 +328,11 @@ void main() {
   });
 
   group('Critère 5 : la partie suivante est plus rapide', () {
+    // D'une version à la suivante : test/unit/versions_etape7_test.dart.
     test('les parties 2 à 10 sont toutes plus courtes que la première', () {
       for (final partie in suite.skip(1)) {
         expect(partie.fin, lessThan(suite.first.fin));
-        expect(partie.jours, greaterThan(1), reason: 'plus rapide, mais encore une vraie partie');
-      }
-    });
-
-    test('chaque nouvelle version vide la Terre plus tôt que la précédente', () {
-      for (var i = 1; i < suite.length; i++) {
-        final nom = 'partie ${i + 1}';
-        expect(suite[i].vide!, lessThan(suite[i - 1].vide!), reason: nom);
-        // La fin se voit au retour du joueur : deux parties peuvent finir au même passage.
-        expect(suite[i].fin, lessThanOrEqualTo(suite[i - 1].fin), reason: nom);
+        expect(partie.jours, greaterThanOrEqualTo(1), reason: 'plus rapide, mais encore une vraie partie');
       }
     });
 

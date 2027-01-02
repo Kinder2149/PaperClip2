@@ -67,6 +67,7 @@ class PlayerManager extends ChangeNotifier {
     final storageBonus = _researchManager?.getResearchBonus('metalStorage') ?? 0.0;
     return (_maxMetalStorage + _autoClipperCount * GameConstants.STORAGE_PER_AUTOCLIPPER) *
         (1.0 + storageBonus) *
+        (_researchManager?.versionMultiplier ?? 1.0) *
         (_levelSystem?.storageMultiplier ?? 1.0);
   }
   

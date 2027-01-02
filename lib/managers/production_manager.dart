@@ -56,6 +56,7 @@ class ProductionManager extends ChangeNotifier {
         bulkBonus *
         levelProductionMultiplier *
         (1.0 + _researchManager.getResearchBonus('heritageProduction')) *
+        _researchManager.versionMultiplier *
         eventFactor(EventTarget.automates);
   }
   

@@ -180,6 +180,13 @@ class GameConstants {
   // ignore: constant_identifier_names
   static const double RESET_INNOVATION_MAX = 100.0;
 
+  /// Production, demande et place pour le métal gagnées à chaque nouvelle version,
+  /// sans rien acheter, et multipliées d'une version à l'autre (×1,12 puis ×1,25) :
+  /// c'est ce qui rend chaque partie plus rapide que la précédente, même quand
+  /// aucune recherche permanente n'a pu être achetée entre-temps.
+  // ignore: constant_identifier_names
+  static const double VERSION_BONUS = 0.12;
+
   // Joueurs d'avant la refonte : leur ancienne partie est comptée comme un
   // recommencement. L'ancien monde donnait 125 fois moins de trombones et ses
   // niveaux montaient 5 fois plus vite ; ramenée à l'échelle du nouveau jeu, une ancienne
@@ -198,6 +205,7 @@ class GameConstants {
 
   // Recherches permanentes achetables plusieurs fois : c'est là que servent les
   // points gagnés d'une partie à l'autre. Chaque achat coûte plus que le précédent.
+  // Un complément : l'essentiel vient de VERSION_BONUS, versé à tous les joueurs.
   // ignore: constant_identifier_names
   static const int HERITAGE_LEVELS = 10;
   // ignore: constant_identifier_names
@@ -205,7 +213,7 @@ class GameConstants {
   // ignore: constant_identifier_names
   static const int HERITAGE_COST_STEP = 10;
   // ignore: constant_identifier_names
-  static const double HERITAGE_BONUS = 0.10;
+  static const double HERITAGE_BONUS = 0.06;
 
   // Événements annoncés par Camille : secondes de jeu entre deux débuts.
   // ignore: constant_identifier_names

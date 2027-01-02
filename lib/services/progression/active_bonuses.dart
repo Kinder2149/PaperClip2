@@ -117,6 +117,14 @@ class ActiveBonuses {
     }
   }
 
+  /// Ce que les nouvelles versions ajoutent d'elles-mêmes.
+  void _versions() {
+    final versions = game.totalResets;
+    if (versions == 0) return;
+    _add(BonusKind.factor, 'Nouvelles versions : $versions',
+        _times(game.rareResources.versionMultiplier));
+  }
+
   void _event(EventTarget target, double factor) {
     final event = game.event;
     final left = game.eventLeft();
@@ -134,6 +142,7 @@ class ActiveBonuses {
     );
     _add(BonusKind.factor, 'Niveau ${game.levelSystem.level}',
         _times(game.levelSystem.productionMultiplier));
+    _versions();
 
     final agent = game.agents.getAgent('production_optimizer');
     final agentLeft = agent == null ? null : _agentLeft(agent);
@@ -185,13 +194,16 @@ class ActiveBonuses {
   void _storage() {
     final count = game.playerManager.autoClipperCount;
     final level = game.levelSystem;
-    if (level.level == 1 && _research('metalStorage').isEmpty) return;
+    if (level.level == 1 && game.totalResets == 0 && _research('metalStorage').isEmpty) return;
     final max = game.playerManager.maxMetalStorage;
-    final bonus = level.storageMultiplier * (1 + game.research.getResearchBonus('metalStorage'));
+    final bonus = level.storageMultiplier *
+        game.rareResources.versionMultiplier *
+        (1 + game.research.getResearchBonus('metalStorage'));
     _add(BonusKind.heading, 'Place pour le métal');
     _add(BonusKind.base, count == 0 ? 'Sans bonus' : 'Avec ${_automatesOf(count)}',
         GameFormat.upToOneDecimal(max / bonus));
     _add(BonusKind.factor, 'Niveau ${level.level}', _times(level.storageMultiplier));
+    _versions();
     _researchFactor('Stockage', 'metalStorage');
     _add(BonusKind.total, 'Place', GameFormat.upToOneDecimal(max));
   }
@@ -270,6 +282,7 @@ class ActiveBonuses {
         '${GameFormat.number(parts.base, decimals: 3)} / s');
     _add(BonusKind.factor, 'Niveau ${game.levelSystem.level}',
         _times(game.levelSystem.salesMultiplier));
+    _versions();
     _researchFactor('Recherches', 'marketDemand');
     _researchFactor('Recherche permanente', 'heritageDemand');
     final reputation = market.reputation.clamp(0.5, 1.5).toDouble();
