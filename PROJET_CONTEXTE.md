@@ -13,15 +13,15 @@
 
 ```
 STATUT DU PROJET : En production
-MISSION : Conversation et progression (3.1.0) — En chantier
+MISSION : Conversation et progression (3.1.0) — En attente de ton test
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
   3.1.0 : étapes 1 à 3 sur 7 faites et contrôlées ; étapes 4 à 7 faites et contrôlées (section 9, suivi)
-  Vérification finale réussie le 2027-01-02 (448 essais, application d'essai 3.1.0+21 construite), documentation à jour
-  Reste : l'accord écrit de Kinder pour fusionner, puis le paquet signé et l'essai sur téléphone (section 9). « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
-  Prochaine action : Kinder lit le bilan et donne ou refuse son accord de fusion
-  Branche : claude/gallant-hamilton-toegaz (Kinder2149/PaperClip2)
-  Date : 2027-01-01
+  Vérification finale réussie le 2027-01-02 (448 essais), documentation à jour ; fusion dans main sur l’accord écrit de Kinder le 2027-01-02 ; paquet signé 3.1.0 (code 21) construit et contrôlé le même jour
+  Reste : l'essai sur téléphone par Kinder (test interne Play Store), puis sa validation écrite. « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Avant la production : deux défauts de sauvegarde à plusieurs téléphones à corriger (section 9). Jamais essayé sur un vrai téléphone
+  Prochaine action : Kinder envoie le paquet en test interne, installe la 3.1.0 sur son téléphone et l'essaie
+  Branche : main (Kinder2149/PaperClip2)
+  Date : 2027-01-02
 SERVICES : section 2
 IDÉES PARQUÉES :
   - Google Play Games (achievements, leaderboards) à tester en production
@@ -358,6 +358,8 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 | 6 | Réussie au contrôle le 2027-01-01 (4 critères sur 4 ; 411 essais réussis) | Petits défauts : liste « Et aussi » redondante qui gonfle le compte ; « Par trombone » arrondi à 2 décimales masque un bonus ; liste longue quand tout est acquis. Nouveaux fichiers : lib/services/progression/active_bonuses.dart, lib/widgets/design_system/bonus_card.dart, test/unit/bonus_etape6_test.dart |
 | 7 | Réussie au second contrôle le 2027-01-02 | Premier contrôle échoué sur « chaque nouvelle version plus rapide », corrigé : +12 % de production, demande et place par version, Mémoires de 10 à 6 %, métal de la Terre de 16,5 à 17,5 M. À signaler à Kinder : la fin vue par le joueur peut tomber plus tard selon l'heure où il relance ; une partie 3.0.0 affiche environ 6 points de métal en moins ; nouveaux messages des niveaux 29, 38 et 39. Petit écran en texte agrandi : l'achat d'automate reste à faire défiler. Nouveaux fichiers : test/unit/textes_etape7_test.dart, test/unit/versions_etape7_test.dart |
 
+
+**Livraison (2027-01-02)** : paquet 3.0.0 remplacé par le paquet 3.1.0 (code 21, cible Android 16, signature PaperClip2), `build/app/outputs/bundle/release/app-release.aab` sur le PC fixe. Essai du téléphone à faire : reprise de la vraie partie et sauvegarde en ligne, vraie nuit d'absence, événement avec fermeture du jeu, taille des boutons.
 
 **Consignes de la conversation mère**
 1. Elle ne code pas : elle confie chaque étape à un sous-agent neuf, une à la fois, dans l'ordre. Niveau « fort » : Opus ; « moyen » : Sonnet.
