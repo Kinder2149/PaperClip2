@@ -1,0 +1,7 @@
+<fr-FR>
+Tu joues sur deux téléphones ? Ta partie est mieux protégée.
+• La partie en ligne n'est plus remplacée sans ton choix
+• Ce que tu as fait sur un téléphone se retrouve sur l'autre
+• Si les deux ont avancé chacun de leur côté, tu choisis la partie à garder
+Mets à jour le jeu sur tes deux téléphones.
+</fr-FR>

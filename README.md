@@ -421,5 +421,5 @@ Pour toute question ou problème :
 
 ---
 
-**Version** : 3.1.0 (non publiée)  
+**Version** : 3.1.1 (non publiée, vérification finale à faire)  
 **Dernière mise à jour** : Janvier 2027

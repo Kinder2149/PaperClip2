@@ -1,7 +1,7 @@
 name: paperclip2
 description: Un jeu incrémental de production de trombones avec des mécaniques de gestion et d'optimisation.
 publish_to: 'none'
-version: 3.1.0+21
+version: 3.1.1+22
 
 environment:
   sdk: ^3.8.0

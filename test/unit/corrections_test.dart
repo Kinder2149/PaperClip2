@@ -1001,8 +1001,8 @@ void main() {
 
   test('Version 3.0.0 : seules les parties d\'avant la refonte sont reconnues comme anciennes',
       () async {
-    expect(GameConstants.APP_VERSION, '3.1.0');
-    expect(File('pubspec.yaml').readAsStringSync(), contains('version: 3.1.0+21'));
+    expect(GameConstants.APP_VERSION, '3.1.1');
+    expect(File('pubspec.yaml').readAsStringSync(), contains('version: 3.1.1+22'));
     for (final type in ['debutant', 'moyen', 'avance', 'bloquee', 'vente_coupee']) {
       expect(OldGames.isOld(ancienInstantane(type)), isTrue, reason: type);
     }

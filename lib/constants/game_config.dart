@@ -10,7 +10,7 @@ class GameConstants {
   static const String VERSION = '1.0.3';
   /// Version affichée au joueur, identique à celle de pubspec.yaml.
   // ignore: constant_identifier_names
-  static const String APP_VERSION = '3.1.0';
+  static const String APP_VERSION = '3.1.1';
 
   /// Lettres accentuées comprises, chiffres, espaces, tirets, points, apostrophes.
   // ignore: non_constant_identifier_names
