@@ -9,7 +9,7 @@ REPRISE
   Vérification finale réussie le 2027-01-02 (448 essais), documentation à jour ; fusion dans main sur l’accord écrit de Kinder le 2027-01-02 ; paquet signé 3.1.0 (code 21) construit et contrôlé le même jour
   Reste : l'accord de fusion de la 3.1.1, puis l'essai sur téléphone par Kinder (test interne Play Store) et sa validation écrite, pour la 3.1.0 et la 3.1.1. « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Les deux défauts de sauvegarde à deux téléphones sont corrigés en 3.1.1 ; deux défauts gênants restent à juger avant la production (section 9). Jamais essayé sur un vrai téléphone
   3.1.1 : plan et critères validés par Kinder le 2027-01-02 (section 9), lancé sans attendre son essai de la 3.1.0 ; 3 étapes faites ; vérification finale réussie le 2027-01-02 (6 critères sur 6 en essais simulés, 487 essais) ; paquet signé 3.1.1 (code 22) construit et contrôlé (build/paquets/)
-  Prochaine action : Kinder donne ou refuse son accord écrit de fusion ; puis envoie la 3.1.1 en test interne (elle contient la 3.1.0) et fait les deux essais
+  Prochaine action : Kinder essaie la 3.1.1 (APK, elle contient la 3.1.0) avant la fusion, puis donne ou refuse son accord écrit
   Branche : mission/3.1.1-sauvegarde-deux-telephones (Kinder2149/PaperClip2)
   Date : 2027-01-02
 SERVICES : section 2
@@ -18,4 +18,4 @@ IDÉES PARQUÉES :
   - Rafraîchir graphify-out/
 ```
 
-Envoyé le 2027-01-02 13:46
+Envoyé le 2027-01-02 13:55
