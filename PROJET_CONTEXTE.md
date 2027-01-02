@@ -19,8 +19,8 @@ REPRISE
   3.1.0 : étapes 1 à 3 sur 7 faites et contrôlées ; étapes 4 à 7 faites et contrôlées (section 9, suivi)
   Vérification finale réussie le 2027-01-02 (448 essais), documentation à jour ; fusion dans main sur l’accord écrit de Kinder le 2027-01-02 ; paquet signé 3.1.0 (code 21) construit et contrôlé le même jour
   Reste : l'essai sur téléphone par Kinder (test interne Play Store), puis sa validation écrite. « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Avant la production : deux défauts de sauvegarde à plusieurs téléphones à corriger (section 9). Jamais essayé sur un vrai téléphone
-  3.1.1 : plan et critères validés par Kinder le 2027-01-02 (section 9), lancé sans attendre son essai de la 3.1.0 ; étapes 1 et 2 sur 3 faites (487 essais), clôture en cours
-  Prochaine action : finir les étapes de la 3.1.1 (section 9). Pour la 3.1.0 : Kinder envoie le paquet en test interne, installe et essaie
+  3.1.1 : plan et critères validés par Kinder le 2027-01-02 (section 9), lancé sans attendre son essai de la 3.1.0 ; 3 étapes faites ; vérification finale réussie le 2027-01-02 (6 critères sur 6 en essais simulés, 487 essais) ; paquet signé 3.1.1 (code 22) construit et contrôlé (build/paquets/)
+  Prochaine action : Kinder donne ou refuse son accord écrit de fusion ; puis envoie la 3.1.1 en test interne (elle contient la 3.1.0) et fait les deux essais
   Branche : mission/3.1.1-sauvegarde-deux-telephones (Kinder2149/PaperClip2)
   Date : 2027-01-02
 SERVICES : section 2
@@ -102,7 +102,7 @@ PaperClip2/
 │   └── domain/, presentation/, core/, utils/
 ├── functions/             # Backend Firebase Functions (TypeScript) : src/index.ts, GET/PUT/DELETE /enterprise/:uid
 ├── test/
-│   ├── unit/              # Un fichier par étape de la refonte ; 3.1.0 : metal_taux_etape1, conversation_etape2, niveau_etape3, labo_etape4, evenements_etape5, bonus_etape6, textes_etape7 et versions_etape7 (_test.dart) ; parcours_complet_test.dart, corrections_test.dart (un groupe par défaut de la vérification), demarrage_test.dart (démarrage et retour au jeu), vraie_application.dart (l'application complète sur un téléphone factice), simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
+│   ├── unit/              # Un fichier par étape de la refonte ; 3.1.0 : metal_taux_etape1, conversation_etape2, niveau_etape3, labo_etape4, evenements_etape5, bonus_etape6, textes_etape7 et versions_etape7 (_test.dart) ; parcours_complet_test.dart, corrections_test.dart (un groupe par défaut de la vérification), demarrage_test.dart (démarrage et retour au jeu), deux_telephones_test.dart (3.1.1, sauvegarde à deux téléphones), vraie_application.dart (l'application complète sur un téléphone factice), simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
 │   └── persistence/       # Tests HTTP multi-appareils
 └── PROJET_CONTEXTE.md     # Ce fichier
 ```
@@ -117,7 +117,7 @@ Démarrage → BootstrapScreen → AppBootstrapController
   → ouvrir la partie et compter l'absence, une seule fois
   → une entreprise : MainScreen ; aucune : WelcomeScreen
   → messages l'un après l'autre : mise à jour, « Bon retour », histoire
-Retour d'arrière-plan → GameRuntimeCoordinator : même calcul d'absence, au même endroit
+Retour d'arrière-plan → GameRuntimeCoordinator : relire la partie en ligne (2 s au plus), puis même calcul d'absence, au même endroit
 ```
 
 ---
@@ -142,6 +142,7 @@ Retour d'arrière-plan → GameRuntimeCoordinator : même calcul d'absence, au m
 - Sauvegarde cloud Firebase (push/pull) via Cloud Functions
 - Authentification Google (Firebase Auth + google_sign_in v7)
 - Sync multi-appareils au login (onPlayerConnected)
+- Deux téléphones sur le même compte : rien n'est remplacé sans le choix du joueur, et ce qui a été fait sur l'autre téléphone est repris au retour dans le jeu (3.1.1, non publiée ; les deux téléphones doivent avoir cette version)
 - Navigation dynamique WelcomeScreen : bouton "Reprendre" si entreprise existante
 - Navigation post-reconnexion automatique vers MainScreen (loadGameByIdAndStartAutoSave)
 - ProfileScreen : affichage stats, déconnexion (avec reset GameState), suppression entreprise (local + cloud + compte Firebase)
@@ -243,7 +244,9 @@ Exception : `functions\README.md` et `integration_test\README.md` sont des READM
 
 ## 8. SESSION EN COURS
 
-**2027-01-02, documentation de la 3.1.0** : vérification finale réussie (448 essais, construction d'essai 3.1.0+21) ; fiche, README, CHANGELOG, notes de version (`play-store/notes-3.1.0.txt`) et carte du code mis à jour. Non publiée, non essayée sur téléphone, en attente de l'accord de fusion.
+**2027-01-02, clôture de la 3.1.1** : vérification finale réussie par une session neuve (6 critères sur 6 en essais simulés, aucun défaut bloquant) ; paquet signé 3.1.1 (code 22) et APK construits et contrôlés, dans `build/paquets/` avec le 3.1.0 conservé ; documentation à jour. Non publiée, non essayée sur téléphone, non fusionnée.
+
+**Session précédente (2027-01-02), documentation de la 3.1.0** : vérification finale réussie (448 essais, construction d'essai 3.1.0+21) ; fiche, README, CHANGELOG, notes de version (`play-store/notes-3.1.0.txt`) et carte du code mis à jour. Non publiée, non essayée sur téléphone, en attente de l'accord de fusion.
 
 **Session précédente (2026-08-06)**
 
@@ -284,8 +287,11 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 
 ### Refonte ClipFactory : reste à faire avant la production
 
-- Deux téléphones sur le même compte : des achats faits sur l'un peuvent être remplacés par la partie de l'autre (l'avance se juge sur les seuls trombones et le retour d'arrière-plan ne relit pas la partie en ligne).
-- Connexion Google en pleine partie, quand le compte a déjà une autre entreprise moins avancée : la partie en ligne peut être remplacée avant la réponse du joueur à « Deux parties trouvées ».
+- Corrigés en 3.1.1 (essais simulés) : les deux défauts de sauvegarde (achats d'un téléphone remplacés par la partie de l'autre ; partie en ligne remplacée avant la réponse à « Deux parties trouvées »).
+- Gênant (3.1.1) : sur réseau lent avec deux téléphones, deux « Bon retour » possibles, le premier montrant des gains abandonnés (`game_runtime_coordinator.dart`, vers les lignes 121-129).
+- Gênant (3.1.1) : après « Créer une autre entreprise », une entreprise en ligne inconnue de ce téléphone peut revenir à la place de la nouvelle, sans message.
+- Mineurs (3.1.1) : « Supprimer l'entreprise » efface aussi en ligne une entreprise jamais montrée à ce téléphone ; un second message « Erreur réseau » peut suivre « Pas de connexion ».
+- Sans essai (3.1.1) : recommencement repris par l'autre téléphone, suppression d'entreprise, texte « Pas de connexion ».
 - Mineurs : nom d'entreprise long illisible sur l'écran de choix ; nom avec « & » refusé sans explication.
 - Paquet 3.0.0 (code 20) : construit le 2027-01-01 depuis `main` avec un `.env` de production, ainsi qu'un APK ; vérifiés : version, cible Android 16, signature. Non essayé sur téléphone. Reste F6 et F7.
 
@@ -384,6 +390,8 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 **Suivi** — étape 1 : réussie en essais simulés le 2027-01-02 (461 essais). Nouveau fichier : test/unit/deux_telephones_test.dart. Élargissement : une ligne dans screens/welcome_screen.dart (« Créer une autre entreprise » effaçait la partie en ligne). Nouveau message « Pas de connexion : les deux parties sont gardées. Je te redemanderai. » Essai instable antérieur à la mission : histoire_etape4_test « un message à chaque palier » (événement tiré au hasard).
 
 **Suivi** — étape 2 : réussie en essais simulés le 2027-01-02 (487 essais). Limites : certains achats ne partent qu'au départ du jeu ou toutes les 5 minutes ; à la première ouverture après mise à jour (sans repère), la partie qui a plus de trombones et la date la plus récente gagne sans question ; question possible par prudence si un envoi n'a pas été confirmé ; au retour, production figée 2 s au plus.
+
+**Suivi** — étape 3 : vérification finale réussie le 2027-01-02 (6 critères sur 6 en essais simulés) ; paquet signé 3.1.1 (code 22, cible Android 16, signature PaperClip2), `build/paquets/paperclip2-3.1.1-22.aab` et `.apk` sur le PC fixe.
 
 **Conception (pour les exécutants)** — côté téléphone seulement, aucune mise en ligne du service (il reste une fenêtre de quelques secondes entre lecture et envoi, acceptée).
 - Repère gardé sur le téléphone : date `updated_at` et entreprise de la dernière partie en ligne connue (après envoi réussi ou reprise), et « tout ce que ce téléphone a joué est-il parti ? ». Noter le repère de l'envoi (date propre de l'instantané) AVANT d'envoyer, pour qu'une réponse perdue ne fasse pas prendre son propre envoi pour celui d'un autre téléphone.
