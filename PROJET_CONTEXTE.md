@@ -13,14 +13,15 @@
 
 ```
 STATUT DU PROJET : En production
-MISSION : Conversation et progression (3.1.0) — En attente de ton test
+MISSION : Sauvegarde à deux téléphones (3.1.1) — En chantier (la 3.1.0 reste en attente du test de Kinder)
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
   3.1.0 : étapes 1 à 3 sur 7 faites et contrôlées ; étapes 4 à 7 faites et contrôlées (section 9, suivi)
   Vérification finale réussie le 2027-01-02 (448 essais), documentation à jour ; fusion dans main sur l’accord écrit de Kinder le 2027-01-02 ; paquet signé 3.1.0 (code 21) construit et contrôlé le même jour
   Reste : l'essai sur téléphone par Kinder (test interne Play Store), puis sa validation écrite. « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Avant la production : deux défauts de sauvegarde à plusieurs téléphones à corriger (section 9). Jamais essayé sur un vrai téléphone
-  Prochaine action : Kinder envoie le paquet en test interne, installe la 3.1.0 sur son téléphone et l'essaie
-  Branche : main (Kinder2149/PaperClip2)
+  3.1.1 : plan et critères validés par Kinder le 2027-01-02 (section 9), lancé sans attendre son essai de la 3.1.0 ; étape 1 sur 3 en cours
+  Prochaine action : finir les étapes de la 3.1.1 (section 9). Pour la 3.1.0 : Kinder envoie le paquet en test interne, installe et essaie
+  Branche : mission/3.1.1-sauvegarde-deux-telephones (Kinder2149/PaperClip2)
   Date : 2027-01-02
 SERVICES : section 2
 IDÉES PARQUÉES :
@@ -369,6 +370,27 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 5. Arrêts autorisés seulement : contradiction grave avec une décision figée ; clé, paiement ou conditions ; action irréversible ; deux échecs de suite au contrôle d'une même étape.
 6. Après l'étape 7 : vérification finale par un sous-agent neuf sur tous les critères, documentation, version 3.1.0 (code 21), bilan en langage fonctionnel (critère, réussi ou échoué) avec captures. Puis demande à Kinder de son accord écrit pour fusionner. Jamais de fusion avant.
 7. Outils : Flutter 3.41.4 (à installer), copie de `env.example` en `.env`, `flutter pub get`, `dart run build_runner build`. Ne pas enregistrer les fichiers modifiés par ces commandes. Le paquet signé se construit sur le PC fixe.
+
+### Sauvegarde à deux téléphones (3.1.1, code 22) : plan validé par Kinder le 2027-01-02
+
+> Corrige les deux défauts de la liste « reste à faire avant la production ». Lancé sans attendre l'essai de la 3.1.0 (dérogation de Kinder à R29) ; pas de relais à 120 000 jetons (dérogation). Une étape par session neuve, dans l'ordre.
+
+| N° | Étape | Niveau | Critères visibles | Preuve | Périmètre (lib/) |
+|---|---|---|---|---|---|
+| 1 | Rien n'est remplacé sans le choix du joueur | Opus | se connecter en pleine partie, compte ayant déjà une autre entreprise : « Deux parties trouvées » s'affiche ; sans réponse, fermer puis rouvrir : les deux parties sont toujours proposées ; la partie choisie est celle qui s'ouvre | N1, essais à deux téléphones simulés | services/persistence/game_persistence_orchestrator.dart, services/app_bootstrap_controller.dart, test/unit/ |
+| 2 | Retrouver ce qui a été fait sur l'autre téléphone | Opus | achat sur A (même sans nouveau trombone), retour sur B resté ouvert : l'achat est là, sans question ; B a joué hors connexion pendant que A jouait : la question est posée ; avec un seul téléphone, après mise à jour, fermetures et coupures réseau : la question n'apparaît jamais | N1, idem | étape 1 + services/persistence/old_games.dart, services/game_runtime_coordinator.dart |
+| 3 | Clôture | Sonnet | tout le banc vert, vérification finale par session neuve, paquet signé 3.1.1 construit | N3 + vérificateur | documentation, pubspec.yaml |
+
+**Conception (pour les exécutants)** — côté téléphone seulement, aucune mise en ligne du service (il reste une fenêtre de quelques secondes entre lecture et envoi, acceptée).
+- Repère gardé sur le téléphone : date `updated_at` et entreprise de la dernière partie en ligne connue (après envoi réussi ou reprise), et « tout ce que ce téléphone a joué est-il parti ? ». Noter le repère de l'envoi (date propre de l'instantané) AVANT d'envoyer, pour qu'une réponse perdue ne fasse pas prendre son propre envoi pour celui d'un autre téléphone.
+- Avant chaque envoi (`_prepareOnlineSlot`) : autre entreprise en ligne, ou repère différent → ne pas envoyer, passer par la comparaison.
+- Repère changé et rien de non envoyé ici → reprendre la partie en ligne sans question ; avec du non envoyé → « Deux parties trouvées ».
+- Tant que la comparaison après connexion n'est pas faite ou que la question n'a pas de réponse (même reportée) : aucun envoi en ligne.
+- Sans repère (première ouverture après mise à jour) : règle actuelle, mais à trombones égaux la date décide ; si avance et date se contredisent, demander.
+- Retour d'arrière-plan : relire toujours, sans le réglage `FEATURE_CLOUD_PER_PARTIE` (`game_runtime_coordinator.dart`), AVANT de compter l'absence, et poser la question si besoin.
+- `screens/conflict_resolution_screen.dart` seulement si un texte change (alors « design touché »).
+
+**À savoir** : les deux téléphones doivent avoir la nouvelle version ; ouverts en même temps, le second pose la question en pleine partie ; choisir une partie efface l'autre pour toujours. Hors plan : une entreprise supprimée sur un téléphone peut être recréée par l'autre.
 
 ### Publication de ClipFactory : marche à suivre (écrite le 2026-12-29)
 
