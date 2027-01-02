@@ -639,6 +639,7 @@ void main() {
         await tester.runAsync(() async {
           final partie = GameState();
           await _sauvegardes.loadGameById(partie, id);
+          await _sauvegardes.onPlayerConnected(playerId: 'compte-test', state: partie);
           await _sauvegardes.pushCloudById(enterpriseId: id, state: partie, uid: 'compte-test');
           partie.dispose();
         });
@@ -721,6 +722,7 @@ void main() {
         final partie = GameState();
         await tester.runAsync(() async {
           await _sauvegardes.loadGameById(partie, id);
+          await _sauvegardes.onPlayerConnected(playerId: 'compte-test', state: partie);
           await _sauvegardes.pushCloudById(enterpriseId: id, state: partie, uid: 'compte-test');
         });
         expect(enLigne.emplacement, isNotNull);
@@ -839,6 +841,7 @@ void main() {
         expect(etat.enterpriseName, nom);
         await tester.runAsync(() async {
           await _sauvegardes.saveGameById(etat);
+          await _sauvegardes.onPlayerConnected(playerId: 'compte-test', state: etat);
           await _sauvegardes.pushCloudById(
               enterpriseId: etat.enterpriseId!, state: etat, uid: 'compte-test');
         });

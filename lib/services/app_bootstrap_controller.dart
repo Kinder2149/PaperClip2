@@ -169,6 +169,8 @@ class AppBootstrapController extends ChangeNotifier {
   /// Seul un choix demandé au joueur fait attendre plus longtemps.
   Future<void> _agreeWithOnlineGame() async {
     var done = false;
+    GamePersistenceOrchestrator.instance
+        .setNavigationContext(() => navigatorKey.currentContext);
     final agreed = () async {
       _listenToAccount();
       await FirebaseAuthService.instance.ensureUserReady();
@@ -183,13 +185,13 @@ class AppBootstrapController extends ChangeNotifier {
       final timer = Timer(onlinePatience, patience.complete);
       await Future.any([agreed, patience.future]);
       timer.cancel();
-    } while (!done && GamePersistenceOrchestrator.instance.isAskingPlayer);
+    } while (!done && !_isDisposed && GamePersistenceOrchestrator.instance.isAskingPlayer);
   }
 
   /// Ouvre la partie du téléphone, s'il y en a une. L'absence est comptée au
   /// chargement. Une partie illisible laisse la place à l'accueil.
   Future<void> _openGame() async {
-    if (_hasGame) return;
+    if (_hasGame || _isDisposed) return;
     try {
       final saves = await GamePersistenceOrchestrator.instance.listSaves();
       final games = saves.where((m) => !m.name.contains(GameConstants.BACKUP_DELIMITER));
@@ -208,6 +210,7 @@ class AppBootstrapController extends ChangeNotifier {
       final uid = user?.uid;
       if (uid == null) {
         _lastSyncedUid = null;
+        GamePersistenceOrchestrator.instance.forgetAccount();
       } else {
         unawaited(_syncOnce(uid));
       }
@@ -252,8 +255,6 @@ class AppBootstrapController extends ChangeNotifier {
           return;
         }
       }
-      games.setNavigationContext(navigatorKey.currentContext);
-
       // Service muet : le joueur est prévenu, la réponse reste attendue.
       final slow = Timer(const Duration(seconds: 30), () {
         if (!games.isAskingPlayer) _showOfflineNotification();

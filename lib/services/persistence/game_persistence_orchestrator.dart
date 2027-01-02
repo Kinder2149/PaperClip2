@@ -99,8 +99,8 @@ class GamePersistenceOrchestrator {
   final GamePersistenceService _persistence = const LocalGamePersistenceService();
   // Port cloud optionnel (injecté depuis le bootstrap ou un service)
   CloudPersistencePort? _cloudPort;
-  // BuildContext optionnel pour afficher l'écran de résolution de conflits
-  BuildContext? _navigationContext;
+  // Où afficher l'écran de choix entre deux parties, demandé au moment voulu
+  BuildContext? Function()? _navigationContext;
   
   /// IDENTITÉ CANONIQUE (CRITIQUE):
   /// - uid Firebase = identité technique backend (SOURCE DE VÉRITÉ)
@@ -133,6 +133,32 @@ class GamePersistenceOrchestrator {
   bool get isAskingPlayer => _isAskingPlayer;
   bool _isAskingPlayer = false;
 
+  /// Compte pour lequel le téléphone et le service en ligne se sont mis
+  /// d'accord depuis l'ouverture ou la connexion. Pour tout autre compte, la
+  /// comparaison n'a pas abouti ou le joueur n'a pas répondu : rien ne part.
+  String? _agreedAccount;
+
+  /// Comparaison en cours, et son compte. Une seule à la fois.
+  Completer<SyncResult>? _comparison;
+  String? _comparedAccount;
+
+  /// Le compte se ferme : une comparaison encore en cours ne compte plus.
+  void forgetAccount() {
+    _agreedAccount = null;
+    _comparison = null;
+    _comparedAccount = null;
+  }
+
+  void _checkStillWanted(Object? comparison) {
+    if (comparison != null && !identical(comparison, _comparison)) {
+      throw StateError('Compte fermé pendant la comparaison');
+    }
+  }
+
+  /// Question posée et restée sans réponse : elle survit à la fermeture, car les
+  /// dates et l'avance des deux parties changent si le joueur continue.
+  static String _openChoiceKey(String uid) => 'online_choice_open_$uid';
+
   /// Ouverture ou remplacement en cours, s'il y en a un.
   Future<void>? _turn;
 
@@ -154,6 +180,8 @@ class GamePersistenceOrchestrator {
   void resetForTesting() {
     _turn = null;
     _isAskingPlayer = false;
+    forgetAccount();
+    _navigationContext = null;
     _signInSuggested = false;
     _queue.clear();
     _isPumping = false;
@@ -191,13 +219,20 @@ class GamePersistenceOrchestrator {
       stats: snapshot.stats,
     );
   }
-  /// Supprime l'entrée cloud pour une partie (cloud-only ou non)
+  /// Supprime l'entrée cloud pour une partie (cloud-only ou non).
+  /// Sans [evenIfOther], une autre entreprise que [partieId] reste en ligne : la
+  /// comparaison la proposera au joueur.
   Future<void> deleteCloudById({
     required String partieId,
+    bool evenIfOther = true,
   }) async {
     final port = _cloudPort;
     if (port == null) {
       throw StateError('Cloud port not configured');
+    }
+    if (!evenIfOther) {
+      final online = await port.pullById(enterpriseId: partieId);
+      if (online != null && online.enterpriseId != partieId) return;
     }
     await port.deleteById(enterpriseId: partieId);
   }
@@ -214,8 +249,8 @@ class GamePersistenceOrchestrator {
     _cloudPort = port;
   }
 
-  /// Définit le contexte de navigation pour afficher l'écran de résolution de conflits
-  void setNavigationContext(BuildContext? context) {
+  /// Définit où afficher l'écran de résolution de conflits
+  void setNavigationContext(BuildContext? Function() context) {
     _navigationContext = context;
   }
 
@@ -225,7 +260,7 @@ class GamePersistenceOrchestrator {
     required GameSnapshot cloudSnapshot,
     required String enterpriseId,
   }) async {
-    final context = _navigationContext;
+    final context = _navigationContext?.call();
     if (context == null || !context.mounted) {
       _logger.warn('[CONFLICT] Pas de contexte de navigation', code: 'conflict_no_context');
       return null;
@@ -744,21 +779,26 @@ class GamePersistenceOrchestrator {
                 final uid = FirebaseAuthService.instance.currentUser?.uid;
                 if (uid != null && uid.isNotEmpty) {
                   // CORRECTION #7: Timeout cloud long (60s) pour connexions lentes
-                  await pushCloudById(
-                    enterpriseId: pid,
-                    state: state,
-                    uid: uid, // ✅ Identité Firebase canonique
-                    reason: 'pump_auto_push_${next.trigger.toString()}',
-                  ).timeout(
-                    kCloudPushTimeout,
-                    onTimeout: () {
-                      _logger.warn('[PUMP] Timeout cloud push - marquage pending', code: 'pump_cloud_timeout', ctx: {
-                        'enterpriseId': pid,
-                        'timeout': kCloudPushTimeout.inSeconds,
-                      });
-                      throw TimeoutException('Cloud push timeout après ${kCloudPushTimeout.inSeconds}s');
-                    },
-                  );
+                  if (_agreedAccount == uid) {
+                    await pushCloudById(
+                      enterpriseId: pid,
+                      state: state,
+                      uid: uid, // ✅ Identité Firebase canonique
+                      reason: 'pump_auto_push_${next.trigger.toString()}',
+                    ).timeout(
+                      kCloudPushTimeout,
+                      onTimeout: () {
+                        _logger.warn('[PUMP] Timeout cloud push - marquage pending', code: 'pump_cloud_timeout', ctx: {
+                          'enterpriseId': pid,
+                          'timeout': kCloudPushTimeout.inSeconds,
+                        });
+                        throw TimeoutException('Cloud push timeout après ${kCloudPushTimeout.inSeconds}s');
+                      },
+                    );
+                  }
+                  // Pas encore d'accord, ou plus : comparer d'abord, sans
+                  // retenir les sauvegardes du téléphone.
+                  if (_agreedAccount != uid) _compareAgain(uid, state);
                 } else {
                   // P0-1: uid Firebase manquant (utilisateur non connecté)
                   _logger.warn('[PUMP] uid Firebase manquant, marquage pending', code: 'pump_no_uid', ctx: {
@@ -1527,6 +1567,9 @@ class GamePersistenceOrchestrator {
   /// [enterpriseId] : UUID v4 de la partie
   /// [state] : État complet du jeu à sauvegarder
   /// [reason] : Raison du push (pour logs/debug)
+  ///
+  /// Sans effet tant que le téléphone et le service en ligne ne se sont pas mis
+  /// d'accord pour ce compte ([onPlayerConnected]).
   Future<void> pushCloudById({
     required String enterpriseId,
     required GameState state,
@@ -1563,6 +1606,12 @@ class GamePersistenceOrchestrator {
       // P0-1: LEVER UNE EXCEPTION au lieu de return silencieux
       throw StateError('UID_REQUIRED: Utilisateur non authentifié (uid Firebase manquant) pour enterpriseId=$enterpriseId');
     }
+    if (_agreedAccount != uid) {
+      _logger.info('[cloud] Comparaison pas encore faite, rien n\'est envoyé', code: 'cloud_not_agreed', ctx: {
+        'enterpriseId': enterpriseId,
+      });
+      return;
+    }
     String displayName = state.enterpriseName;
     try {
       final metaLocal = await _getSaveMetadataByIdViaLocalManager(enterpriseId);
@@ -1586,6 +1635,7 @@ class GamePersistenceOrchestrator {
     // connexion.
     void checkStillOpen() {
       if (state.enterpriseId != enterpriseId) throw StateError('Partie fermée pendant l\'envoi');
+      if (_agreedAccount != uid) throw StateError('Nouvelle comparaison pendant l\'envoi');
     }
 
     try {
@@ -1637,7 +1687,8 @@ class GamePersistenceOrchestrator {
   /// Regarde l'unique emplacement en ligne avant d'y écrire. Une ancienne partie
   /// y est d'abord archivée, et ce qu'elle vaut est versé par [onOldGame].
   /// Faux s'il contient une partie du nouveau jeu plus avancée : elle reste, et
-  /// la prochaine synchronisation décide.
+  /// la prochaine synchronisation décide. Faux aussi pour une autre entreprise,
+  /// quelle que soit son avance : il faut à nouveau comparer.
   Future<bool> _prepareOnlineSlot(
     CloudPersistencePort port, {
     required String enterpriseId,
@@ -1649,6 +1700,14 @@ class GamePersistenceOrchestrator {
     if (OldGames.isOld(online.snapshot)) {
       await onOldGame(await _archiveOnlineGame(online));
       return true;
+    }
+    if (online.enterpriseId != enterpriseId) {
+      _logger.warn('[cloud] Autre entreprise en ligne, non remplacée', code: 'cloud_kept_other', ctx: {
+        'enterpriseId': enterpriseId,
+        'onlineId': online.enterpriseId,
+      });
+      _agreedAccount = null;
+      return false;
     }
     final allowed = OldGames.compareProgress(online.snapshot, snapshot) <= 0;
     if (!allowed) {
@@ -1674,7 +1733,35 @@ class GamePersistenceOrchestrator {
   /// P0-1: Le paramètre [playerId] est DEPRECATED, il contient uid Firebase
   /// Retourne SyncResult pour permettre feedback utilisateur et retry si nécessaire.
   /// [state] : la partie en cours, si le joueur se connecte en jouant.
+  ///
+  /// Une comparaison déjà en cours pour ce compte est partagée. Tant qu'elle n'a
+  /// pas abouti, rien n'est envoyé.
   Future<SyncResult> onPlayerConnected({required String playerId, GameState? state}) async {
+    final running = _comparison;
+    if (running != null && _comparedAccount == playerId) return running.future;
+    final mine = _comparison = Completer<SyncResult>();
+    _comparedAccount = playerId;
+    _agreedAccount = null;
+    final result = await _compareAndRetry(mine, playerId: playerId, state: state);
+    if (identical(_comparison, mine)) _comparison = null;
+    mine.complete(result);
+    return result;
+  }
+
+  /// La comparaison n'a pas abouti (réseau, écran absent) ou n'est plus valable :
+  /// chaque sauvegarde la retente, sans l'attendre.
+  void _compareAgain(String uid, GameState state) {
+    final port = _cloudPort;
+    if (port == null || port is NoopCloudPersistenceAdapter || _comparison != null) return;
+    unawaited(onPlayerConnected(playerId: uid, state: state));
+  }
+
+  /// Ne lève jamais.
+  Future<SyncResult> _compareAndRetry(
+    Completer<SyncResult> comparison, {
+    required String playerId,
+    GameState? state,
+  }) async {
     if (kDebugMode) {
       _logger.info('[PLAYER-CONNECTED] Début synchronisation complète | playerId=$playerId', 
         code: 'player_connected_start');
@@ -1686,7 +1773,11 @@ class GamePersistenceOrchestrator {
         _logger.info('[PLAYER-CONNECTED] Calling syncAllWorldsFromCloud() | playerId=$playerId', 
           code: 'player_connected_sync_call');
       }
-      final syncResult = await syncAllWorldsFromCloud(playerId: playerId, state: state);
+      final syncResult = await syncAllWorldsFromCloud(
+        playerId: playerId,
+        state: state,
+        comparison: comparison,
+      );
       
       if (kDebugMode) {
         _logger.info('[PLAYER-CONNECTED] syncAllWorldsFromCloud() returned | result=${syncResult.status} isSuccess=${syncResult.isSuccess}', 
@@ -1730,6 +1821,8 @@ class GamePersistenceOrchestrator {
   }) async {
     final port = _cloudPort;
     if (port == null || port is NoopCloudPersistenceAdapter) return;
+    // Une question attend peut-être sa réponse.
+    if (_agreedAccount == null || _comparison != null) return;
     
     try {
       await _syncWithOnlineGame(enterpriseId: enterpriseId, state: state, askPlayer: false);
@@ -1745,28 +1838,34 @@ class GamePersistenceOrchestrator {
   ///
   /// - Une ancienne partie en ligne est archivée, jamais reprise ; ce qu'elle
   ///   vaut est versé une seule fois à la partie du nouveau jeu.
-  /// - Entre deux parties du nouveau jeu, la plus avancée gagne ; le joueur
-  ///   choisit quand l'avance et la date se contredisent.
+  /// - Entre deux versions de la même entreprise, la plus avancée gagne ; le
+  ///   joueur choisit quand l'avance et la date se contredisent.
+  /// - Entre deux entreprises commencées, le joueur choisit toujours.
+  ///
+  /// Faux si les deux parties restent à départager.
   ///
   /// [playerId] : identité Firebase, nécessaire pour envoyer.
   /// [state] : la partie en cours, s'il y en a une.
-  Future<void> _syncWithOnlineGame({
+  /// [comparison] : la comparaison servie, abandonnée si le compte se ferme.
+  Future<bool> _syncWithOnlineGame({
     required String enterpriseId,
     String? playerId,
     GameState? state,
     bool askPlayer = true,
+    Object? comparison,
   }) async {
     final port = _cloudPort;
-    if (port == null) return;
+    if (port == null) return false;
 
-    final online = await port.pullById(enterpriseId: enterpriseId);
+    final online = await port.pullById(enterpriseId: enterpriseId).timeout(kCloudPushTimeout);
     // Relu à chaque fois : la partie peut s'ouvrir pendant que le joueur choisit.
     GameState? inPlay() => (state?.enterpriseId ?? '').isNotEmpty ? state : null;
     await _turn;
+    _checkStillWanted(comparison);
     final local = inPlay()?.toSnapshot().toJson() ?? await _latestLocalGame();
     final localId = (local?['metadata'] as Map?)?['enterpriseId'] as String?;
 
-    Future<void> keepLocal(OldGameCredit? credit) async {
+    Future<void> keepLocal(OldGameCredit? credit, {bool freeSlot = false}) async {
       await _oneAtATime(() async {
         final live = inPlay();
         if (credit != null) {
@@ -1779,28 +1878,30 @@ class GamePersistenceOrchestrator {
         if (live != null) await saveGameById(live);
       });
       if (playerId == null || playerId.isEmpty) return;
-      await pushCloudFromSaveId(enterpriseId: localId!, uid: playerId, reason: 'sync_keep_local');
+      if (freeSlot) await port.deleteById(enterpriseId: enterpriseId).timeout(kCloudPushTimeout);
+      await pushCloudFromSaveId(enterpriseId: localId!, uid: playerId, reason: 'sync_keep_local')
+          .timeout(kCloudPushTimeout);
     }
 
     if (online == null || online.snapshot.isEmpty) {
       if (local != null) await keepLocal(null);
-      return;
+      return true;
     }
 
     if (OldGames.isOld(online.snapshot)) {
       if (local != null) {
         await keepLocal(await _archiveOnlineGame(online));
-        return;
+        return true;
       }
       await _storeGame(await _newGameFromOnline(online));
       if (playerId != null && playerId.isNotEmpty) {
         await pushCloudFromSaveId(
             enterpriseId: online.enterpriseId, uid: playerId, reason: 'sync_old_game_replaced');
       }
-      return;
+      return true;
     }
 
-    Future<void> keepOnline() async {
+    Future<bool> keepOnline(CloudWorldDetail online) async {
       final credit = local == null ? null : OldGames.creditIn(local);
       await _oneAtATime(() async {
         await _storeGame(
@@ -1811,42 +1912,83 @@ class GamePersistenceOrchestrator {
           await _deleteSaveByIdViaLocalManager(localId);
         }
       });
+      return true;
     }
 
-    if (local == null) return keepOnline();
+    if (local == null) return keepOnline(online);
 
     final progress = OldGames.compareProgress(online.snapshot, local);
     final onlineCredit = OldGames.creditIn(online.snapshot);
-    if (OldGames.isUntouched(online.snapshot)) return keepLocal(onlineCredit);
-    if (OldGames.isUntouched(local)) return keepOnline();
+    final sameEnterprise = localId == online.enterpriseId;
+    if (OldGames.isUntouched(online.snapshot)) {
+      await keepLocal(onlineCredit, freeSlot: !sameEnterprise);
+      return true;
+    }
+    if (OldGames.isUntouched(local)) return keepOnline(online);
 
-    if (localId == online.enterpriseId) {
-      if (progress == 0) return keepLocal(onlineCredit);
+    final prefs = await SharedPreferences.getInstance();
+    final openChoiceKey = _openChoiceKey(playerId ?? '');
+    if (sameEnterprise && !(prefs.getBool(openChoiceKey) ?? false)) {
+      if (progress == 0) {
+        await keepLocal(onlineCredit);
+        return true;
+      }
       final localAt = DateTime.tryParse('${(local['metadata'] as Map)['lastModified']}');
       final gap = localAt == null ? Duration.zero : online.updatedAtDateTime.difference(localAt);
       final agree = gap.abs() <= const Duration(minutes: 5) || gap.isNegative == progress < 0;
-      if (agree) return progress > 0 ? keepOnline() : keepLocal(onlineCredit);
+      if (agree) {
+        if (progress > 0) return keepOnline(online);
+        await keepLocal(onlineCredit);
+        return true;
+      }
     }
-    if (!askPlayer) return;
+    if (!askPlayer) return false;
 
+    await prefs.setBool(openChoiceKey, true);
     final choice = await _showConflictResolution(
       localSnapshot: GameSnapshot.fromJson(local),
       cloudSnapshot: GameSnapshot.fromJson(online.snapshot),
       enterpriseId: enterpriseId,
     );
-    if (choice == ConflictChoice.keepLocal) {
-      // Libérer l'emplacement : sinon la partie plus avancée y resterait.
-      await port.deleteById(enterpriseId: enterpriseId);
-      await keepLocal(onlineCredit);
-    } else if (choice == ConflictChoice.keepCloud) {
-      await keepOnline();
-    } else {
+    if (choice == null) {
       NotificationManager.instance.showNotification(
         message: 'Choix reporté : les deux parties sont gardées pour l\'instant.',
         level: NotificationLevel.WARNING,
         duration: const Duration(seconds: 3),
       );
-      return;
+      return false;
+    }
+    // La partie en ligne a pu changer pendant que le joueur réfléchissait.
+    final CloudWorldDetail? current;
+    try {
+      _checkStillWanted(comparison);
+      current = await port.pullById(enterpriseId: enterpriseId).timeout(kCloudPushTimeout);
+      _checkStillWanted(comparison);
+      if (current != null &&
+          (current.enterpriseId != online.enterpriseId || OldGames.isOld(current.snapshot))) {
+        return _syncWithOnlineGame(
+          enterpriseId: current.enterpriseId,
+          playerId: playerId,
+          state: state,
+          comparison: comparison,
+        );
+      }
+      if (choice == ConflictChoice.keepLocal) {
+        // Libérer l'emplacement : sinon la partie plus avancée y resterait.
+        await port.deleteById(enterpriseId: enterpriseId).timeout(kCloudPushTimeout);
+      }
+    } catch (_) {
+      NotificationManager.instance.showNotification(
+        message: 'Pas de connexion : les deux parties sont gardées.\nJe te redemanderai.',
+        level: NotificationLevel.WARNING,
+        duration: const Duration(seconds: 5),
+      );
+      rethrow;
+    }
+    if (choice == ConflictChoice.keepLocal) {
+      await keepLocal(onlineCredit);
+    } else {
+      await keepOnline(current ?? online);
     }
     NotificationManager.instance.showNotification(
       message: choice == ConflictChoice.keepLocal
@@ -1855,6 +1997,7 @@ class GamePersistenceOrchestrator {
       level: NotificationLevel.SUCCESS,
       duration: const Duration(seconds: 5),
     );
+    return true;
   }
 
   /// Nouvelle partie d'un joueur dont l'ancienne n'existait plus qu'en ligne.
@@ -2119,6 +2262,7 @@ class GamePersistenceOrchestrator {
         _logger.warn('[RETRY] uid Firebase manquant, skip retry', code: 'retry_no_uid');
         return;
       }
+      if (_agreedAccount != uid) return;
       
       final metas = await _listSavesViaLocalManager();
       int successCount = 0;
@@ -2234,7 +2378,12 @@ class GamePersistenceOrchestrator {
   /// P0-1: Le paramètre [playerId] est DEPRECATED, il contient uid Firebase
   /// Appelée depuis le bootstrap après confirmation que l'utilisateur est connecté et prêt.
   /// [state] : la partie en cours, si le joueur se connecte en jouant.
-  Future<SyncResult> syncAllWorldsFromCloud({String? playerId, GameState? state}) async {
+  /// [comparison] : voir [onPlayerConnected].
+  Future<SyncResult> syncAllWorldsFromCloud({
+    String? playerId,
+    GameState? state,
+    Object? comparison,
+  }) async {
     if (kDebugMode) {
       _logger.info('[SYNC-LOGIN] syncAllWorldsFromCloud() called | playerId=${playerId ?? "null"}', 
         code: 'sync_login_entry');
@@ -2288,7 +2437,7 @@ class GamePersistenceOrchestrator {
       // 1. Récupérer la liste des mondes depuis le cloud
       List<CloudIndexEntry> cloudWorlds = [];
       try {
-        cloudWorlds = await port.listParties();
+        cloudWorlds = await port.listParties().timeout(kCloudPushTimeout);
         _logger.info('[SYNC-LOGIN] Mondes cloud récupérés', code: 'sync_login_cloud_list', ctx: {
           'count': cloudWorlds.length,
         });
@@ -2314,6 +2463,7 @@ class GamePersistenceOrchestrator {
       // 3. Pour chaque monde cloud, appliquer l'arbitrage de fraîcheur
       int syncedCount = 0;
       int errorCount = 0;
+      bool undecided = false;
       final List<String> failedEnterpriseIds = [];
 
       for (final cloudEntry in cloudWorlds) {
@@ -2326,11 +2476,16 @@ class GamePersistenceOrchestrator {
             'hasLocal': localWorldIds.contains(enterpriseId),
           });
 
-          await _syncWithOnlineGame(
+          final agreed = await _syncWithOnlineGame(
             enterpriseId: enterpriseId,
             playerId: ensuredUid,
             state: state,
+            comparison: comparison,
           );
+          if (!agreed) {
+            undecided = true;
+            continue;
+          }
 
           syncedCount++;
           _logger.info('[SYNC-LOGIN] Monde synchronisé', code: 'sync_login_world_ok', ctx: {
@@ -2356,7 +2511,9 @@ class GamePersistenceOrchestrator {
           'count': orphanLocalIds.length,
         });
 
-        for (final orphanId in orphanLocalIds) {
+        // Un seul emplacement en ligne : la partie la plus récente, celle qui s'ouvre.
+        for (final orphanId in orphanLocalIds.take(1)) {
+          _checkStillWanted(comparison);
           try {
             _logger.info('[SYNC-LOGIN] Push monde orphelin vers cloud', code: 'sync_login_orphan_push', ctx: {
               'enterpriseId': orphanId,
@@ -2366,7 +2523,7 @@ class GamePersistenceOrchestrator {
               enterpriseId: orphanId,
               uid: ensuredUid,
               reason: 'sync_login_orphan',
-            );
+            ).timeout(kCloudPushTimeout);
 
             syncedCount++;
           } catch (e) {
@@ -2380,6 +2537,13 @@ class GamePersistenceOrchestrator {
       }
 
       // 5. Finaliser
+      if (errorCount == 0 && !undecided) {
+        _checkStillWanted(comparison);
+        _agreedAccount = ensuredUid;
+        try {
+          await (await SharedPreferences.getInstance()).remove(_openChoiceKey(ensuredUid));
+        } catch (_) {}
+      }
       final totalWorlds = cloudWorlds.length + orphanLocalIds.length;
       syncState.value = errorCount > 0 ? SyncState.error : SyncState.ready;
 

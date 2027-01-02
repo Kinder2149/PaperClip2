@@ -96,6 +96,10 @@ class FauxServiceEnLigne implements CloudPersistencePort {
   bool enPanne = false;
   int envois = 0;
 
+  /// Entreprise écrite à chaque envoi accepté, dans l'ordre.
+  final List<String> recues = [];
+  String? get entreprise => emplacement == null ? null : _id;
+
   /// Temps de réponse du service : zéro, quelques secondes, ou jamais.
   Duration? delai;
 
@@ -130,6 +134,7 @@ class FauxServiceEnLigne implements CloudPersistencePort {
 
     emplacement = _fusionner(emplacement, _commeJavaScript(jsonDecode(jsonEncode(snapshot))) as Map);
     _id = id;
+    recues.add(id);
     modifie = DateTime.now().toUtc();
     envois++;
   }

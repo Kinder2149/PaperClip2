@@ -190,6 +190,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       // Sinon l'entreprise en ligne, plus avancée, reviendrait à la prochaine ouverture.
       await GamePersistenceOrchestrator.instance.deleteCloudById(
         partieId: current.id,
+        evenIfOther: false,
       );
       return true;
     } catch (_) {
