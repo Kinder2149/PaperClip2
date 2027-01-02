@@ -4,22 +4,10 @@
 2026-10-28_clipfactory-logo.png | logo de ClipFactory Empire (trombone jaune et orange), carré 512 px, tiré du logo du portfolio | 28/10/2026
 2026-10-28_script-reel-2-clipfactory-v2.txt | script V2 du Reel 2 (cinq phrases, fin avec logo), textes validés par Kinder le 28/10/2026 | 28/10/2026
 2027-01-01_maquette-conversation.png | maquette du plan « Conversation et progression » (six écrans), validée par Kinder | 01/01/2027
-2027-01-01_v31-etape1-production-360.png | étape 1 de la 3.1.0, Production sur petit écran : prix du métal et sa raison, quantité choisie, « Il manque », « Produire » visible | 01/01/2027
-2027-01-01_v31-etape1-production-412.png | étape 1 de la 3.1.0, même situation sur grand écran | 01/01/2027
-2027-01-01_v31-etape1-marche-412.png | étape 1 de la 3.1.0, Marché avec prix trop haut : fabriqués, vendus, stock, gains et conseil | 01/01/2027
-2027-01-01_v31-etape1-production-grand-texte.png | étape 1 de la 3.1.0, petit écran et texte agrandi : le bouton d'achat du métal est à moitié caché, il faut faire défiler | 01/01/2027
-2027-01-01_v31-etape2-production.png | étape 2 de la 3.1.0, les deux derniers messages en haut de Production, grand écran | 01/01/2027
-2027-01-01_v31-etape2-conversation.png | étape 2 de la 3.1.0, historique complet : Camille à gauche en blanc, l'IA à droite en violet | 01/01/2027
-2027-01-01_v31-etape2-petit-texte-grand.png | étape 2 de la 3.1.0, petit écran et texte agrandi : un seul message, « Produire » entier, le bouton d'achat du métal passe sous le bord | 01/01/2027
-2027-01-01_v31-etape2-silence.png | étape 2 de la 3.1.0, sous 18 % de métal : seules des réponses automatiques de Camille | 01/01/2027
-2027-01-01_v31-etape3-niveau3-petit.png | étape 3 de la 3.1.0, écran du niveau 3 sur petit écran : automates, prime de 45 €, augmentations, message à Camille | 01/01/2027
-2027-01-01_v31-etape3-niveau7.png | étape 3 de la 3.1.0, écran du niveau 7 sur grand écran, avec les points reçus | 01/01/2027
-2027-01-01_v31-etape3-nuit.png | étape 3 de la 3.1.0, une nuit d'absence simulée : un seul écran, « Niveaux 7 à 28 », primes additionnées | 01/01/2027
-2027-01-01_v31-etape3-petit-texte-grand.png | étape 3 de la 3.1.0, petit écran et texte doublé, niveaux 2 à 12 : le contenu défile, « Continuer » reste en bas | 01/01/2027
-2027-01-01_v31-etape3-conversation.png | étape 3 de la 3.1.0, les messages de niveau retrouvés dans la conversation | 01/01/2027
-2027-01-01_v31-etape5-production.png | étape 5 de la 3.1.0, pénurie de métal en cours : message de Camille et carte Métal avec le temps restant | 01/01/2027
-2027-01-01_v31-etape5-conversation.png | étape 5 de la 3.1.0, métal en promotion en cours dans l'historique de la conversation | 01/01/2027
-2027-01-01_v31-etape6-marche-bonus.png | étape 6 de la 3.1.0, bonus actifs des ventes tout acquis, commande d'une école en cours | 01/01/2027
-2027-01-01_v31-etape6-marche-ferme.png | étape 6 de la 3.1.0, petit écran et texte agrandi, carte fermée : demande et événement lisibles | 01/01/2027
-2027-01-01_v31-etape7-production.png | étape 7 de la 3.1.0, contrôle : petit écran et texte agrandi, achat de métal à portée, « Il manque » lisible, flèche de suite | 01/01/2027
-2027-01-01_v31-etape7-niveau.png | étape 7 de la 3.1.0, contrôle : écran de niveau sur petit écran, texte agrandi, rien de coupé | 01/01/2027
+2027-01-02_v31-final-production.png | 3.1.0, vérification finale : Production niveau 9, commande d'une école en cours et bonus actifs | 02/01/2027
+2027-01-02_v31-final-marche.png | 3.1.0, vérification finale : Marché niveau 9 : taux, conseil et prix de vente | 02/01/2027
+2027-01-02_v31-final-marche-bonus.png | 3.1.0, vérification finale : Marché, carte des bonus actifs sur les ventes dépliée | 02/01/2027
+2027-01-02_v31-final-conversation.png | 3.1.0, vérification finale : conversation avec Camille, avec événements et messages de niveau | 02/01/2027
+2027-01-02_v31-final-niveau.png | 3.1.0, vérification finale : écran du niveau 12 : ouverture du Labo, prime, augmentations, message | 02/01/2027
+2027-01-02_v31-final-ameliorations.png | 3.1.0, vérification finale : Améliorations, menu Production ouvert | 02/01/2027
+2027-01-02_v31-final-labo.png | 3.1.0, vérification finale : Labo ouvert au niveau 12 : points, quantum et agents | 02/01/2027
