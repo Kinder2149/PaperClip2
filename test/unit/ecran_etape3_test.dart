@@ -8,7 +8,7 @@ import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/models/agent.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/models/progression_system.dart';
-import 'package:paperclip2/screens/panels/agents_panel.dart';
+import 'package:paperclip2/screens/panels/lab_panel.dart';
 import 'package:paperclip2/screens/panels/research_panel.dart';
 import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/services/persistence/game_snapshot.dart';
@@ -27,7 +27,7 @@ Future<GameState> partieAvancee({int niveau = 7}) async {
 }
 
 Future<void> allerA(WidgetTester tester, String onglet) async {
-  await tester.tap(find.text(onglet));
+  await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(onglet)));
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 200));
   }
@@ -39,6 +39,11 @@ Future<void> laisserPasserAnnonces(WidgetTester tester) async {
     await tester.pump(const Duration(seconds: 1));
   }
 }
+
+/// Familles des cartes affichées, sans leur numéro.
+Iterable<String> titres(WidgetTester tester) => tester
+    .widgetList<GameCard>(find.byType(GameCard, skipOffstage: false))
+    .map((c) => c.title.replaceFirst(RegExp(r' I+$'), ''));
 
 String valeur(WidgetTester tester, String libelle) =>
     tester.widget<ValueCard>(find.widgetWithText(ValueCard, libelle)).value;
@@ -101,21 +106,15 @@ void main() {
         findsOneWidget,
       );
       expect(etat.marketManager.lastTickSalesPerSecond, greaterThan(0));
-      expect(
-        valeur(tester, 'Ventes'),
-        '${GameFormat.upToOneDecimal(etat.marketManager.lastTickSalesPerSecond)} / s',
-      );
-      expect(
-        valeur(tester, 'Gains'),
-        '${GameFormat.money(etat.marketManager.lastTickSalesPerSecond * etat.playerManager.sellPrice)} / s',
-      );
+      expect(valeur(tester, 'Vendus'), '${GameFormat.upToOneDecimal(etat.rates.sold)} / s');
+      expect(valeur(tester, 'Gains'), '${GameFormat.money(etat.rates.earned)} / s');
       expect(find.text('Vente automatique'), findsOneWidget);
 
       // Ordre de la maquette, de haut en bas.
       final hauteurs = [
         'Métal restant sur Terre',
+        'Vendus',
         'Ton prix de vente',
-        'Ventes',
         'Vente automatique',
       ].map((t) => tester.getTopLeft(find.text(t)).dy).toList();
       expect(hauteurs, orderedEquals([...hauteurs]..sort()));
@@ -155,7 +154,7 @@ void main() {
       await tester.tap(find.byType(Switch));
       await tester.pump();
       expect(etat.autoSellEnabled, isFalse);
-      expect(valeur(tester, 'Ventes'), '0 / s');
+      expect(valeur(tester, 'Vendus'), '0 / s');
       expect(valeur(tester, 'Gains'), '${GameFormat.money(0)} / s');
       expect(find.text('Coupée : rien ne se vend'), findsOneWidget);
       await jeu.fermer(tester);
@@ -164,29 +163,40 @@ void main() {
 
   group('Critère 2 : l\'onglet Améliorations', () {
     testWidgets('regroupe recherches, Réputation et agents, avec leurs monnaies', (tester) async {
-      final jeu = await ouvrirEcranPrincipal(tester, partie: await partieAvancee());
+      final jeu = await ouvrirEcranPrincipal(tester, partie: await partieAvancee(niveau: 12));
       await allerA(tester, 'Améliorations');
       expect(find.byType(ResearchPanel), findsOneWidget);
-      final gagnes = GameConstants.LEVEL_REWARDS[GameConstants.UPGRADES_UNLOCK_LEVEL]!;
+      expect(find.text('Points d\'innovation'), findsNothing);
+      await ouvrirMenu(tester, 'Marché');
+      expect(contenuCarte(tester, 'Réputation').color, insideMenu(PaperclipColors.cardMoney));
+
+      final vues = <String>{...titres(tester)};
+      await ouvrirMenu(tester, 'Production');
+      vues.addAll(titres(tester));
+      await ouvrirMenu(tester, 'Métal');
+      vues.addAll(titres(tester));
+
+      await allerA(tester, 'Labo');
+      final gagnes = GameConstants.LEVEL_REWARDS[GameConstants.LAB_UNLOCK_LEVEL]!;
       expect(valeur(tester, 'Points d\'innovation'), '${gagnes.innovation}');
       expect(valeur(tester, 'Quantum'), '${gagnes.quantum}');
-      expect(find.textContaining('se gagnent en recommençant une partie'), findsOneWidget);
-      expect(contenuCarte(tester, 'Réputation').color, PaperclipColors.cardMoney);
+      expect(find.textContaining('Gagnés à certains niveaux'), findsOneWidget);
+      expect(find.text('0 au travail sur 2 places'), findsOneWidget);
+      for (final agent in jeu.etat.agents.allAgents) {
+        expect(carte(agent.name, ecran: LabPanel), findsOneWidget);
+      }
+      vues.addAll(titres(tester));
+      await ouvrirMenu(tester, 'Former et agrandir l\'équipe');
+      vues.addAll(titres(tester));
+      await ouvrirMenu(tester, 'Recherches permanentes');
+      vues.addAll(titres(tester));
 
       // Chaque recherche du jeu a sa carte : une par famille de niveaux.
       final familles = jeu.etat.research.allNodes
           .where((n) => n.id != 'root')
           .map((n) => n.name.replaceFirst(RegExp(r' I+$'), ''))
           .toSet();
-      expect(find.byType(GameCard, skipOffstage: false), findsNWidgets(familles.length));
-
-      await allerA(tester, 'Agents');
-      expect(find.byType(AgentsPanel), findsOneWidget);
-      expect(valeur(tester, 'Agents au travail'), '0 / 2');
-      expect(find.textContaining('Le quantum se gagne'), findsOneWidget);
-      for (final agent in jeu.etat.agents.allAgents) {
-        expect(contenuCarte(tester, agent.name, ecran: AgentsPanel).note, 'À débloquer dans Recherche');
-      }
+      expect(vues, familles);
       await jeu.fermer(tester);
     });
 
@@ -267,7 +277,7 @@ void main() {
   group('Critère 3 : rien ne renvoie à un écran absent', () {
     testWidgets('dans les trois onglets, au départ et en partie avancée', (tester) async {
       final jeu = await ouvrirEcranPrincipal(tester, partie: await partieAvancee(niveau: 12));
-      for (final onglet in ['Production', 'Marché', 'Améliorations', 'Agents']) {
+      for (final onglet in ['Production', 'Marché', 'Améliorations', 'Labo']) {
         await allerA(tester, onglet);
         for (final texte in textesAffiches(tester)) {
           expect(texte, isNot(matches(interdits)));
@@ -295,13 +305,16 @@ void main() {
       await allerA(tester, 'Améliorations');
       await laisserPasserAnnonces(tester);
       await rafraichir(tester, etat);
-      expect(achetable(tester, 'Réputation'), isTrue);
+      await ouvrirMenu(tester, 'Production');
       expect(achetable(tester, 'Automates rapides I'), isTrue);
 
+      await ouvrirMenu(tester, 'Marché');
+      expect(achetable(tester, 'Réputation'), isTrue);
       await toucher(tester, achat('Réputation'));
       expect(contenuCarte(tester, 'Réputation').trailing, 'Acquis');
       expect(achat('Réputation'), findsNothing);
       expect(find.text(GameFormat.money(499), skipOffstage: false), findsOneWidget);
+      await ouvrirMenu(tester, 'Production');
       expect(achetable(tester, 'Automates rapides I'), isFalse);
       expect(contenuCarte(tester, 'Automates rapides I').note, 'Il manque ${GameFormat.money(1)}');
 
@@ -322,6 +335,7 @@ void main() {
       jeu.session.stopSession();
       await allerA(tester, 'Améliorations');
       await laisserPasserAnnonces(tester);
+      await ouvrirMenu(tester, 'Production');
       expect(contenuCarte(tester, 'Production de masse').note,
           'Choix définitif : ferme « Production précise »');
       await toucher(tester, achat('Production de masse'));
@@ -346,18 +360,17 @@ void main() {
       etat.rareResources.addQuantum(6);
       final jeu = await ouvrirEcranPrincipal(tester, partie: etat);
       jeu.session.stopSession();
-      await allerA(tester, 'Améliorations');
-      await allerA(tester, 'Agents');
+      await allerA(tester, 'Labo');
       await laisserPasserAnnonces(tester);
 
-      await toucher(tester, achat('Agent de production', ecran: AgentsPanel));
-      expect(contenuCarte(tester, 'Agent de production', ecran: AgentsPanel).note, 'Au travail, encore 8 h 00');
+      await toucher(tester, achat('Agent de production', ecran: LabPanel));
+      expect(contenuCarte(tester, 'Agent de production', ecran: LabPanel).note, 'Au travail, encore 8 h 00');
       expect(valeur(tester, 'Quantum'), '1');
-      expect(valeur(tester, 'Agents au travail'), '1 / 2');
+      expect(find.text('1 au travail sur 2 places'), findsOneWidget);
 
       await toucher(tester, find.text('Arrêter, sans remboursement'));
-      expect(valeur(tester, 'Agents au travail'), '0 / 2');
-      expect(contenuCarte(tester, 'Agent de production', ecran: AgentsPanel).note, 'Il manque 4 quantum');
+      expect(find.text('0 au travail sur 2 places'), findsOneWidget);
+      expect(contenuCarte(tester, 'Agent de production', ecran: LabPanel).note, 'Il manque 4 quantum');
       await jeu.fermer(tester);
     });
   });
@@ -371,7 +384,7 @@ void main() {
         etat.playerManager.updateMoney(123456789.12);
         etat.rareResources.addQuantum(1234);
         final jeu = await ouvrirEcranPrincipal(tester, partie: etat, taille: const Size(360, 640));
-        for (final onglet in ['Marché', 'Améliorations', 'Agents']) {
+        for (final onglet in ['Marché', 'Améliorations', 'Labo']) {
           await allerA(tester, onglet);
           expect(tester.takeException(), isNull, reason: onglet);
         }

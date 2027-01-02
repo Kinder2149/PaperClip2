@@ -17,13 +17,15 @@ import '../widgets/dialogs/offline_progress_dialog.dart';
 import '../widgets/dialogs/old_game_dialog.dart';
 import '../services/game_runtime_coordinator.dart';
 import '../theme/game_tone.dart';
+import '../widgets/design_system/game_cards.dart';
 import '../widgets/story/story_card.dart';
 import 'ending_screen.dart';
+import 'level_up_screen.dart';
 
 import 'panels/production_panel.dart';
 import 'panels/market_panel.dart';
 import 'panels/research_panel.dart';
-import 'panels/agents_panel.dart';
+import 'panels/lab_panel.dart';
 import 'panels/progression_panel.dart';
 import 'panels/statistics_panel.dart';
 
@@ -70,8 +72,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _backgroundMusicService ??= context.read<BackgroundMusicService>();
   }
 
-  /// Accueille le joueur, un message après l'autre : la mise à jour, puis
-  /// « Bon retour ». Ceux de l'IA attendent que tout soit fermé.
+  /// Montre au joueur, l'un après l'autre : la mise à jour, « Bon retour », puis
+  /// ses nouveaux niveaux. La conversation attend que tout soit fermé.
   void _welcomeWhenDue() {
     if (_welcoming) return;
     _welcoming = true;
@@ -85,6 +87,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           if (!await OldGameDialog.open(context)) break;
         } else if (_absences.isNotEmpty) {
           await OfflineProgressDialog.show(context, _absences.removeAt(0));
+        } else if (game.levelUps != null) {
+          await LevelUpScreen.open(context);
         } else {
           break;
         }
@@ -153,6 +157,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       _announceLock('Le Marché s\'ouvre au niveau ${GameConstants.MARKET_UNLOCK_LEVEL}.');
     } else if (index == 2 && !locks.upgrades) {
       _announceLock('Les Améliorations s\'ouvrent au niveau ${GameConstants.UPGRADES_UNLOCK_LEVEL}.');
+    } else if (index == 3 && !locks.lab) {
+      _announceLock('Le Labo s\'ouvre au niveau ${GameConstants.LAB_UNLOCK_LEVEL}.');
     } else {
       setState(() => _selectedIndex = index);
     }
@@ -173,9 +179,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget _buildTab(int index) {
     switch (index) {
       case 1:
-        return const MarketPanel();
+        return const ScrollHint(child: MarketPanel());
       case 2:
-        return const _UpgradesTab();
+        return const ScrollHint(child: ResearchPanel());
+      case 3:
+        return const ScrollHint(child: LabPanel());
       default:
         return const ProductionPanel();
     }
@@ -185,17 +193,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     // Pas de Consumer<GameState> ici : chaque zone s'abonne à ce qu'elle affiche.
     final locks = context.select<GameState, _Locks>(
-      (g) => (market: g.isMarketUnlocked, upgrades: g.isUpgradesUnlocked),
+      (g) => (market: g.isMarketUnlocked, upgrades: g.isUpgradesUnlocked, lab: g.isLabUnlocked),
     );
-    final open = [true, locks.market, locks.upgrades];
+    final open = [true, locks.market, locks.upgrades, locks.lab];
     // Onglet refermé par un recommencement : on reste sur Production ensuite.
     if (!open[_selectedIndex]) _selectedIndex = 0;
     final index = _selectedIndex;
     final mood = context.select<GameState, int>((g) => g.storyMood);
     final endingDue = context.select<GameState, bool>((g) => g.isEndingDue);
     final oldGameDue = context.select<GameState, bool>((g) => g.oldGameToAnnounce != null);
+    final levelsDue = context.select<GameState, bool>((g) => g.levelUps != null);
     if (ModalRoute.isCurrentOf(context) ?? true) {
-      if (oldGameDue || _absences.isNotEmpty) {
+      if (oldGameDue || levelsDue || _absences.isNotEmpty) {
         _welcomeWhenDue();
       } else if (endingDue && !_welcoming) {
         _openEndingWhenDue();
@@ -219,26 +228,30 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   child: Stack(
                     children: [
                       _buildTab(index),
-                      // Sous les sous-onglets des Améliorations.
-                      _Announcements(_messages, top: index == 2 ? 58 : 10),
+                      _Announcements(_messages),
                     ],
                   ),
                 ),
               ],
             ),
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: index,
-              onDestinationSelected: (i) => _openTab(i, locks),
-              destinations: [
-                const NavigationDestination(
-                  icon: Icon(Icons.factory),
-                  label: 'Production',
-                ),
-                _destination(Icons.shopping_cart, 'Marché', locks.market,
-                    GameConstants.MARKET_UNLOCK_LEVEL),
-                _destination(Icons.upgrade, 'Améliorations', locks.upgrades,
-                    GameConstants.UPGRADES_UNLOCK_LEVEL),
-              ],
+            // Quatre onglets : « Améliorations » doit tenir sur une ligne.
+            bottomNavigationBar: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: (MediaQuery.sizeOf(context).width / 360).clamp(1.0, 1.3),
+              child: NavigationBar(
+                selectedIndex: index,
+                onDestinationSelected: (i) => _openTab(i, locks),
+                destinations: [
+                  const NavigationDestination(
+                    icon: Icon(Icons.factory),
+                    label: 'Production',
+                  ),
+                  _destination(Icons.shopping_cart, 'Marché', locks.market,
+                      GameConstants.MARKET_UNLOCK_LEVEL),
+                  _destination(Icons.upgrade, 'Améliorations', locks.upgrades,
+                      GameConstants.UPGRADES_UNLOCK_LEVEL),
+                  _destination(Icons.science, 'Labo', locks.lab, GameConstants.LAB_UNLOCK_LEVEL),
+                ],
+              ),
             ),
           );
         }),
@@ -255,14 +268,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 }
 
-typedef _Locks = ({bool market, bool upgrades});
+typedef _Locks = ({bool market, bool upgrades, bool lab});
 
 /// Annonces du jeu, une seule à la fois : les événements, puis les messages.
 class _Announcements extends StatelessWidget {
   final ValueNotifier<List<GameNotification>> messages;
-  final double top;
+  static const double _top = 10;
 
-  const _Announcements(this.messages, {required this.top});
+  const _Announcements(this.messages);
 
   @override
   Widget build(BuildContext context) {
@@ -282,7 +295,7 @@ class _Announcements extends StatelessWidget {
                 AnimatedNotificationOverlay(
                   key: ValueKey(event.id),
                   event: event,
-                  top: top,
+                  top: _top,
                   onDismiss: () {
                     if (events.value == event) events.value = null;
                   },
@@ -291,7 +304,7 @@ class _Announcements extends StatelessWidget {
                 AnimatedNotificationOverlay(
                   key: ObjectKey(message),
                   event: _asEvent(message!),
-                  top: top,
+                  top: _top,
                   duration: message.duration,
                   onDismiss: () =>
                       messages.value = messages.value.where((m) => m != message).toList(),
@@ -318,24 +331,6 @@ class _Announcements extends StatelessWidget {
       icon: icon,
       priority: priority,
       type: EventType.INFO,
-    );
-  }
-}
-
-/// Recherches et agents.
-class _UpgradesTab extends StatelessWidget {
-  const _UpgradesTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return const DefaultTabController(
-      length: 2,
-      child: Column(
-        children: [
-          TabBar(tabs: [Tab(text: 'Recherche'), Tab(text: 'Agents')]),
-          Expanded(child: TabBarView(children: [ResearchPanel(), AgentsPanel()])),
-        ],
-      ),
     );
   }
 }

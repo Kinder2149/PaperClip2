@@ -3,3 +3,11 @@
 2026-10-28_script-reel-2-clipfactory.txt | script du Reel 2 (angle La machine), validé par Kinder | 28/10/2026
 2026-10-28_clipfactory-logo.png | logo de ClipFactory Empire (trombone jaune et orange), carré 512 px, tiré du logo du portfolio | 28/10/2026
 2026-10-28_script-reel-2-clipfactory-v2.txt | script V2 du Reel 2 (cinq phrases, fin avec logo), textes validés par Kinder le 28/10/2026 | 28/10/2026
+2027-01-01_maquette-conversation.png | maquette du plan « Conversation et progression » (six écrans), validée par Kinder | 01/01/2027
+2027-01-02_v31-final-production.png | 3.1.0, vérification finale : Production niveau 9, commande d'une école en cours et bonus actifs | 02/01/2027
+2027-01-02_v31-final-marche.png | 3.1.0, vérification finale : Marché niveau 9 : taux, conseil et prix de vente | 02/01/2027
+2027-01-02_v31-final-marche-bonus.png | 3.1.0, vérification finale : Marché, carte des bonus actifs sur les ventes dépliée | 02/01/2027
+2027-01-02_v31-final-conversation.png | 3.1.0, vérification finale : conversation avec Camille, avec événements et messages de niveau | 02/01/2027
+2027-01-02_v31-final-niveau.png | 3.1.0, vérification finale : écran du niveau 12 : ouverture du Labo, prime, augmentations, message | 02/01/2027
+2027-01-02_v31-final-ameliorations.png | 3.1.0, vérification finale : Améliorations, menu Production ouvert | 02/01/2027
+2027-01-02_v31-final-labo.png | 3.1.0, vérification finale : Labo ouvert au niveau 12 : points, quantum et agents | 02/01/2027

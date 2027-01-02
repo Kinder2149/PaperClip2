@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'dart:math';
 import 'package:paperclip2/constants/game_config.dart';
+import 'package:paperclip2/constants/story_texts.dart' show EventTarget;
 import '../models/statistics_manager.dart';
 import 'research_manager.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
@@ -84,6 +85,9 @@ class MarketManager extends ChangeNotifier {
   dynamic _levelSystem;
 
   final Random _random;
+
+  /// Ce que l'événement en cours multiplie.
+  double Function(EventTarget) eventFactor = (_) => 1.0;
 
   // --- Variables marché mondial ---
   double _worldDemand = GameConstants.WORLD_BASE_DEMAND;
@@ -214,36 +218,44 @@ class MarketManager extends ChangeNotifier {
     _totalGameTime += elapsedSeconds;
 
     // Équation A — Demande Mondiale
-    final ecoSine = sin(2 * pi * _totalGameTime / GameConstants.WORLD_DEMAND_CYCLE_SECONDS);
-    _worldDemand = GameConstants.WORLD_BASE_DEMAND *
-        (GameConstants.WORLD_DEMAND_MIN_FACTOR +
-            (1.0 - GameConstants.WORLD_DEMAND_MIN_FACTOR) * (ecoSine + 1) / 2);
-    // → varie entre WORLD_BASE_DEMAND × 0.7 et WORLD_BASE_DEMAND × 1.0
+    _worldDemand = _worldDemandAt(_totalGameTime);
 
     // Équation B — Prix Concurrent (calculé UNE FOIS par tick, bruit fixé)
-    // Réduction volatilité : recherche + upgrade marketResearch (combinaison multiplicative)
-    final researchVolatilityReduction = _researchManager?.getResearchBonus('volatilityReduction') ?? 0.0;
-    final combinedVolatilityReduction = researchVolatilityReduction;
-    final effectiveAmplitude =
-        GameConstants.COMPETITOR_PRICE_AMPLITUDE * (1.0 - combinedVolatilityReduction);
-    final effectiveNoise =
-        GameConstants.COMPETITOR_PRICE_NOISE * (1.0 - combinedVolatilityReduction);
-    _tickNoise = (_random.nextDouble() * 2 - 1) * effectiveNoise;
-    final priceSine = sin(2 * pi * _totalGameTime / GameConstants.COMPETITOR_PRICE_CYCLE_SECONDS);
-    _competitorPrice = (GameConstants.COMPETITOR_BASE_PRICE *
-            (1.0 + effectiveAmplitude * priceSine) +
-        _tickNoise)
-        .clamp(0.12, 0.50);
+    _tickNoise = (_random.nextDouble() * 2 - 1) *
+        GameConstants.COMPETITOR_PRICE_NOISE *
+        (1.0 - _volatilityReduction);
+    _competitorPrice = _competitorPriceAt(_totalGameTime, _tickNoise);
 
     // Équation C — Part de Marché Joueur
     _playerMarketShare = _marketShareForPrice(playerSellPrice);
   }
 
+  /// Varie entre 70 % et 100 % de la demande de base.
+  double _worldDemandAt(double time) {
+    final ecoSine = sin(2 * pi * time / GameConstants.WORLD_DEMAND_CYCLE_SECONDS);
+    return GameConstants.WORLD_BASE_DEMAND *
+        (GameConstants.WORLD_DEMAND_MIN_FACTOR +
+            (1.0 - GameConstants.WORLD_DEMAND_MIN_FACTOR) * (ecoSine + 1) / 2);
+  }
+
+  double get _volatilityReduction =>
+      _researchManager?.getResearchBonus('volatilityReduction') ?? 0.0;
+
+  double _competitorPriceAt(double time, [double noise = 0.0]) {
+    final amplitude =
+        GameConstants.COMPETITOR_PRICE_AMPLITUDE * (1.0 - _volatilityReduction);
+    final priceSine = sin(2 * pi * time / GameConstants.COMPETITOR_PRICE_CYCLE_SECONDS);
+    return (GameConstants.COMPETITOR_BASE_PRICE * (1.0 + amplitude * priceSine) + noise)
+            .clamp(0.12, 0.50) *
+        eventFactor(EventTarget.competitorPrice);
+  }
+
   /// Part de marché obtenue à ce prix face au prix concurrent courant.
-  double _marketShareForPrice(double price) {
-    if (_competitorPrice <= 0) return _playerMarketShare;
+  double _marketShareForPrice(double price, [double? competitor]) {
+    final rival = competitor ?? _competitorPrice;
+    if (rival <= 0) return _playerMarketShare;
     final playerPrice = price.clamp(GameConstants.MIN_PRICE, GameConstants.MAX_PRICE);
-    final delta = (_competitorPrice - playerPrice) / _competitorPrice;
+    final delta = (rival - playerPrice) / rival;
     if (delta >= 0) {
       // Joueur moins cher ou au même prix → attractif
       return (GameConstants.MARKET_SHARE_NEUTRAL + 0.50 * delta)
@@ -263,23 +275,43 @@ class MarketManager extends ChangeNotifier {
   /// Retourne la demande par seconde pour un prix donné.
   /// Utilisé par processSales et par l'agent MarketAnalyst.
   double calculateDemand(double playerPrice, int marketingLevel) {
+    final share = _saturatedShare(playerPrice, _competitorPrice, _saturationRelief);
+    return _worldDemand * share * _demandMultiplier(marketingLevel);
+  }
+
+  double get _saturationRelief =>
+      _researchManager?.getResearchBonus('marketSaturation') ?? 0.0;
+
+  /// Tout ce qui multiplie la demande sans dépendre du prix.
+  double _demandMultiplier(int marketingLevel) {
     // Bonus marketing (recherche)
     final extraMarketing = _researchManager?.getResearchBonus('marketDemand') ?? 0.0;
     final marketingMultiplier = (1.0 + marketingLevel * GameConstants.MARKETING_BOOST_PER_LEVEL) *
         (1.0 + extraMarketing) *
-        (1.0 + (_researchManager?.getResearchBonus('heritageDemand') ?? 0.0));
+        (1.0 + (_researchManager?.getResearchBonus('heritageDemand') ?? 0.0)) *
+        (_researchManager?.versionMultiplier ?? 1.0);
 
     // Bonus réputation : dynamique + recherche
     final reputationExtra = _researchManager?.getResearchBonus('reputationBonus') ?? 0.0;
     final reputationFactor = reputation.clamp(0.5, 1.5) * (1.0 + reputationExtra);
 
+    // Plus le niveau monte, plus le monde veut de trombones
+    final levelSalesMultiplier = _levelSystem?.salesMultiplier ?? 1.0;
+
+    return marketingMultiplier *
+        reputationFactor *
+        levelSalesMultiplier *
+        eventFactor(EventTarget.demand);
+  }
+
+  /// Part de marché à ce prix, pénalité de saturation comprise ([relief] : la
+  /// part de la pénalité que la recherche enlève).
+  double _saturatedShare(double playerPrice, double competitor, double relief) {
     // Pénalité de saturation du marché (atténuée par recherche)
-    final saturationBonus = _researchManager?.getResearchBonus('marketSaturation') ?? 0.0;
-    final effectivePenalty =
-        GameConstants.MARKET_SATURATION_MAX_PENALTY * (1.0 - saturationBonus);
+    final effectivePenalty = GameConstants.MARKET_SATURATION_MAX_PENALTY * (1.0 - relief);
     final saturationSlope = effectivePenalty /
         (GameConstants.MARKET_SHARE_MAX - GameConstants.MARKET_SATURATION_THRESHOLD);
-    var marketShare = _marketShareForPrice(playerPrice);
+    var marketShare = _marketShareForPrice(playerPrice, competitor);
     if (saturationSlope > 0) {
       // Au-delà de cette part, la saturation ferait reculer les ventes quand le
       // prix baisse : la demande plafonne au lieu de diminuer.
@@ -289,12 +321,45 @@ class MarketManager extends ChangeNotifier {
     }
     final saturationFactor = 1.0 -
         max(0.0, marketShare - GameConstants.MARKET_SATURATION_THRESHOLD) * saturationSlope;
-
-    // Plus le niveau monte, plus le monde veut de trombones
-    final levelSalesMultiplier = _levelSystem?.salesMultiplier ?? 1.0;
-
-    return _worldDemand * marketShare * marketingMultiplier * reputationFactor * saturationFactor * levelSalesMultiplier;
+    return marketShare * saturationFactor;
   }
+
+  /// La demande attendue, découpée pour les « bonus actifs » : ce que le monde
+  /// achèterait à ce prix sans rien, puis ce que font la recherche sur la
+  /// saturation et un concurrent bousculé par un événement. Les autres
+  /// multiplicateurs sont ceux de [calculateDemand].
+  ({double base, double saturation, double competitor}) expectedDemandParts(double playerPrice) {
+    final usual = eventFactor(EventTarget.competitorPrice);
+    final plain = _expectedShare(playerPrice, 0, rivalScale: 1 / usual);
+    final relieved = _expectedShare(playerPrice, _saturationRelief, rivalScale: 1 / usual);
+    return (
+      base: _worldDemandAt(_nextMinute) * plain,
+      saturation: relieved / plain,
+      competitor: _expectedShare(playerPrice, _saturationRelief) / relieved,
+    );
+  }
+
+  double get _nextMinute => _totalGameTime + 30;
+
+  /// Part de marché moyenne attendue face à un concurrent dont le prix tremble :
+  /// trop cher, le joueur vend surtout pendant ses hausses.
+  double _expectedShare(double playerPrice, double relief, {double rivalScale = 1}) {
+    const steps = [-0.8, -0.4, 0.0, 0.4, 0.8];
+    final noise = GameConstants.COMPETITOR_PRICE_NOISE * (1.0 - _volatilityReduction);
+    var sum = 0.0;
+    for (final step in steps) {
+      final rival = _competitorPriceAt(_nextMinute, step * noise) * rivalScale;
+      sum += _saturatedShare(playerPrice, rival, relief);
+    }
+    return sum / steps.length;
+  }
+
+  /// Demande moyenne par seconde attendue à ce prix pendant la minute qui
+  /// vient : sans les à-coups d'un tour à l'autre, cycles pris en son milieu.
+  double expectedDemandPerSecond(double playerPrice) =>
+      _worldDemandAt(_nextMinute) *
+      _expectedShare(playerPrice, _saturationRelief) *
+      _demandMultiplier(0);
 
   // ---------------------------------------------------------------------------
   // Traitement des ventes

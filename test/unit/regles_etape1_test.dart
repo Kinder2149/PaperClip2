@@ -31,6 +31,7 @@ import 'package:paperclip2/services/ui/game_ui_event_adapter.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'ecran_principal.dart' show DernierMessage;
 
 /// La police factice des tests est bien plus large que celle d'Android et fait
 /// déborder l'écran principal : on charge la vraie, fournie avec Flutter.
@@ -110,14 +111,6 @@ GlobalKey<ScaffoldMessengerState> brancherAnnonces(GameState etat) {
   return messages;
 }
 
-/// Les annonces passent l'une après l'autre (4 s chacune) : laisse défiler la file.
-Future<void> attendreAnnonce(WidgetTester tester, String texte) async {
-  for (var i = 0; i < 40 && find.text(texte).evaluate().isEmpty; i++) {
-    await tester.pump(const Duration(milliseconds: 500));
-  }
-  expect(find.text(texte), findsOneWidget);
-}
-
 /// Valeur de la carte qui porte ce libellé.
 String valeurAffichee(WidgetTester tester, String libelle) =>
     tester.widget<ValueCard>(find.widgetWithText(ValueCard, libelle)).value;
@@ -183,14 +176,14 @@ void main() {
           Expanded(child: MarketPanel()),
         ]),
       );
-      final argent = find.descendant(of: find.byType(MoneyBadge), matching: find.byType(Text));
-      expect(tester.widget<Text>(argent).data, GameFormat.money(0));
+      final argent = find.widgetWithText(ValueCard, 'Argent');
+      expect(tester.widget<ValueCard>(argent).value, GameFormat.money(0));
 
       await tester.tap(find.text('Produire'));
       etat.tick(elapsedSeconds: 1);
       await tester.pump();
 
-      expect(tester.widget<Text>(argent).data, GameFormat.money(0.25));
+      expect(tester.widget<ValueCard>(argent).value, GameFormat.money(0.25));
       etat.dispose();
     });
 
@@ -269,7 +262,7 @@ void main() {
       etat.setSellPrice(0.45);
       etat.tick(elapsedSeconds: 1);
       await afficher(tester, etat, const MarketPanel());
-      final ventesCher = nombre(valeurAffichee(tester, 'Ventes'));
+      final ventesCher = nombre(valeurAffichee(tester, 'Vendus'));
       final partCher = etat.marketManager.playerMarketShare;
 
       await tester.drag(find.byType(Slider), const Offset(-500, 0));
@@ -277,7 +270,7 @@ void main() {
       etat.tick(elapsedSeconds: 1);
       await tester.pump();
 
-      expect(nombre(valeurAffichee(tester, 'Ventes')), greaterThan(ventesCher));
+      expect(nombre(valeurAffichee(tester, 'Vendus')), greaterThan(ventesCher));
       expect(etat.marketManager.playerMarketShare, greaterThan(partCher));
       etat.dispose();
     });
@@ -294,25 +287,18 @@ void main() {
     });
   });
 
-  group('Critère 4 : les annonces de niveau apparaissent', () {
-    testWidgets('dans une nouvelle entreprise, avec les 15 € du premier automate', (tester) async {
+  group('Critère 4 : chaque niveau est annoncé', () {
+    test('dans une nouvelle entreprise, avec le prix du premier automate au niveau 3', () async {
       final etat = await nouvellePartie();
-      final messages = brancherAnnonces(etat);
-      await afficher(tester, etat, const ProductionPanel(), messages: messages);
-
       etat.levelSystem.addExperience(150);
       expect(etat.levelSystem.level, 2);
-      await attendreAnnonce(tester, 'Achat de métal débloqué !');
-
-      messages.currentState!.clearSnackBars();
-      await tester.pumpAndSettle();
+      expect(etat.levelUps!.features, [UnlockableFeature.METAL_PURCHASE]);
+      etat.playerManager.updateMoney(0);
       while (etat.levelSystem.level < 3) {
         etat.levelSystem.addExperience(20);
       }
-      await attendreAnnonce(tester, 'Automates disponibles !');
+      expect(etat.levelUps!.features, contains(UnlockableFeature.AUTOCLIPPERS));
       expect(etat.playerManager.money, GameConstants.BASE_AUTOCLIPPER_COST);
-      messages.currentState!.clearSnackBars();
-      await tester.pumpAndSettle();
       etat.dispose();
     });
 
@@ -345,10 +331,12 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       etat.levelSystem.addExperience(150);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Niveau 2 Atteint !'), findsOneWidget);
-      await attendreAnnonce(tester, 'Achat de métal débloqué !');
+      etat.tick(elapsedSeconds: 0);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.text('Niveau atteint'), findsOneWidget);
+      expect(find.text('L\'achat de métal est ouvert'), findsOneWidget);
 
       session.stopSession();
       await tester.pumpWidget(const SizedBox());
@@ -357,16 +345,11 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
     });
 
-    testWidgets('après le rechargement d\'une partie', (tester) async {
+    test('après le rechargement d\'une partie', () async {
       final etat = await nouvellePartie();
       await charger(etat, etat.toSnapshot().toJson());
-      final messages = brancherAnnonces(etat);
-      await afficher(tester, etat, const ProductionPanel(), messages: messages);
-
       etat.levelSystem.addExperience(150);
-      await attendreAnnonce(tester, 'Achat de métal débloqué !');
-      messages.currentState!.clearSnackBars();
-      await tester.pumpAndSettle();
+      expect(etat.levelUps!.to, 2);
       etat.dispose();
     });
 

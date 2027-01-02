@@ -15,6 +15,7 @@ import 'package:paperclip2/models/research_node.dart';
 import 'package:paperclip2/services/game_runtime_coordinator.dart';
 import 'package:paperclip2/services/lifecycle/app_lifecycle_handler.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
+import 'ecran_principal.dart' show DernierMessage;
 
 class HorlogeSimulee implements Clock {
   DateTime heure;
@@ -103,6 +104,15 @@ class Resultat {
   final List<(Duration, String)> messages = [];
   final List<({Duration duree, int trombones, double gains, double tauxAvant})> absences = [];
   late Duration fin;
+
+  /// Instant où le dernier trombone est sorti, même pendant une absence. [fin]
+  /// attend le retour du joueur, et ne tombe donc qu'aux heures de ses passages.
+  late Duration usineArretee;
+
+  /// Temps pendant lequel l'usine a fabriqué : présence, et absences dans la limite
+  /// que le jeu compte, bonus d'absence compris, sans les arrêts faute de métal.
+  /// Ni les nuits ni les heures de passage n'y comptent.
+  late Duration travail;
   Duration enJeu = Duration.zero;
   int calculAbsenceMaxMs = 0;
   int trombones = 0;
@@ -174,6 +184,12 @@ class Simulateur {
   Resultat jouer({int joursMax = 40, void Function(Simulateur)? aChaquePassage}) => enSilence(() {
         _r = Resultat();
         _debut = horloge.heure;
+        _arretee = false;
+        _travail = 0;
+        _mesure = _tempsMarche;
+        _fabriques = 0;
+        etat.productionManager.addListener(_compterLeTravail);
+        etat.playerManager.addListener(_surveillerLUsine);
         _message = 0;
         _dernierMessage = '';
         _noter();
@@ -188,8 +204,11 @@ class Simulateur {
           _absence(depart.difference(horloge.heure));
           duree = minutes;
         }
+        etat.playerManager.removeListener(_surveillerLUsine);
+        etat.productionManager.removeListener(_compterLeTravail);
         _r
           ..fin = _ecoule
+          ..travail = Duration(seconds: _travail.round())
           ..trombones = etat.statistics.totalPaperclipsProduced
           ..niveau = etat.levelSystem.level
           ..automates = etat.playerManager.autoClipperCount
@@ -199,7 +218,41 @@ class Simulateur {
         return _r;
       });
 
-  /// Lance la nouvelle version, comme à la fin de la scène.
+  /// Temps de marché, en secondes : il avance aussi pendant le calcul d'une absence.
+  double get _tempsMarche => etat.marketManager.toJson()['totalGameTime'] as double;
+  double _marcheAuDepart = 0;
+
+  double _travail = 0;
+  double _mesure = 0;
+  int _fabriques = 0;
+
+  void _compterLeTravail() {
+    final temps = _tempsMarche;
+    final fabriques = etat.statistics.totalPaperclipsProduced;
+    if (fabriques > _fabriques) _travail += temps - _mesure;
+    _mesure = temps;
+    _fabriques = fabriques;
+  }
+
+  bool _arretee = false;
+
+  void _surveillerLUsine() {
+    if (_arretee || !etat.isStoryOver) return;
+    _arretee = true;
+    // Pendant une absence, l'horloge est déjà au retour.
+    final depart = _departAbsence;
+    _r.usineArretee = depart == null
+        ? _ecoule
+        : depart +
+            Duration(
+                seconds: (_tempsMarche - _marcheAuDepart) ~/
+                    (1 + etat.research.getResearchBonus('offlineProduction')));
+  }
+
+  Duration? _departAbsence;
+
+  /// Lance la nouvelle version aussitôt, comme à la fin de la scène : elle commence
+  /// à l'heure où la précédente a fini.
   Future<({int quantum, int innovation})> recommencer() async {
     final resultat = await runZoned(
       etat.performProgressionReset,
@@ -250,9 +303,12 @@ class Simulateur {
     const depart = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
     const retour = [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed];
     depart.forEach(_android.didChangeAppLifecycleState);
+    _departAbsence = _ecoule;
+    _marcheAuDepart = _tempsMarche;
     horloge.avancer(duree);
     final chrono = Stopwatch()..start();
     retour.forEach(_android.didChangeAppLifecycleState);
+    _departAbsence = null;
     _r.calculAbsenceMaxMs = max(_r.calculAbsenceMaxMs, chrono.elapsedMilliseconds);
     _r.absences.add((
       duree: duree,
@@ -271,6 +327,7 @@ class Simulateur {
     etape('premier automate', etat.playerManager.autoClipperCount > 0);
     etape('Marché', etat.isMarketUnlocked);
     etape('Améliorations', etat.isUpgradesUnlocked);
+    etape('Labo', etat.isLabUnlocked);
     etape('première recherche', etat.research.completedResearchCount > 1);
     etape('premier agent', etat.agents.activeCount > 0);
     etape('achat automatique', etat.playerManager.autoMetalBuyerEnabled);
@@ -341,10 +398,13 @@ class Simulateur {
     final prixAutomate = etat.effectiveAutoclipperCost;
 
     if (etat.isUpgradesUnlocked) {
-      _rechercherEnPoints();
+      if (etat.isLabUnlocked) _rechercherEnPoints();
       final recherches = etat.research.availableNodes
           .where((n) =>
               n.moneyCost > 0 &&
+              // Les recherches permanentes et l'équipe sont dans le Labo.
+              (etat.isLabUnlocked ||
+                  (n.category != ResearchCategory.META && n.category != ResearchCategory.AGENTS)) &&
               n.innovationPointsCost == 0 &&
               n.quantumCost <= etat.quantum &&
               !_refusees.contains(n.id))

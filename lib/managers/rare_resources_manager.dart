@@ -1,4 +1,7 @@
+import 'dart:math' show pow;
+
 import 'package:flutter/foundation.dart';
+import 'package:paperclip2/constants/game_config.dart';
 
 /// Manager pour les ressources rares (Quantum & Points Innovation)
 /// 
@@ -53,6 +56,11 @@ class RareResourcesManager extends ChangeNotifier {
   
   /// Nombre total de resets effectués
   int get totalResets => _totalResets;
+
+  /// Ce que chaque nouvelle version ajoute d'elle-même à la production, à la
+  /// demande et à la place pour le métal.
+  double get versionMultiplier =>
+      pow(1.0 + GameConstants.VERSION_BONUS, _totalResets).toDouble();
   
   /// Total de Quantum gagné (lifetime)
   int get quantumLifetime => _quantumLifetime;

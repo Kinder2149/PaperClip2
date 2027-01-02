@@ -49,7 +49,7 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
     return PanelHeader(
       emoji: '📈',
       title: 'Progression',
-      metrics: [
+      metrics: !gameState.isLabUnlocked ? null : [
         MetricData(
           label: 'Quantum',
           value: GameFormat.intWithSeparators(gameState.rareResources.quantum),
@@ -105,7 +105,8 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
               '${gameState.rareResources.totalResets}',
               Icons.refresh,
             ),
-            _buildStatRow(
+            if (gameState.isLabUnlocked) ...[
+              _buildStatRow(
               'Quantum au total',
               GameFormat.intWithSeparators(gameState.rareResources.quantumLifetime),
               Icons.flash_on,
@@ -115,6 +116,7 @@ class _ProgressionPanelState extends State<ProgressionPanel> with AutomaticKeepA
               GameFormat.intWithSeparators(gameState.rareResources.innovationPointsLifetime),
               Icons.lightbulb,
             ),
+            ],
             const Divider(height: 24),
             _buildStatRow(
               'Trombones de cette partie',

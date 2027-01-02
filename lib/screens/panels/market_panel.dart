@@ -5,6 +5,7 @@ import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/services/format/game_format.dart';
 import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
+import 'package:paperclip2/widgets/design_system/bonus_card.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
 import 'package:paperclip2/widgets/resources/resource_widgets.dart';
 
@@ -21,11 +22,14 @@ class MarketPanel extends StatelessWidget {
         children: [
           ResourceStatusWidget(),
           SizedBox(height: 12),
-          _SellPrice(),
+          _Flows(),
           SizedBox(height: 12),
-          CardRow(_Sales(), _Earnings()),
+          _Advice(),
+          SizedBox(height: 12),
+          _SellPrice(),
           SizedBox(height: 4),
           _AutoSell(),
+          SalesBonusCard(),
         ],
       ),
     );
@@ -134,27 +138,99 @@ class _EvenTrack extends RoundedRectSliderTrackShape {
   }
 }
 
-class _Sales extends StatelessWidget {
-  const _Sales();
+/// Fabriqués, vendus, stock et gains, par seconde.
+class _Flows extends StatelessWidget {
+  const _Flows();
 
   @override
   Widget build(BuildContext context) {
-    final sales = context.select<GameState, String>(
-      (g) => GameFormat.upToOneDecimal(g.marketManager.lastTickSalesPerSecond),
+    final view = context.select<GameState,
+        ({String made, String sold, String stock, String change, String earned})>(
+      (g) {
+        final rates = g.rates;
+        final change = (rates.stockChange * 10).round() / 10;
+        return (
+          made: GameFormat.upToOneDecimal(rates.made),
+          sold: GameFormat.upToOneDecimal(rates.sold),
+          stock: GameFormat.intWithSeparators(g.playerManager.paperclips.floor()),
+          change: change == 0
+              ? 'stable'
+              : '${change > 0 ? '+' : '−'}${GameFormat.upToOneDecimal(change.abs())} / s',
+          earned: GameFormat.money(rates.earned),
+        );
+      },
     );
-    return ValueCard(label: 'Ventes', value: '$sales / s', color: PaperclipColors.cardStock);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CardRow(
+          ValueCard(
+            label: 'Fabriqués',
+            value: '${view.made} / s',
+            color: PaperclipColors.cardAutomates,
+          ),
+          ValueCard(label: 'Vendus', value: '${view.sold} / s', color: PaperclipColors.cardStock),
+        ),
+        const SizedBox(height: 12),
+        CardRow(
+          ValueCard(
+            label: 'En stock',
+            value: view.stock,
+            detail: view.change,
+            color: PaperclipColors.cardMetal,
+          ),
+          ValueCard(label: 'Gains', value: '${view.earned} / s', color: PaperclipColors.cardMoney),
+        ),
+      ],
+    );
   }
 }
 
-class _Earnings extends StatelessWidget {
-  const _Earnings();
+/// Une phrase pour savoir quoi faire.
+class _Advice extends StatelessWidget {
+  const _Advice();
 
   @override
   Widget build(BuildContext context) {
-    final earnings = context.select<GameState, String>(
-      (g) => GameFormat.money(g.marketManager.lastTickRevenuePerSecond),
+    final advice = context.select<GameState, String>(_text);
+    final tone = GameTone.of(context);
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: tone.card(PaperclipColors.cardTotal),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.info_outline, color: tone.text),
+            const SizedBox(width: 14),
+            Expanded(child: Text(advice, style: onCard(context).copyWith(fontSize: 14))),
+          ],
+        ),
+      ),
     );
-    return ValueCard(label: 'Gains', value: '$earnings / s', color: PaperclipColors.cardMoney);
+  }
+
+  static String _text(GameState g) {
+    if (!g.autoSellEnabled) return 'La vente automatique est coupée : rien ne se vend.';
+    final rates = g.rates;
+    final price = g.playerManager.sellPrice;
+    if (rates.made == 0) {
+      if (g.playerManager.paperclips >= 1) return 'Tu vends ton stock.';
+      return g.playerManager.autoClipperCount > 0
+          ? 'Tes automates sont à l\'arrêt : il te faut du métal.'
+          : 'Fabrique des trombones pour avoir de quoi vendre.';
+    }
+    if (rates.demand < rates.made * 0.95) {
+      return price > GameConstants.MIN_PRICE
+          ? 'Tu fabriques plus que tu ne vends. Baisse ton prix pour tout vendre.'
+          : 'Tu fabriques plus que le monde n\'en achète.';
+    }
+    if (rates.demand > rates.made * 1.25 && price < GameConstants.MAX_PRICE) {
+      return 'On t\'en demande plus que tu n\'en fabriques. Tu peux monter ton prix.';
+    }
+    return 'Tu vends à peu près tout ce que tu fabriques.';
   }
 }
 

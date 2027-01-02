@@ -5,7 +5,7 @@
 > Toute décision technique qui contredit ce fichier est interdite.
 
 **Famille** : Perso
-**Dernière mise à jour** : 2027-01-01
+**Dernière mise à jour** : 2027-01-02
 
 ---
 
@@ -13,13 +13,15 @@
 
 ```
 STATUT DU PROJET : En production
-MISSION : Sécuriser les comptes de test — En attente de ton test
+MISSION : Conversation et progression (3.1.0) — En attente de ton test
 REPRISE
   Fait : 2.3.0 en production sur le Play Store ; « Refonte ClipFactory » (3.0.0, code 20) fusionnée dans main et close par la validation écrite de Kinder le 2027-01-01 ; paquet et APK 3.0.0 construits le même jour sur le PC fixe
-  Reste : Kinder change le mot de passe de test exposé, puis valide. Publication de la 3.0.0 : test interne sur téléphone, puis deux défauts gênants à corriger avant la production (section 9). Jamais essayé sur un vrai téléphone
-  Prochaine action : test interne du paquet 3.0.0 par Kinder (section 9, F6)
+  3.1.0 : étapes 1 à 3 sur 7 faites et contrôlées ; étapes 4 à 7 faites et contrôlées (section 9, suivi)
+  Vérification finale réussie le 2027-01-02 (448 essais), documentation à jour ; fusion dans main sur l’accord écrit de Kinder le 2027-01-02 ; paquet signé 3.1.0 (code 21) construit et contrôlé le même jour
+  Reste : l'essai sur téléphone par Kinder (test interne Play Store), puis sa validation écrite. « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Avant la production : deux défauts de sauvegarde à plusieurs téléphones à corriger (section 9). Jamais essayé sur un vrai téléphone
+  Prochaine action : Kinder envoie le paquet en test interne, installe la 3.1.0 sur son téléphone et l'essaie
   Branche : main (Kinder2149/PaperClip2)
-  Date : 2027-01-01
+  Date : 2027-01-02
 SERVICES : section 2
 IDÉES PARQUÉES :
   - Google Play Games (achievements, leaderboards) à tester en production
@@ -86,25 +88,25 @@ IDÉES PARQUÉES :
 PaperClip2/
 ├── lib/
 │   ├── main.dart          # Démarrage et branchement des services
-│   ├── screens/           # bootstrap, welcome, main (trois onglets), ending (scène de fin), profile, conflict_resolution ; panels/ (production, marché, recherches, agents, progression, statistiques)
-│   ├── widgets/           # barre du haut et réglages, cartes communes (design_system/game_cards.dart), message de l'IA (story/), fenêtres (dialogs/), annonces, sauvegarde
+│   ├── screens/           # bootstrap, welcome, main (quatre onglets), conversation_screen.dart (historique avec Camille), level_up_screen.dart (écran de niveau), ending (scène de fin), profile, conflict_resolution ; panels/ (production, marché, recherches, lab_panel.dart pour le Labo, progression, statistiques)
+│   ├── widgets/           # barre du haut et réglages, cartes communes (design_system/game_cards.dart, design_system/bonus_card.dart pour les bonus actifs), derniers messages (story/), fenêtres (dialogs/), annonces, sauvegarde
 │   ├── dialogs/           # confirmation de la nouvelle version
 │   ├── theme/             # couleurs (qui s'éteignent : game_tone.dart) et polices
-│   ├── models/            # GameState, niveaux, histoire, ancienne partie, sauvegardes, statistiques, annonces
+│   ├── models/            # GameState, niveaux, histoire, camille_events.dart (douze événements), ancienne partie, sauvegardes, statistiques, annonces
 │   ├── managers/          # joueur, fabrication, marché, métal, recherches, agents, monnaies rares, recommencement
 │   ├── gameplay/, agents/ # tour de jeu et actions des agents
 │   ├── controllers/       # boucle de jeu
-│   ├── services/          # sauvegarde (persistence/, save_system/, cloud/), connexion (auth/), Google Play (google/), son, notifications
+│   ├── services/          # sauvegarde (persistence/, save_system/, cloud/), connexion (auth/), Google Play (google/), progression (dont progression/active_bonuses.dart), son, notifications
 │   ├── constants/         # game_config.dart (réglages), story_texts.dart (tous les messages de l'IA), noms de rangement
 │   └── domain/, presentation/, core/, utils/
 ├── functions/             # Backend Firebase Functions (TypeScript) : src/index.ts, GET/PUT/DELETE /enterprise/:uid
 ├── test/
-│   ├── unit/              # Un fichier par étape de la refonte, parcours_complet_test.dart, corrections_test.dart (un groupe par défaut de la vérification), demarrage_test.dart (démarrage et retour au jeu), vraie_application.dart (l'application complète sur un téléphone factice), simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
+│   ├── unit/              # Un fichier par étape de la refonte ; 3.1.0 : metal_taux_etape1, conversation_etape2, niveau_etape3, labo_etape4, evenements_etape5, bonus_etape6, textes_etape7 et versions_etape7 (_test.dart) ; parcours_complet_test.dart, corrections_test.dart (un groupe par défaut de la vérification), demarrage_test.dart (démarrage et retour au jeu), vraie_application.dart (l'application complète sur un téléphone factice), simulateur.dart, ecran_principal.dart, faux_services.dart, anciennes_parties/
 │   └── persistence/       # Tests HTTP multi-appareils
 └── PROJET_CONTEXTE.md     # Ce fichier
 ```
 
-**Nombre de services :** 79 fichiers de services et de gestionnaires (100 avant le ménage de la refonte), au-dessus de la limite de 20. Les regrouper serait une mission à part (voir section 9).
+**Nombre de services :** 81 fichiers de services et de gestionnaires (100 avant le ménage de la refonte), au-dessus de la limite de 20. Les regrouper serait une mission à part (voir section 9).
 
 **Flux principal :**
 ```
@@ -123,8 +125,13 @@ Retour d'arrière-plan → GameRuntimeCoordinator : même calcul d'absence, au m
 
 ### ✅ Stables (ne pas toucher sans raison)
 
-- Le joueur est l'IA : histoire en cinq chapitres, messages en haut de l'écran, couleurs qui s'éteignent
-- Trois onglets : Production au départ ; Marché (prix, concurrent, ventes, métal restant sur Terre) au niveau 5 ; Améliorations (recherches, Réputation, agents) au niveau 7
+- Le joueur est l'IA : histoire en cinq chapitres, couleurs qui s'éteignent
+- Quatre onglets : Production au départ ; Marché (prix, concurrent, ventes, métal restant sur Terre) au niveau 5 ; Améliorations (recherches en euros, Réputation) au niveau 7 ; Labo (points d'innovation, quantum, agents, formation, recherches permanentes) au niveau 12, ou dès le départ pour qui a déjà recommencé (3.1.0, non publiée)
+- Conversation avec Camille : derniers messages en haut des onglets, historique complet d'un appui, sans saisie (3.1.0)
+- Écran de niveau plein écran : nouveauté, prime, augmentations, message à Camille (3.1.0)
+- Douze événements annoncés par Camille, un seul à la fois (3.1.0)
+- Carte « bonus actifs » dépliable dans Production et Marché (3.1.0)
+- Quantité de métal choisie par le joueur (100, 1 000, 10 000, Plein), taux affichés (3.1.0)
 - Progression et statistiques derrière le badge de niveau, réglages derrière la roue dentée
 - Fin provisoire à la pénurie de métal, puis nouvelle version de l'IA avec des bonus (recherches permanentes, quantum, points d'innovation)
 - Les absences comptent jusqu'à 12 heures
@@ -198,6 +205,19 @@ Retour d'arrière-plan → GameRuntimeCoordinator : même calcul d'absence, au m
 | 2026-12-31 | Un seul système d'améliorations : l'arbre de recherche, avec la Réputation en plus | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
 | 2026-12-31 | Les huit problèmes graves de l'audit et la latence à l'achat d'un automate sont corrigés ; code inutile retiré en dernier | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
 | 2026-12-31 | Hors de cette version : récupération du métal déjà transformé, succès et classements Google Play, tout nouveau paquet | Refonte ClipFactory, figée par Kinder le 2026-12-31 |
+| 2027-01-01 | D1, Conversation : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D2, Qui parle quand : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D3, Silence de Camille : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D4, Écran de niveau : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D5, Prime : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D6, Augmentations : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D7, Métal : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D8, Taux : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D9, Bonus actifs : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D10, Améliorations : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D11, Labo : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | D12, Événements : détail en section 9 | Conversation et progression, figée par Kinder le 2027-01-01 |
+| 2027-01-01 | Modifie trois décisions du 2026-12-31 : quatre onglets au lieu de trois ; agents dans le Labo ; conversation avec historique à la place des messages courts en haut | Conversation et progression, figée par Kinder le 2027-01-01 |
 
 ---
 
@@ -221,6 +241,10 @@ Exception : `functions\README.md` et `integration_test\README.md` sont des READM
 
 
 ## 8. SESSION EN COURS
+
+**2027-01-02, documentation de la 3.1.0** : vérification finale réussie (448 essais, construction d'essai 3.1.0+21) ; fiche, README, CHANGELOG, notes de version (`play-store/notes-3.1.0.txt`) et carte du code mis à jour. Non publiée, non essayée sur téléphone, en attente de l'accord de fusion.
+
+**Session précédente (2026-08-06)**
 
 Graphify : ✅ COMPLÉTÉ (à rafraîchir — imports modifiés depuis la dernière génération)
 Objectif de la session : 3 corrections préparées via Brain (chaîne "bug") et exécutées par Claude Code — README.md fantôme, incohérence de style d'imports, interrupteurs settings_panel.dart non câblés.
@@ -263,6 +287,88 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 - Connexion Google en pleine partie, quand le compte a déjà une autre entreprise moins avancée : la partie en ligne peut être remplacée avant la réponse du joueur à « Deux parties trouvées ».
 - Mineurs : nom d'entreprise long illisible sur l'écran de choix ; nom avec « & » refusé sans explication.
 - Paquet 3.0.0 (code 20) : construit le 2027-01-01 depuis `main` avec un `.env` de production, ainsi qu'un APK ; vérifiés : version, cible Android 16, signature. Non essayé sur téléphone. Reste F6 et F7.
+
+### Conversation et progression (3.1.0) : plan validé par Kinder le 2027-01-01
+
+> Écrit le 2027-01-01 à partir des retours de Kinder. Maquette : `media/2027-01-01_maquette-conversation.png`. Lancé sans attendre « Sécuriser les comptes de test », qui reste ouverte. Une étape par session neuve, dans l'ordre.
+
+**Constats mesurés (simulateur, joueur de référence, partie de 4 jours)**
+- La quantité de métal proposée change 132 fois par partie : elle suit la place disponible et retombe à 100 dès que l'argent manque. C'est la cause de la confusion.
+- Le prix du métal n'est pas aléatoire : il monte de 10 € à 50 € les 100 à mesure que la Terre se vide, mais rien ne le dit.
+- Une absence fait gagner jusqu'à 11 niveaux d'un coup ; la partie finit au niveau 42. Le temps réellement joué est d'environ 2 h 15, par passages de 5 à 10 minutes.
+- Base saine : 276 tests réussis avec Flutter 3.41.4. Avec Flutter 3.50.3, 8 tests échouent sans que le jeu soit modifié : ne pas utiliser cette version.
+
+**Décisions (figées le 2027-01-01)**
+
+| N° | Sujet | Décision |
+|---|---|---|
+| D1 | Conversation | Fil du jeu entre l'IA (le joueur) et un seul humain, Camille, qui remplace « les créateurs ». Les deux derniers messages en haut des onglets (un seul sur petit écran) ; un appui ouvre tout l'historique, gardé dans la sauvegarde. Aucun champ de saisie. Les messages existants sont répartis entre les deux voix |
+| D2 | Qui parle quand | L'IA : un message par niveau, affiché sur l'écran de niveau. Camille : réactions, alertes (plus de métal, ventes coupées, paliers de métal de la Terre) et événements |
+| D3 | Silence de Camille | L'histoire figée est gardée : Camille cesse d'écrire sous 18 % de métal. Ensuite, alertes et événements arrivent en « Réponse automatique de Camille » ; le « S'il te plaît » reste son dernier vrai message |
+| D4 | Écran de niveau | Plein écran à chaque niveau : nouveauté s'il y en a une, prime, augmentations, message à Camille. Plusieurs niveaux d'un coup : un seul écran (« Niveaux 7 à 17 »), primes additionnées, messages des niveaux qui ouvrent quelque chose et du dernier. Après « Bon retour ». « Continuer » s'active après une seconde, contre les appuis involontaires. Il remplace les annonces de niveau |
+| D5 | Prime | 10 € au niveau 2, puis ×1,35 par niveau, arrondie ; 45 € au niveau 3 (premier automate, comme aujourd'hui) |
+| D6 | Augmentations | Par niveau : production +5 points et demande +10 % (déjà en place, invisibles), place pour le métal +5 points (nouveau) |
+| D7 | Métal | La quantité est choisie par le joueur (100, 1 000, 10 000, Plein) et ne change jamais seule ; le choix est gardé. « Plein » remplit la place, dans la limite de l'argent et du métal restant. Argent insuffisant : bouton grisé et « Il manque … ». Prix aux 100 et raison de sa hausse toujours affichés. Achat automatique et agent acheteur gardent leur calcul actuel |
+| D8 | Taux | Production : trombones par seconde, métal consommé par seconde, durée restante du stock, gains par seconde. Marché : fabriqués, vendus, stock et sa variation, gains, et une phrase de conseil |
+| D9 | Bonus actifs | Carte dépliable dans Production et Marché : chaque source (niveau, recherches, permanentes, agents, événement) avec sa valeur, et le temps restant quand elle est temporaire |
+| D10 | Améliorations | Seulement les recherches en euros, en trois menus déroulants avec icône : Marché, Production, Métal. Chacun affiche les recherches acquises et celles à portée. Un seul ouvert à la fois |
+| D11 | Labo | Quatrième onglet : points d'innovation, quantum, agents, formation, recherches permanentes. Ouvert au niveau 12, avec les points de l'ancien niveau 7 ajoutés à ceux du niveau 12 (25 et 15). Ouvert dès le départ pour qui a déjà recommencé ou reçu le bonus d'ancien joueur. Points et quantum n'apparaissent nulle part avant |
+| D12 | Événements | Un seul à la fois, à partir du niveau 5, toutes les 5 à 8 minutes de jeu réel, 2 à 3 minutes chacun. Le premier est un bonus ; jamais deux malus de suite ; jamais de malus qui bloque une partie. Aucun ne commence pendant une absence ; celui en cours s'y termine |
+
+**Les douze événements (D12)**
+
+| Événement | Effet | Arrive quand |
+|---|---|---|
+| Commande d'une école | demande +50 %, 3 min | niveau 5 |
+| Donateur | 2 minutes de gains, 20 € au moins | niveau 5, peu d'argent |
+| Métal en promotion | métal −30 %, 3 min | niveau 5 |
+| Technicien de passage | automates +25 %, 3 min | 5 automates |
+| Vidéo virale | demande doublée, 2 min | niveau 10 |
+| Ferraille récupérée | 10 % de la place en métal, pris sur la Terre | moins de 75 % de métal sur Terre |
+| Pénurie de métal | métal +50 %, 3 min | niveau 8 |
+| Facture d'électricité | 1 minute de gains, 10 % de l'argent au plus | niveau 8, plus probable avec beaucoup d'automates |
+| Coupure de courant | automates −30 %, 2 min | 8 automates |
+| Concurrent qui casse ses prix | prix concurrent −25 %, 3 min | niveau 8 |
+| Attaque de nos systèmes | demande −40 %, 2 min | niveau 10 |
+| Mauvaise presse | demande −25 %, 3 min | prix trop haut, ou moins de 50 % de métal sur Terre |
+
+**Décisions figées du 2026-12-31 modifiées par ce plan** : trois onglets → quatre ; agents dans Améliorations → Labo ; messages courts en haut → conversation avec historique. Tout le reste est gardé : cinq chapitres, fin, couleurs qui s'éteignent, « Produire » toujours visible, partie de 3 à 5 jours, aucun nouveau paquet.
+
+**Hors du plan** : les deux défauts de sauvegarde à plusieurs téléphones (liste « reste à faire avant la production »), Google Play Games, le regroupement des 79 services.
+
+| N° | Étape | Décisions | Niveau de modèle | Critères visibles |
+|---|---|---|---|---|
+| 1 | Métal clair et taux | D7, D8 | moyen | la quantité ne change que si le joueur la change, et reste après fermeture ; le prix aux 100 et la raison de sa hausse sont lisibles ; Production et Marché montrent tous les taux de D8 ; les chiffres affichés correspondent à ce qui se passe en une minute de jeu ; « Produire » reste visible sur petit écran |
+| 2 | Conversation | D1, D2 (Camille), D3 | fort | les derniers messages sont en haut de chaque onglet ; un appui ouvre tout l'historique, dans l'ordre ; on distingue au premier regard l'IA de Camille ; l'historique revient après fermeture et après passage par la sauvegarde en ligne ; une partie 3.0.0 s'ouvre sans perte ; aucune saisie possible ; manquer de métal déclenche un message de Camille, sans répétition ; sous 18 % de métal, seules des réponses automatiques arrivent, sauf le « S'il te plaît » |
+| 3 | Écran de niveau | D2 (IA), D4, D5, D6 | fort | chaque niveau montre son écran, sa prime réellement reçue et ses augmentations réellement appliquées ; une nuit d'absence donne un seul écran ; recharger la partie ne redonne aucune prime ; taper vite sur « Produire » ne ferme pas l'écran ; le message envoyé se retrouve dans la conversation ; chaque niveau de 2 à 45 a son propre message |
+| 4 | Améliorations et Labo | D10, D11 | fort | trois menus déroulants avec icône ; une recherche achetée met à jour les compteurs ; le Labo affiche « Niveau 12 » avec un cadenas puis s'ouvre ; aucun point ni quantum visible avant ; un joueur qui a recommencé y accède dès le départ ; tous les agents et recherches d'aujourd'hui restent accessibles |
+| 5 | Événements | D12 | fort | chaque événement arrive par un message de Camille avec effet et durée ; son effet se voit sur les taux et s'arrête à l'heure dite ; premier événement favorable ; jamais deux malus de suite ; aucun malus ne bloque une partie ; fermer puis rouvrir le jeu ne relance ni n'efface l'événement ; aucun ne commence pendant une absence |
+| 6 | Bonus actifs | D9 | moyen | acheter une recherche l'ajoute aussitôt à la liste ; un agent ou un événement y apparaît avec son temps restant puis disparaît ; les valeurs affichées, combinées, donnent le taux affiché |
+| 7 | Rythme et textes | toutes | fort | joueur de référence : fin en 3 à 5 jours, premier automate en 1 à 2 minutes, Marché dans le premier quart d'heure, Labo le premier jour ; chaque nouvelle version plus rapide que la précédente ; une partie complète jouée sans erreur ; tous les textes relus ensemble : tutoiement, ton de l'histoire, fin non dévoilée, rien de coupé sur petit écran |
+
+**Suivi des étapes**
+
+| N° | Résultat | Note |
+|---|---|---|
+| 1 | Réussie au contrôle le 2027-01-01 | Petits défauts pour l'étape 7 : petit écran en texte agrandi, bouton d'achat de métal à faire défiler ; coupures de ligne maladroites ; boutons un peu bas pour le doigt ; « Il manque » peu contrasté ; icône du métal absente en petit écran ; ventes annoncées 8 % sous le réel quand le prix est trop haut. Un test de persistance échoue faute de compte de test sur ce poste (attendu) ; un autre échec vu une seule fois, non identifié |
+| 2 | Réussie au contrôle le 2027-01-01 (8 critères sur 8) | Sauvegarde en ligne et partie 3.0.0 prouvées par des essais simulés, pas avec le vrai service ni un vrai fichier. Petits défauts pour l'étape 7 : en petit écran avec texte agrandi, achats et améliorations à faire défiler ; la mention « toucher pour tout lire » disparaît sur petit écran |
+| 3 | Réussie au contrôle le 2027-01-01 (6 critères sur 6) | Pour l'étape 7 : joueurs les plus rapides à 3,17 jours (seuil d'essai abaissé de 3,3 à 3,1) ; en texte agrandi, rien n'indique qu'il faut faire défiler ; les messages des niveaux 38 et 39 laissent deviner la suite, à juger par Kinder. Le niveau 12 n'annonce pas encore le Labo (étape 4) |
+| 4 | Réussie au contrôle le 2027-01-01 (tous les critères, dont les 60 recherches et 5 agents accessibles) | Ajout à D11 à signaler à Kinder : le Labo est aussi ouvert à une partie 3.0.0 qui a déjà gagné ses points au niveau 7 (elle reçoit quand même 25 et 15 au niveau 12). Profil modifié sans essai. Nouveaux fichiers : lib/screens/panels/lab_panel.dart (ex agents_panel.dart), test/unit/labo_etape4_test.dart |
+| 5 | Réussie au contrôle le 2027-01-01 (7 critères sur 7) | À signaler à Kinder : bulles colorées aussi en haut des onglets ; pendant un événement sur le métal, sa raison remplace « la Terre se vide ». Un bonus ou malus de demande peut ne changer aucun chiffre au Marché (à rendre visible à l'étape 6). Étape 7 : un concurrent peut casser ses prix après le niveau 29, qui annonce leur fermeture. Nouveaux fichiers : lib/models/camille_events.dart, test/unit/evenements_etape5_test.dart |
+| 6 | Réussie au contrôle le 2027-01-01 (4 critères sur 4 ; 411 essais réussis) | Petits défauts : liste « Et aussi » redondante qui gonfle le compte ; « Par trombone » arrondi à 2 décimales masque un bonus ; liste longue quand tout est acquis. Nouveaux fichiers : lib/services/progression/active_bonuses.dart, lib/widgets/design_system/bonus_card.dart, test/unit/bonus_etape6_test.dart |
+| 7 | Réussie au second contrôle le 2027-01-02 | Premier contrôle échoué sur « chaque nouvelle version plus rapide », corrigé : +12 % de production, demande et place par version, Mémoires de 10 à 6 %, métal de la Terre de 16,5 à 17,5 M. À signaler à Kinder : la fin vue par le joueur peut tomber plus tard selon l'heure où il relance ; une partie 3.0.0 affiche environ 6 points de métal en moins ; nouveaux messages des niveaux 29, 38 et 39. Petit écran en texte agrandi : l'achat d'automate reste à faire défiler. Nouveaux fichiers : test/unit/textes_etape7_test.dart, test/unit/versions_etape7_test.dart |
+
+
+**Livraison (2027-01-02)** : paquet 3.0.0 remplacé par le paquet 3.1.0 (code 21, cible Android 16, signature PaperClip2), `build/app/outputs/bundle/release/app-release.aab` sur le PC fixe. Essai du téléphone à faire : reprise de la vraie partie et sauvegarde en ligne, vraie nuit d'absence, événement avec fermeture du jeu, taille des boutons.
+
+**Consignes de la conversation mère**
+1. Elle ne code pas : elle confie chaque étape à un sous-agent neuf, une à la fois, dans l'ordre. Niveau « fort » : Opus ; « moyen » : Sonnet.
+2. Chaque sous-agent reçoit : cette section, la maquette, son étape, ses critères, le bilan des étapes précédentes. Il lit la section 5 et la section 6, modifie l'existant avant de créer, garde tous les tests verts et ajoute ceux de son étape.
+3. Après chaque étape : un second sous-agent neuf, qui n'a pas vu le travail, contrôle chaque critère sur des captures de l'écran (360×640 et 412×915, textes normaux et agrandis). Échec : correction, puis nouveau contrôle.
+4. Étape réussie : la mère enregistre, envoie la branche, note le résultat ici et passe à la suivante sans attendre Kinder.
+5. Arrêts autorisés seulement : contradiction grave avec une décision figée ; clé, paiement ou conditions ; action irréversible ; deux échecs de suite au contrôle d'une même étape.
+6. Après l'étape 7 : vérification finale par un sous-agent neuf sur tous les critères, documentation, version 3.1.0 (code 21), bilan en langage fonctionnel (critère, réussi ou échoué) avec captures. Puis demande à Kinder de son accord écrit pour fusionner. Jamais de fusion avant.
+7. Outils : Flutter 3.41.4 (à installer), copie de `env.example` en `.env`, `flutter pub get`, `dart run build_runner build`. Ne pas enregistrer les fichiers modifiés par ces commandes. Le paquet signé se construit sur le PC fixe.
 
 ### Publication de ClipFactory : marche à suivre (écrite le 2026-12-29)
 

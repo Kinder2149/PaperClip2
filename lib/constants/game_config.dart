@@ -10,7 +10,7 @@ class GameConstants {
   static const String VERSION = '1.0.3';
   /// Version affichée au joueur, identique à celle de pubspec.yaml.
   // ignore: constant_identifier_names
-  static const String APP_VERSION = '3.0.0';
+  static const String APP_VERSION = '3.1.0';
 
   /// Lettres accentuées comprises, chiffres, espaces, tirets, points, apostrophes.
   // ignore: non_constant_identifier_names
@@ -64,6 +64,9 @@ class GameConstants {
   static const double INITIAL_PRICE = 0.25;
   static const double METAL_PER_PAPERCLIP = 0.1;
   static const double METAL_PACK_AMOUNT = 100.0; // Plus petit lot de métal
+  /// Quantités au choix du joueur ; 0 veut dire « Plein ».
+  // ignore: constant_identifier_names
+  static const List<int> METAL_LOT_CHOICES = [100, 1000, 10000, 0];
   // Secours gratuit quand plus rien n'est possible : 200 trombones, de quoi
   // racheter un lot même au prix du métal le plus haut.
   // ignore: constant_identifier_names
@@ -80,7 +83,7 @@ class GameConstants {
   // Avec les recherches d'économie de métal (research_manager.dart), c'est ce qui
   // règle la durée d'une partie : passé le premier jour, la production ne monte
   // presque plus et la Terre se vide à vitesse constante.
-  static const double INITIAL_MARKET_METAL = 16500000.0;
+  static const double INITIAL_MARKET_METAL = 17500000.0;
   //======================================================================
   // SECTION: COÛTS ET LIMITES DU JEU
   //======================================================================
@@ -115,6 +118,7 @@ class GameConstants {
   static const int AUTOCLIPPERS_UNLOCK_LEVEL = 3;
   static const int MARKET_UNLOCK_LEVEL = 5; // Onglet Marché
   static const int UPGRADES_UNLOCK_LEVEL = 7; // Onglet Améliorations
+  static const int LAB_UNLOCK_LEVEL = 12; // Onglet Labo
   
   // Expérience demandée : 100 + 50 par niveau, multipliée à chaque niveau par
   // EARLY_GROWTH jusqu'aux Améliorations, puis par LEVEL_XP_GROWTH.
@@ -124,12 +128,22 @@ class GameConstants {
   static const double LEVEL_XP_GROWTH = 1.35;
   // ignore: constant_identifier_names
   static const double PRODUCTION_BONUS_PER_LEVEL = 0.05;
+  /// Place pour le métal gagnée à chaque niveau, à partir du deuxième.
+  // ignore: constant_identifier_names
+  static const double STORAGE_BONUS_PER_LEVEL = 0.05;
 
-  /// Points gagnés en atteignant ces niveaux, à chaque partie.
+  // Prime de niveau : LEVEL_PRIME_BASE au niveau 2, puis LEVEL_PRIME_GROWTH fois
+  // plus à chaque niveau. Le niveau 3 donne le prix du premier automate.
+  // ignore: constant_identifier_names
+  static const double LEVEL_PRIME_BASE = 10.0;
+  // ignore: constant_identifier_names
+  static const double LEVEL_PRIME_GROWTH = 1.35;
+
+  /// Points gagnés en atteignant ces niveaux, à chaque partie. Aucun avant
+  /// l'ouverture du Labo, où ils servent.
   // ignore: constant_identifier_names
   static const Map<int, ({int innovation, int quantum})> LEVEL_REWARDS = {
-    UPGRADES_UNLOCK_LEVEL: (innovation: 15, quantum: 10),
-    12: (innovation: 10, quantum: 5),
+    LAB_UNLOCK_LEVEL: (innovation: 25, quantum: 15),
     18: (innovation: 15, quantum: 10),
     24: (innovation: 15, quantum: 10),
     30: (innovation: 20, quantum: 15),
@@ -166,6 +180,13 @@ class GameConstants {
   // ignore: constant_identifier_names
   static const double RESET_INNOVATION_MAX = 100.0;
 
+  /// Production, demande et place pour le métal gagnées à chaque nouvelle version,
+  /// sans rien acheter, et multipliées d'une version à l'autre (×1,12 puis ×1,25) :
+  /// c'est ce qui rend chaque partie plus rapide que la précédente, même quand
+  /// aucune recherche permanente n'a pu être achetée entre-temps.
+  // ignore: constant_identifier_names
+  static const double VERSION_BONUS = 0.12;
+
   // Joueurs d'avant la refonte : leur ancienne partie est comptée comme un
   // recommencement. L'ancien monde donnait 125 fois moins de trombones et ses
   // niveaux montaient 5 fois plus vite ; ramenée à l'échelle du nouveau jeu, une ancienne
@@ -184,6 +205,7 @@ class GameConstants {
 
   // Recherches permanentes achetables plusieurs fois : c'est là que servent les
   // points gagnés d'une partie à l'autre. Chaque achat coûte plus que le précédent.
+  // Un complément : l'essentiel vient de VERSION_BONUS, versé à tous les joueurs.
   // ignore: constant_identifier_names
   static const int HERITAGE_LEVELS = 10;
   // ignore: constant_identifier_names
@@ -191,7 +213,21 @@ class GameConstants {
   // ignore: constant_identifier_names
   static const int HERITAGE_COST_STEP = 10;
   // ignore: constant_identifier_names
-  static const double HERITAGE_BONUS = 0.10;
+  static const double HERITAGE_BONUS = 0.06;
+
+  // Événements annoncés par Camille : secondes de jeu entre deux débuts.
+  // ignore: constant_identifier_names
+  static const int EVENT_MIN_LEVEL = MARKET_UNLOCK_LEVEL;
+  // ignore: constant_identifier_names
+  static const double EVENT_INTERVAL_MIN = 300.0;
+  // ignore: constant_identifier_names
+  static const double EVENT_INTERVAL_MAX = 480.0;
+  /// Au moins ce temps entre le niveau d'ouverture et le premier.
+  // ignore: constant_identifier_names
+  static const double EVENT_FIRST_DELAY = 60.0;
+  /// Au retour d'une absence, ou quand aucun ne convenait.
+  // ignore: constant_identifier_names
+  static const double EVENT_RETRY_DELAY = 30.0;
 
   // Prix optimaux
   static const double OPTIMAL_PRICE_LOW = 0.25;
@@ -331,6 +367,7 @@ enum UnlockableFeature {
   MARKET_SCREEN,
   AUTOCLIPPERS,
   UPGRADES,
+  LAB,
 }
 
 /// Classes de configuration

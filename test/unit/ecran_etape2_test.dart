@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/models/game_state.dart';
-import 'package:paperclip2/screens/panels/agents_panel.dart';
+import 'package:paperclip2/screens/panels/lab_panel.dart';
 import 'package:paperclip2/screens/panels/market_panel.dart';
 import 'package:paperclip2/screens/panels/progression_panel.dart';
 import 'package:paperclip2/screens/panels/research_panel.dart';
@@ -51,7 +51,7 @@ void main() {
       final jeu = await ouvrirEcranPrincipal(tester);
 
       expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
-      expect(find.byType(NavigationDestination), findsNWidgets(3));
+      expect(find.byType(NavigationDestination), findsNWidgets(4));
       expect(find.text('Production'), findsOneWidget);
       expect(find.text('Produire'), findsOneWidget);
       expect(find.text('Tableau de Bord'), findsNothing);
@@ -137,7 +137,7 @@ void main() {
   group('Critère 4 : Marché et Améliorations montrent un cadenas et leur condition', () {
     testWidgets('fermés au départ, puis ouverts aux niveaux 5 et 7', (tester) async {
       final jeu = await ouvrirEcranPrincipal(tester);
-      expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
+      expect(find.byIcon(Icons.lock_outline), findsNWidgets(3));
       expect(find.text('Niveau 5'), findsOneWidget);
       expect(find.text('Niveau 7'), findsOneWidget);
 
@@ -148,22 +148,25 @@ void main() {
 
       monterAuNiveau(jeu.etat, 5);
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
       await tester.tap(find.text('Marché'));
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(MarketPanel), findsOneWidget);
 
       monterAuNiveau(jeu.etat, 7);
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
       await tester.tap(find.text('Améliorations'));
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
           const Duration(seconds: 30));
       expect(find.byType(ResearchPanel), findsOneWidget);
-      await tester.tap(find.text('Agents'));
+      monterAuNiveau(jeu.etat, 12);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      await tester.tap(find.text('Labo'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(AgentsPanel), findsOneWidget);
+      expect(find.byType(LabPanel), findsOneWidget);
       await jeu.fermer(tester);
     });
 
@@ -212,22 +215,22 @@ void main() {
       expect(tester.widget<AppBar>(find.byType(AppBar)).toolbarHeight, 68);
       expect(find.text('Usine Test'), findsOneWidget);
       expect(find.byIcon(Icons.settings), findsOneWidget);
+      // Maquette 3.1.0 : argent et stock, puis le métal ; le prix est au Marché.
       expect(find.text(GameFormat.money(0)), findsOneWidget);
-      expect(fond(tester, 'Total trombones'), PaperclipColors.cardTotal);
-      expect(fond(tester, 'En stock'), PaperclipColors.cardStock);
-      expect(fond(tester, 'Métal'), PaperclipColors.cardMetal);
-      expect(fond(tester, 'Prix de vente'), PaperclipColors.cardMoney);
-      expect(find.text('100 / 1\u202f000'), findsOneWidget);
+      expect(fond(tester, 'Argent'), PaperclipColors.cardMoney);
+      expect(fond(tester, 'Trombones en stock'), PaperclipColors.cardStock);
+      expect(fond(tester, 'Métal : 100 / 1\u202f000'), PaperclipColors.cardMetal);
+      expect(find.text('Prix de vente'), findsNothing);
       expect(find.text('0,10 métal'), findsOneWidget);
       expect(bouton('Acheter'), findsNothing);
 
-      // Ordre de haut en bas, deux cartes par ligne.
-      final total = tester.getTopLeft(find.text('Total trombones'));
-      final stock = tester.getTopLeft(find.text('En stock'));
-      final metal = tester.getTopLeft(find.text('Métal'));
-      expect(stock.dy, total.dy);
-      expect(stock.dx, greaterThan(total.dx));
-      expect(metal.dy, greaterThan(total.dy));
+      // Ordre de haut en bas, deux cartes sur la première ligne.
+      final argent = tester.getTopLeft(find.text('Argent'));
+      final stock = tester.getTopLeft(find.text('Trombones en stock'));
+      final metal = tester.getTopLeft(find.textContaining('Métal :'));
+      expect(stock.dy, argent.dy);
+      expect(stock.dx, greaterThan(argent.dx));
+      expect(metal.dy, greaterThan(argent.dy));
       await jeu.fermer(tester);
     });
 
@@ -238,8 +241,8 @@ void main() {
       jeu.etat.buyAutoclipper();
       await tester.pump(const Duration(seconds: 1));
 
-      // Un lot de métal grandit avec la place gagnée par l'automate.
-      final achatMetal = 'Acheter ${GameFormat.upToOneDecimal(jeu.etat.metalLot)} métal';
+      // La quantité reste celle du joueur, même avec plus de place.
+      const achatMetal = 'Acheter 100 métal';
       for (final achat in [achatMetal, 'Acheter un automate']) {
         final style = tester.widget<FilledButton>(bouton(achat)).style!;
         expect(style.backgroundColor!.resolve({}), PaperclipColors.actionBuy);

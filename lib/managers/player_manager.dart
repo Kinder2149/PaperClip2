@@ -2,12 +2,14 @@
 import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'package:paperclip2/constants/game_config.dart'; // Mis à jour pour utiliser le dossier constants
+import 'package:paperclip2/models/progression_system.dart' show LevelSystem;
 import 'research_manager.dart';
 
 /// Manager pour les ressources et états du joueur
 class PlayerManager extends ChangeNotifier {
   // Référence au ResearchManager pour les bonus
   ResearchManager? _researchManager;
+  LevelSystem? _levelSystem;
   
   // Ressources du joueur
   double _money = GameConstants.INITIAL_MONEY;
@@ -32,6 +34,7 @@ class PlayerManager extends ChangeNotifier {
   double _megaClipperCost = 30.0; // À définir dans GameConstants
   double _metalCost = 14.0; // À définir dans GameConstants
   int _metalPurchaseCount = 0;
+  int _metalLotChoice = GameConstants.METAL_LOT_CHOICES.first;
   
   // Niveaux et upgrades
   double _productionSpeedMultiplier = 1.0;
@@ -47,6 +50,15 @@ class PlayerManager extends ChangeNotifier {
   double get sellPrice => _sellPrice;
   int get autoClipperCount => _autoClipperCount;
   bool get autoMetalBuyerEnabled => _autoMetalBuyerEnabled;
+
+  /// Quantité de métal choisie par le joueur (0 : « Plein »). Elle seule la change.
+  int get metalLotChoice => _metalLotChoice;
+
+  void setMetalLotChoice(int choice) {
+    if (!GameConstants.METAL_LOT_CHOICES.contains(choice)) return;
+    _metalLotChoice = choice;
+    notifyListeners();
+  }
   
   // Getters pour les propriétés importantes
   // CHANTIER-03 : Appliquer bonus recherche metalStorage (R1, R3)
@@ -54,7 +66,9 @@ class PlayerManager extends ChangeNotifier {
   double get maxMetalStorage {
     final storageBonus = _researchManager?.getResearchBonus('metalStorage') ?? 0.0;
     return (_maxMetalStorage + _autoClipperCount * GameConstants.STORAGE_PER_AUTOCLIPPER) *
-        (1.0 + storageBonus);
+        (1.0 + storageBonus) *
+        (_researchManager?.versionMultiplier ?? 1.0) *
+        (_levelSystem?.storageMultiplier ?? 1.0);
   }
   
   // Les dix anciennes améliorations n'existent plus. Les sauvegardes gardent leur
@@ -86,6 +100,11 @@ class PlayerManager extends ChangeNotifier {
     notifyListeners();
   }
   
+  /// Chaque niveau agrandit la place pour le métal.
+  void setLevelSystem(LevelSystem levelSystem) {
+    _levelSystem = levelSystem;
+  }
+
   /// Configure le ResearchManager pour les bonus de recherche
   void setResearchManager(ResearchManager researchManager) {
     _researchManager = researchManager;
@@ -203,6 +222,7 @@ class PlayerManager extends ChangeNotifier {
       'megaClipperCost': _megaClipperCost,
       'metalCost': _metalCost,
       'metalPurchaseCount': _metalPurchaseCount,
+      'metalLotChoice': _metalLotChoice,
       'productionSpeedMultiplier': _productionSpeedMultiplier,
       'productionBatchSizeMultiplier': _productionBatchSizeMultiplier,
       'autoMetalBuyerEnabled': _autoMetalBuyerEnabled,
@@ -236,6 +256,10 @@ class PlayerManager extends ChangeNotifier {
       _megaClipperCost = (json['megaClipperCost'] as num?)?.toDouble() ?? 30.0;
       _metalCost = (json['metalCost'] as num?)?.toDouble() ?? 14.0;
       _metalPurchaseCount = (json['metalPurchaseCount'] as num?)?.toInt() ?? 0;
+      final lot = (json['metalLotChoice'] as num?)?.toInt();
+      _metalLotChoice = GameConstants.METAL_LOT_CHOICES.contains(lot)
+          ? lot!
+          : GameConstants.METAL_LOT_CHOICES.first;
       _productionSpeedMultiplier = (json['productionSpeedMultiplier'] as num?)?.toDouble() ?? 1.0;
       _productionBatchSizeMultiplier = (json['productionBatchSizeMultiplier'] as num?)?.toDouble() ?? 1.0;
       _autoMetalBuyerEnabled = json['autoMetalBuyerEnabled'] as bool? ?? false;
@@ -275,6 +299,7 @@ class PlayerManager extends ChangeNotifier {
     _megaClipperCost = 30.0;
     _metalCost = 14.0;
     _metalPurchaseCount = 0;
+    _metalLotChoice = GameConstants.METAL_LOT_CHOICES.first;
     _productionSpeedMultiplier = 1.0;
     _productionBatchSizeMultiplier = 1.0;
     _autoMetalBuyerEnabled = false;

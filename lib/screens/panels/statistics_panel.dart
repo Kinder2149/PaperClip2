@@ -83,7 +83,7 @@ class StatisticsPanel extends StatelessWidget {
               Icons.touch_app,
             ),
             _buildStatRow(
-              'Trombones automatiques',
+              'Trombones des automates',
               GameFormat.intWithSeparators(stats.totalPaperclipsProduced - stats.manualPaperclipsProduced),
               Icons.smart_toy,
             ),

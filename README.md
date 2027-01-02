@@ -8,11 +8,12 @@ PaperClip2 est un jeu de gestion où vous produisez et vendez des trombones pour
 
 **Fonctionnalités principales :**
 - 🏭 Production automatique et manuelle
-- 📈 Système d'upgrades et de progression
-- 💰 Marché dynamique avec fluctuations de prix
+- 📈 Niveaux, recherches, Labo et événements
+- 💬 Histoire racontée par une conversation avec Camille
+- 💰 Marché avec prix de vente et concurrent
 - ☁️ Sauvegarde cloud multi-appareils (Firebase)
-- 🌍 Gestion multi-mondes (max 10 par utilisateur)
-- 📱 Support Android, iOS, Web et Desktop
+- 🏢 Une entreprise par compte
+- 📱 Android uniquement pour l'instant
 
 ---
 
@@ -36,7 +37,7 @@ cd PaperClip2
 flutter pub get
 
 # 3. Créer le fichier de configuration
-cp .env.example .env
+cp env.example .env
 # Éditer .env avec vos valeurs Firebase
 
 # 4. Installer les dépendances backend
@@ -150,8 +151,8 @@ flutter test -r expanded
 # Tests unitaires uniquement
 flutter test test/unit/
 
-# Tests d'intégration
-flutter test test/integration_test/
+# Tests d'intégration (voir integration_test/README.md)
+flutter test integration_test/
 
 # Tests backend
 cd functions
@@ -231,19 +232,15 @@ PaperClip2/
 │
 ├── functions/                    # Backend Firebase Functions
 │   ├── src/                     # Code TypeScript
-│   │   ├── index.ts            # Endpoints API
-│   │   └── routes/             # Routes Express
+│   │   └── index.ts            # Endpoints API
 │   └── test/                    # Tests backend
 │
 ├── test/                         # Tests Flutter
-│   ├── unit/                    # Tests unitaires
-│   ├── integration_test/        # Tests d'intégration
-│   └── e2e/                     # Tests end-to-end
+│   ├── unit/                    # Tests de logique et d'écrans
+│   └── persistence/             # Tests multi-appareils
 │
-├── docs/                         # Documentation
-│   ├── 01-architecture/         # Architecture technique
-│   ├── 02-guides-developpeur/   # Guides développeur
-│   └── 03-guides-utilisateur/   # Guides utilisateur
+├── integration_test/             # Tests d'intégration
+├── docs/tests/                   # Notes de tests
 │
 ├── android/                      # Configuration Android
 ├── ios/                          # Configuration iOS
@@ -273,7 +270,7 @@ PaperClip2/
 - **Auth** : Firebase Auth (JWT tokens)
 
 ### Persistance
-- **ID-first** : Chaque monde identifié par UUID v4 (`partieId`)
+- **Une entreprise par compte** : identifiée par le Firebase UID
 - **Snapshot-first** : Source de vérité locale = `gameSnapshot`
 - **Cloud-first** : Sync automatique au login
 - **Multi-device** : Synchronisation cross-device via Firestore
@@ -282,18 +279,8 @@ PaperClip2/
 
 ## 📚 Documentation
 
-### Pour Développeurs
-- [Architecture Globale](docs/01-architecture/architecture-globale.md)
-- [Guide Persistance](docs/02-guides-developpeur/guide-persistance.md)
-- [API Backend](docs/02-guides-developpeur/api-backend.md)
-- [Guide Déploiement](docs/02-guides-developpeur/guide-deployment.md)
-
-### Pour Utilisateurs
-- [Guide Sauvegarde Cloud](docs/03-guides-utilisateur/guide-sauvegarde-cloud.md)
-- [FAQ](docs/03-guides-utilisateur/faq.md)
-
-### Index Complet
-- [Documentation Index](docs/INDEX.md)
+- [Fiche du projet](PROJET_CONTEXTE.md) : architecture, fonctionnalités, décisions
+- [Journal des changements](CHANGELOG.md)
 
 ---
 
@@ -430,11 +417,9 @@ Propriétaire - Tous droits réservés
 ## 📞 Support
 
 Pour toute question ou problème :
-- Consulter la [FAQ](docs/03-guides-utilisateur/faq.md)
 - Ouvrir une issue sur GitHub
-- Consulter la [documentation complète](docs/INDEX.md)
 
 ---
 
-**Version** : 3.0.0  
-**Dernière mise à jour** : Décembre 2026
+**Version** : 3.1.0 (non publiée)  
+**Dernière mise à jour** : Janvier 2027

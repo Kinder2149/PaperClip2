@@ -12,7 +12,6 @@ import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/screens/ending_screen.dart';
 import 'package:paperclip2/screens/panels/market_panel.dart';
 import 'package:paperclip2/services/persistence/game_snapshot.dart';
-import 'package:paperclip2/presentation/adapters/event_manager_domain_event_adapter.dart';
 import 'package:paperclip2/theme/game_tone.dart';
 import 'package:paperclip2/theme/paperclip_colors.dart';
 import 'package:paperclip2/widgets/design_system/game_cards.dart';
@@ -45,11 +44,16 @@ List<String> ecouter(GameState etat, {int secondes = 200}) {
   return messages;
 }
 
-String texteDe(String id) => storyMessages.firstWhere((m) => m.id == id).text;
+/// Histoire, réponses et alertes.
+List<String> tousLesTextes() => [
+      for (final m in storyMessages) ...[
+        m.text, ?m.again, ?m.reply, ?m.replyAgain,
+      ],
+      for (final a in camilleAlerts) ...[...a.texts, ...a.autoTexts],
+      for (var niveau = 2; niveau <= 46; niveau++) LevelTexts.message(niveau),
+    ];
 
-String affiche(WidgetTester tester) => tester
-    .widget<Text>(find.descendant(of: find.byType(StoryCard), matching: find.byType(Text)))
-    .data!;
+String texteDe(String id) => storyMessages.firstWhere((m) => m.id == id).text;
 
 /// Même chemin que le chargement d'une vraie sauvegarde.
 Future<GameState> recharger(Map<String, dynamic> json) async {
@@ -107,7 +111,7 @@ void main() {
       await jeu.fermer(tester);
     });
 
-    testWidgets('les créateurs sont ravis du premier trombone', (tester) async {
+    testWidgets('Camille est ravie du premier trombone', (tester) async {
       final jeu = await ouvrirEcranPrincipal(tester);
       jeu.session.stopSession();
       await tester.tap(find.text('Produire'));
@@ -137,7 +141,7 @@ void main() {
       expect(etat.storyChapter, 2);
       expect(affiche(tester), 'Mes machines travaillent. Je n\'ai plus besoin d\'attendre.');
       expect(find.text('Automates : 1'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
+      expect(find.byIcon(Icons.lock_outline), findsNWidgets(3));
 
       // Les messages du chapitre se lisent avant ceux du suivant.
       Future<void> toutLire() async {
@@ -163,7 +167,7 @@ void main() {
       expect(etat.storyChapter, 4);
       expect(affiche(tester), texteDe('optimisation'));
       expect(find.text('Améliorations'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
       await jeu.fermer(tester);
     });
 
@@ -179,50 +183,19 @@ void main() {
       await jeu.fermer(tester);
     });
 
-    testWidgets('l\'ouverture des onglets n\'est pas annoncée deux fois', (tester) async {
-      final etat = await nouvellePartie();
-      etat.levelSystem.setDomainEventSink(EventManagerDomainEventAdapter());
-      final annonces = <String>[];
-      etat.addEventListener((e) => annonces.add('${e.data['message']}'));
-      final jeu = await ouvrirEcranPrincipal(tester, partie: etat);
-      monterAuNiveau(etat, 4);
-      await passer(tester, 8);
-      EventManager.instance.notificationStream.value = null;
-      final titres = <String>[];
-      void noter() => titres.add('${EventManager.instance.notificationStream.value?.description}');
-      EventManager.instance.notificationStream.addListener(noter);
-      monterAuNiveau(etat, 7);
-      await passer(tester, 8);
-      EventManager.instance.notificationStream.removeListener(noter);
-      expect(annonces, contains('Automates disponibles !'));
-      expect(annonces.where((a) => a.contains('marché') || a.contains('Améliorations')), isEmpty);
-      expect(titres.where((t) => t.contains('Marché') || t == 'Améliorations'), isEmpty);
-      await jeu.fermer(tester);
-    });
-
-    testWidgets('une annonce de niveau ne couvre pas le message', (tester) async {
-      final etat = await nouvellePartie();
-      etat.levelSystem.setDomainEventSink(EventManagerDomainEventAdapter());
-      final jeu = await ouvrirEcranPrincipal(tester, partie: etat);
-      monterAuNiveau(etat, 2);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(
-        tester.getRect(find.text('Niveau 2 Atteint !')).top,
-        greaterThan(tester.getRect(find.byType(StoryCard)).bottom),
-      );
-      await jeu.fermer(tester);
-    });
-
-    test('les créateurs parlent de moins en moins', () {
+    test('Camille parle de moins en moins', () {
       int parole(int chapitre) => storyMessages
-          .where((m) => m.chapter == chapitre && m.text.startsWith('Créateurs'))
+          .where((m) => m.chapter == chapitre && m.from == Speaker.camille)
           .length;
       expect(parole(1), greaterThan(0));
       expect(parole(5), 0);
-      final arret = storyMessages.indexWhere((m) => m.id == 'arrete_toi');
-      expect(storyMessages.skip(arret + 1).where((m) => m.text.startsWith('Créateurs')), isEmpty);
-      expect(storyMessages[arret].text, contains('Tu peux t\'arrêter maintenant.'));
+      final silence = storyMessages.indexWhere((m) => m.id == silenceId);
+      final apres = storyMessages
+          .skip(silence)
+          .where((m) => m.from == Speaker.camille && !m.auto)
+          .map((m) => m.text);
+      expect(apres, ['S\'il te plaît.']);
+      expect(texteDe('arrete_toi'), 'Tu peux t\'arrêter maintenant.');
     });
   });
 
@@ -251,7 +224,8 @@ void main() {
       final etat = await nouvellePartie(niveau: 8);
       ecouter(etat);
       metalRestant(etat, 8);
-      final messages = ecouter(etat);
+      ecouter(etat);
+      final messages = etat.conversation.map((m) => m.text);
       expect(messages, contains(texteDe('metal_10')));
       expect(messages, contains(texteDe('arrete_toi')));
       expect(messages, isNot(contains(texteDe('metal_50'))));
@@ -264,7 +238,7 @@ void main() {
     /// Couleur de fond réellement peinte sous « Total trombones ».
     Color carteTotal(WidgetTester tester) => (tester
             .widget<Container>(find
-                .ancestor(of: find.text('Total trombones'), matching: find.byType(Container))
+                .ancestor(of: find.text('Trombones en stock'), matching: find.byType(Container))
                 .first)
             .decoration! as BoxDecoration)
         .color!;
@@ -290,11 +264,13 @@ void main() {
 
       await afficher();
       expect(etat.storyChapter, 3);
-      expect(carteTotal(tester), PaperclipColors.cardTotal);
+      expect(carteTotal(tester), PaperclipColors.cardStock);
       final places = boutons();
 
+      final argent = etat.playerManager.money;
       monterAuNiveau(etat, 7);
-      final saturations = <double>[HSLColor.fromColor(PaperclipColors.cardTotal).saturation];
+      etat.playerManager.updateMoney(argent);
+      final saturations = <double>[HSLColor.fromColor(PaperclipColors.cardStock).saturation];
       for (final metal in [100.0, 50.0, 25.0, 10.0]) {
         metalRestant(etat, metal);
         await afficher();
@@ -383,6 +359,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 2500));
       }
       await tester.pump(const Duration(seconds: 1));
+      expect(find.text('+12 % de production, de demande et de place pour le métal'), findsOneWidget);
       expect(find.text('+${bonus.quantum} quantum'), findsOneWidget);
       expect(find.text('+${bonus.innovationPoints} points d\'innovation'), findsOneWidget);
 
@@ -574,8 +551,7 @@ void main() {
       expect(storyMessages.length, inInclusiveRange(20, 30));
       expect(storyMessages.map((m) => m.id).toSet(), hasLength(storyMessages.length));
       expect(storyMessages.where((m) => m.again != null).length, greaterThanOrEqualTo(3));
-      final tous = [for (final m in storyMessages) ...[m.text, if (m.again != null) m.again!]];
-      for (final texte in tous) {
+      for (final texte in tousLesTextes()) {
         expect(texte, isNot(matches(RegExp(r'\b(vous|votre|vos)\b', caseSensitive: false))));
       }
     });
@@ -586,14 +562,18 @@ void main() {
       final rendu = tester.renderObject<RenderParagraph>(find.descendant(
           of: find.descendant(of: find.byType(StoryCard), matching: find.text(consigne)),
           matching: find.byType(RichText)));
-      for (final m in storyMessages) {
-        for (final texte in [m.text, if (m.again != null) m.again!]) {
-          final mesure = TextPainter(
-            text: TextSpan(text: texte, style: rendu.text.style),
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: rendu.constraints.maxWidth);
-          expect(mesure.computeLineMetrics().length, lessThanOrEqualTo(2), reason: texte);
-        }
+      final automatiques = {
+        for (final m in storyMessages) if (m.auto) m.text,
+        for (final a in camilleAlerts) ...a.autoTexts,
+      };
+      for (final texte in tousLesTextes()) {
+        final mesure = TextPainter(
+          text: TextSpan(text: texte, style: rendu.text.style),
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: rendu.constraints.maxWidth);
+        // « Réponse automatique de Camille » prend la première ligne.
+        expect(mesure.computeLineMetrics().length,
+            lessThanOrEqualTo(automatiques.contains(texte) ? 1 : 2), reason: texte);
       }
       await jeu.fermer(tester);
     });

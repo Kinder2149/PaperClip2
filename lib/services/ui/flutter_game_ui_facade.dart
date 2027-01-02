@@ -23,14 +23,6 @@ class FlutterGameUiFacade implements GameUiPort {
   }
 
   @override
-  void showUnlockNotification(String message) {
-    snack.NotificationManager.instance.showNotification(
-      message: message,
-      level: snack.NotificationLevel.SUCCESS,
-    );
-  }
-
-  @override
   void showLeaderboardUnavailable(String message) {
     snack.NotificationManager.instance.showNotification(
       message: message,

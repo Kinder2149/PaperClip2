@@ -16,7 +16,7 @@ class ResetProgressionDialog extends StatelessWidget {
           children: [
             Text('Tu gardes', style: TextStyle(fontWeight: FontWeight.bold)),
             Text('Quantum, points d\'innovation, recherches permanentes, '
-                'agents débloqués et leurs places.'),
+                'agents débloqués et leurs places, bonus des versions.'),
             SizedBox(height: 16),
             Text('Tu repars de zéro', style: TextStyle(fontWeight: FontWeight.bold)),
             Text('Niveau, argent, trombones, automates, autres recherches '

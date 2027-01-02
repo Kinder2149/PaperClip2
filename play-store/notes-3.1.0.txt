@@ -1,0 +1,10 @@
+<fr-FR>
+Ton usine se met à parler !
+• Discute avec Camille et retrouve tout l'historique
+• Un écran à chaque niveau, avec une prime
+• Nouvel onglet Labo et améliorations mieux rangées
+• Des événements, bons ou mauvais, pendant que tu joues
+• Tes bonus actifs visibles d'un coup d'œil
+• Achat du métal plus clair : tu choisis la quantité
+• Rythme ajusté et textes retravaillés
+</fr-FR>

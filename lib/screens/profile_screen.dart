@@ -328,6 +328,7 @@ class ProfileScreen extends StatelessWidget {
             else
               Column(
                 children: [
+                  if (gameState.isLabUnlocked) ...[
                   CardRow(_buildStatItem(
                     icon: Icons.science,
                     emoji: '⚛️',
@@ -342,6 +343,7 @@ class ProfileScreen extends StatelessWidget {
                     color: Colors.orange,
                   )),
                   const SizedBox(height: 12),
+                  ],
                   CardRow(_buildStatItem(
                     icon: Icons.trending_up,
                     emoji: '📈',
@@ -667,7 +669,7 @@ class ProfileScreen extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erreur lors de la déconnexion: $e'),
+          content: Text('La déconnexion n\'a pas abouti. Réessaie.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -797,7 +799,7 @@ class ProfileScreen extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erreur lors de la suppression: $e'),
+          content: Text('La suppression n\'a pas abouti. Réessaie.'),
           backgroundColor: Colors.red,
         ),
       );

@@ -237,6 +237,8 @@ ${unlockDetails.tips.map((t) => '• $t').join('\n')}
         return Icons.precision_manufacturing;
       case UnlockableFeature.UPGRADES:
         return Icons.upgrade;
+      case UnlockableFeature.LAB:
+        return Icons.science;
     }
   }
 

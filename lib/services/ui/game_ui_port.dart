@@ -5,8 +5,6 @@ abstract class GameNotificationPort {
     required String? detailedDescription,
   });
 
-  void showUnlockNotification(String message);
-
   void showLeaderboardUnavailable(String message);
 }
 

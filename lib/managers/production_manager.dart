@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'dart:math';
 import 'package:paperclip2/constants/game_config.dart' show GameConstants; // Import des constantes et enums requis
+import 'package:paperclip2/constants/story_texts.dart' show EventTarget;
 import 'player_manager.dart';
 import '../models/statistics_manager.dart';
 import 'research_manager.dart';
@@ -21,6 +22,8 @@ class ProductionManager extends ChangeNotifier {
   final LevelSystem _levelSystem;
   final ResearchManager _researchManager;
   AgentManager? _agentManager; // CHANTIER-04 : Optionnel pour compatibilité
+  /// Ce que l'événement en cours multiplie.
+  double Function(EventTarget) eventFactor = (_) => 1.0;
   final Clock _clock;
   // Ponts vers le runtime maître (lecture/commande de pause)
   bool Function()? _pauseReader;
@@ -52,7 +55,9 @@ class ProductionManager extends ChangeNotifier {
         totalSpeedBonus *
         bulkBonus *
         levelProductionMultiplier *
-        (1.0 + _researchManager.getResearchBonus('heritageProduction'));
+        (1.0 + _researchManager.getResearchBonus('heritageProduction')) *
+        _researchManager.versionMultiplier *
+        eventFactor(EventTarget.automates);
   }
   
   // Accesseurs pour faciliter le code
@@ -112,38 +117,11 @@ class ProductionManager extends ChangeNotifier {
       _logger.debug('[ProductionManager] État initial: ${player.paperclips.toStringAsFixed(1)} trombones, ${player.metal.toStringAsFixed(1)} métal, ${player.autoClipperCount} autoclippeuses');
     }
 
-    // Bonus vitesse : recherche + agent
-    final double researchSpeedBonus = _researchManager.getResearchBonus('productionSpeed');
-    final double agentSpeedBonus = _agentManager?.getProductionSpeedBonus() ?? 0.0;
-    final double totalSpeedBonus = 1.0 + researchSpeedBonus + agentSpeedBonus;
-    
-    // Bonus volume : recherche
-    final double researchBulkBonus = _researchManager.getResearchBonus('productionBulk');
-    final double bulkBonus = 1.0 + researchBulkBonus;
-    
-    // Bonus efficacité : recherche
-    final double researchEfficiency = _researchManager.getResearchBonus('metalEfficiency');
-
-    if (kDebugMode) {
-      _logger.debug('[ProductionManager] Bonus vitesse: recherche +${(researchSpeedBonus * 100).toStringAsFixed(1)}%, agent +${(agentSpeedBonus * 100).toStringAsFixed(1)}% → total x${totalSpeedBonus.toStringAsFixed(2)}');
-      _logger.debug('[ProductionManager] Bonus volume: recherche +${(researchBulkBonus * 100).toStringAsFixed(1)}% → total x${bulkBonus.toStringAsFixed(2)}');
-      _logger.debug('[ProductionManager] Bonus efficacité: recherche -${(researchEfficiency * 100).toStringAsFixed(1)}%');
-    }
-
     // Si joueur a des autoclippeuses
     if (player.autoClipperCount > 0) {
       // Production automatique: calcul en delta-temps, mais production en unités entières.
       // GameConstants.BASE_AUTOCLIPPER_PRODUCTION est interprété comme une production "par seconde".
-      double productionRatePerSecond =
-          player.autoClipperCount * GameConstants.BASE_AUTOCLIPPER_PRODUCTION;
-      productionRatePerSecond *= totalSpeedBonus; // Inclut bonus recherche + agent + upgrade
-      productionRatePerSecond *= bulkBonus;
-      
-      // Bonus niveau joueur (+5% production par niveau)
-      final levelProductionMultiplier = _levelSystem.productionMultiplier;
-      productionRatePerSecond *= levelProductionMultiplier;
-      productionRatePerSecond *= 1.0 + _researchManager.getResearchBonus('heritageProduction');
-
+      final productionRatePerSecond = currentProductionRatePerSecond;
       final metalPerPaperclip = _metalPerPaperclip();
 
       final desiredUnitsDouble = (productionRatePerSecond * elapsed) +

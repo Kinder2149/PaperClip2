@@ -38,10 +38,6 @@ class AudioEventAdapter {
 
     try {
       switch (reason) {
-        case 'ui_unlock_notification':
-          // SFX de succès succinct
-          await _audio.playSfx('unlock');
-          break;
         case 'ui_price_excessive_warning':
           // SFX d'avertissement léger
           await _audio.playSfx('warning');

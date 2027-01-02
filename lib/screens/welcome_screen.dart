@@ -93,7 +93,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       setState(() => _isCreating = false);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Erreur lors de la reprise: $e')));
+      ).showSnackBar(const SnackBar(content: Text('Ta partie ne s\'est pas ouverte. Réessaie.')));
     }
   }
 
@@ -154,7 +154,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       if (!mounted) return;
       setState(() {
         _isCreating = false;
-        _enterpriseNameError = "Erreur lors de la création de l'entreprise";
+        _enterpriseNameError = "Ton entreprise n'a pas pu être créée. Réessaie.";
       });
     }
   }
@@ -238,7 +238,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Connexion échouée: $e')));
+        ).showSnackBar(const SnackBar(content: Text('La connexion à Google n\'a pas abouti. Réessaie.')));
       }
     }
   }

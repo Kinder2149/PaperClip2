@@ -798,7 +798,7 @@ class GamePersistenceOrchestrator {
               
               // Notification timeout spécifique
               NotificationManager.instance.showNotification(
-                message: '⏱️ Synchronisation lente - Retry automatique au prochain login',
+                message: 'Partie gardée sur ce téléphone\nElle partira en ligne à ta prochaine connexion.',
                 level: NotificationLevel.INFO,
                 duration: const Duration(seconds: 5),
               );
@@ -817,14 +817,14 @@ class GamePersistenceOrchestrator {
               
               // Notification contextuelle selon le type d'erreur
               final errorMsg = e.toString().toLowerCase();
-              String userMessage = '⚠️ Synchronisation cloud échouée';
+              String userMessage = 'La sauvegarde en ligne n\'a pas abouti\nTa partie est gardée sur ce téléphone.';
               
               if (errorMsg.contains('network') || errorMsg.contains('socket')) {
-                userMessage = '📡 Erreur réseau - Retry automatique au prochain login';
+                userMessage = 'Partie gardée sur ce téléphone\nElle partira en ligne à ta prochaine connexion.';
               } else if (errorMsg.contains('auth') || errorMsg.contains('token') || errorMsg.contains('unauthorized')) {
-                userMessage = '🔐 Reconnecte-toi pour synchroniser';
+                userMessage = 'Reconnecte-toi pour enregistrer ta partie en ligne';
               } else if (errorMsg.contains('cloud_disabled') || errorMsg.contains('noop')) {
-                userMessage = '☁️ Cloud désactivé - Active-le dans les paramètres';
+                userMessage = 'La sauvegarde en ligne est indisponible\nTa partie est gardée sur ce téléphone.';
               }
               
               NotificationManager.instance.showNotification(
@@ -1231,7 +1231,7 @@ class GamePersistenceOrchestrator {
       
       // CORRECTION: Notification utilisateur visible
       NotificationManager.instance.showNotification(
-        message: '📥 Téléchargement de la partie depuis le cloud...',
+        message: 'Je récupère ta partie en ligne…',
         level: NotificationLevel.INFO,
         duration: const Duration(seconds: 2),
       );
@@ -1263,7 +1263,7 @@ class GamePersistenceOrchestrator {
         
         // CORRECTION: Notification succès
         NotificationManager.instance.showNotification(
-          message: '✅ Partie téléchargée avec succès',
+          message: 'Ta partie est retrouvée',
           level: NotificationLevel.SUCCESS,
           duration: const Duration(seconds: 2),
         );
@@ -1280,7 +1280,7 @@ class GamePersistenceOrchestrator {
         
         // Notification erreur timeout
         NotificationManager.instance.showNotification(
-          message: '⏱️ Téléchargement trop long - vérifie ta connexion',
+          message: 'Ta partie en ligne n\'arrive pas\nVérifie ta connexion.',
           level: NotificationLevel.ERROR,
           duration: const Duration(seconds: 5),
         );
@@ -2194,7 +2194,7 @@ class GamePersistenceOrchestrator {
       // P1-2: Notification utilisateur du résultat de la réconciliation
       if (successCount > 0) {
         NotificationManager.instance.showNotification(
-          message: '✅ $successCount entreprise(s) synchronisée(s) avec le cloud',
+          message: 'Ta partie est enregistrée en ligne',
           level: NotificationLevel.SUCCESS,
           duration: const Duration(seconds: 5),
         );
@@ -2202,7 +2202,7 @@ class GamePersistenceOrchestrator {
       
       if (failureCount > 0 && successCount == 0) {
         NotificationManager.instance.showNotification(
-          message: '⚠️ Échec synchronisation de $failureCount entreprise(s) - Réessaie plus tard',
+          message: 'La sauvegarde en ligne n\'a pas abouti\nElle sera tentée à nouveau plus tard.',
           level: NotificationLevel.WARNING,
           duration: const Duration(seconds: 5),
         );
@@ -2210,7 +2210,7 @@ class GamePersistenceOrchestrator {
       
       if (limitReachedCount > 0) {
         NotificationManager.instance.showNotification(
-          message: '⚠️ $limitReachedCount entreprise(s) non synchronisée(s) (limite retry atteinte)',
+          message: 'La sauvegarde en ligne n\'a pas abouti\nTa partie est gardée sur ce téléphone.',
           level: NotificationLevel.WARNING,
           duration: const Duration(seconds: 7),
         );
