@@ -12,8 +12,10 @@ import 'package:paperclip2/constants/game_config.dart';
 import 'package:paperclip2/controllers/game_session_controller.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'package:paperclip2/models/research_node.dart';
+import 'package:paperclip2/services/cloud/cloud_persistence_adapter.dart';
 import 'package:paperclip2/services/game_runtime_coordinator.dart';
 import 'package:paperclip2/services/lifecycle/app_lifecycle_handler.dart';
+import 'package:paperclip2/services/persistence/game_persistence_orchestrator.dart';
 import 'package:paperclip2/services/runtime/clock.dart';
 import 'ecran_principal.dart' show DernierMessage;
 
@@ -168,6 +170,8 @@ class Simulateur {
       unawaited(partie.createNewEnterprise('Usine Test'));
       return partie;
     });
+    // Aucun compte ici : un essai précédent a pu en laisser un, qui ferait attendre.
+    GamePersistenceOrchestrator.instance.setCloudPort(NoopCloudPersistenceAdapter());
     GameRuntimeCoordinator(
       gameState: etat,
       lifecycleHandler: _android,

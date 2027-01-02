@@ -46,6 +46,9 @@ class Telephone extends SharedPreferencesStorePlatform {
 
   String? texte(String cle) => contenu['flutter.$cle'] as String?;
 
+  /// Comme après une mise à jour depuis la 3.1.0 : la partie, sans repère.
+  void oublierReperes() => contenu.removeWhere((cle, _) => cle.contains('online_'));
+
   Future<bool> _ecrire(String cle, void Function() action) async {
     if (coupureApres != null && ecritures >= coupureApres!) throw Coupure();
     if (refuse?.call(cle.replaceFirst('flutter.', '')) ?? false) return false;
@@ -95,6 +98,9 @@ class FauxServiceEnLigne implements CloudPersistencePort {
   DateTime modifie = DateTime.now().toUtc();
   bool enPanne = false;
   int envois = 0;
+
+  /// Vrai : l'envoi arrive, mais le téléphone ne le saura pas.
+  bool perdReponse = false;
 
   /// Entreprise écrite à chaque envoi accepté, dans l'ordre.
   final List<String> recues = [];
@@ -168,6 +174,7 @@ class FauxServiceEnLigne implements CloudPersistencePort {
   }) async {
     await _reseau();
     _recevoir(enterpriseId, snapshot);
+    if (perdReponse) throw StateError('réponse perdue');
   }
 
   @override

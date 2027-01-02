@@ -19,7 +19,7 @@ REPRISE
   3.1.0 : étapes 1 à 3 sur 7 faites et contrôlées ; étapes 4 à 7 faites et contrôlées (section 9, suivi)
   Vérification finale réussie le 2027-01-02 (448 essais), documentation à jour ; fusion dans main sur l’accord écrit de Kinder le 2027-01-02 ; paquet signé 3.1.0 (code 21) construit et contrôlé le même jour
   Reste : l'essai sur téléphone par Kinder (test interne Play Store), puis sa validation écrite. « Sécuriser les comptes de test » reste en attente du test de Kinder : Kinder change le mot de passe de test exposé, puis valide. Avant la production : deux défauts de sauvegarde à plusieurs téléphones à corriger (section 9). Jamais essayé sur un vrai téléphone
-  3.1.1 : plan et critères validés par Kinder le 2027-01-02 (section 9), lancé sans attendre son essai de la 3.1.0 ; étape 1 sur 3 faite (461 essais), étape 2 en cours
+  3.1.1 : plan et critères validés par Kinder le 2027-01-02 (section 9), lancé sans attendre son essai de la 3.1.0 ; étapes 1 et 2 sur 3 faites (487 essais), clôture en cours
   Prochaine action : finir les étapes de la 3.1.1 (section 9). Pour la 3.1.0 : Kinder envoie le paquet en test interne, installe et essaie
   Branche : mission/3.1.1-sauvegarde-deux-telephones (Kinder2149/PaperClip2)
   Date : 2027-01-02
@@ -382,6 +382,8 @@ Ensuite : vérification finale par une session neuve, documentation, fusion sur 
 | 3 | Clôture | Sonnet | tout le banc vert, vérification finale par session neuve, paquet signé 3.1.1 construit | N3 + vérificateur | documentation, pubspec.yaml |
 
 **Suivi** — étape 1 : réussie en essais simulés le 2027-01-02 (461 essais). Nouveau fichier : test/unit/deux_telephones_test.dart. Élargissement : une ligne dans screens/welcome_screen.dart (« Créer une autre entreprise » effaçait la partie en ligne). Nouveau message « Pas de connexion : les deux parties sont gardées. Je te redemanderai. » Essai instable antérieur à la mission : histoire_etape4_test « un message à chaque palier » (événement tiré au hasard).
+
+**Suivi** — étape 2 : réussie en essais simulés le 2027-01-02 (487 essais). Limites : certains achats ne partent qu'au départ du jeu ou toutes les 5 minutes ; à la première ouverture après mise à jour (sans repère), la partie qui a plus de trombones et la date la plus récente gagne sans question ; question possible par prudence si un envoi n'a pas été confirmé ; au retour, production figée 2 s au plus.
 
 **Conception (pour les exécutants)** — côté téléphone seulement, aucune mise en ligne du service (il reste une fenêtre de quelques secondes entre lecture et envoi, acceptée).
 - Repère gardé sur le téléphone : date `updated_at` et entreprise de la dernière partie en ligne connue (après envoi réussi ou reprise), et « tout ce que ce téléphone a joué est-il parti ? ». Noter le repère de l'envoi (date propre de l'instantané) AVANT d'envoyer, pour qu'une réponse perdue ne fasse pas prendre son propre envoi pour celui d'un autre téléphone.

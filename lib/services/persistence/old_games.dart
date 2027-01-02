@@ -194,6 +194,59 @@ class OldGames {
     );
   }
 
+  /// Changent toutes seules, même jeu en pause : au bout de 5 s, et à minuit.
+  static const _timedKeys = {'comboCount', 'dailyBonusClaimed'};
+
+  /// Empreinte de tout ce que contient une partie, sans ses dates d'envoi : la
+  /// même avant et après un passage par le service en ligne.
+  static String contentOf(Map<String, dynamic> snapshot) {
+    Object? plain(Object? value) => switch (value) {
+          Map() => {
+              for (final key in value.keys.map((k) => '$k').toList()..sort())
+                if (!_timedKeys.contains(key)) key: plain(value[key]),
+            },
+          List() => value.map(plain).toList(),
+          // Le service en ligne rend 5 pour 5.0.
+          double() when value == value.roundToDouble() && value.abs() < 1e15 => value.toInt(),
+          _ => value,
+        };
+    final text = jsonEncode([plain(snapshot['core']), plain(snapshot['stats'])]);
+    var a = 7;
+    var b = 13;
+    for (final unit in text.codeUnits) {
+      a = (a * 31 + unit) & 0x3fffffff;
+      b = (b * 131 + unit) & 0x3fffffff;
+    }
+    return '$a.$b.${text.length}';
+  }
+
+  /// Ce que seul un geste du joueur change. Identique avant et après une absence
+  /// ou quelques secondes de production automatique.
+  static String choicesOf(Map<String, dynamic> snapshot) {
+    final core = snapshot['core'] as Map? ?? const {};
+    final stats = snapshot['stats'] as Map? ?? const {};
+    Map section(String key) => core[key] as Map? ?? const {};
+    num number(Object? value) => value is num ? value.toDouble() : 0;
+    final player = section('playerManager');
+    final rare = section('rareResourcesManager');
+    return jsonEncode([
+      (snapshot['metadata'] as Map?)?['enterpriseId'],
+      number(core['resetCount']),
+      number(stats['manualPaperclipsProduced']),
+      number(player['autoClipperCount']),
+      number(player['sellPrice']),
+      number(player['metalLotChoice']),
+      // L'achat automatique en fait autant sans le joueur.
+      if (player['autoMetalBuyerEnabled'] != true) number(stats['totalMetalPurchased']),
+      section('marketManager')['autoSellEnabled'],
+      section('researchManager')['researchedIds'],
+      number(rare['quantumSpent']),
+      number(rare['innovationPointsSpent']),
+      for (final agent in (section('agentManager')['agents'] as Map? ?? const {}).values)
+        (agent as Map)['activatedAt'],
+    ]);
+  }
+
   /// Ce qu'une partie du nouveau jeu a déjà reçu d'une ancienne.
   static OldGameCredit? creditIn(Map<String, dynamic> snapshot) =>
       OldGameCredit.fromJson((snapshot['core'] as Map?)?['oldGame']);

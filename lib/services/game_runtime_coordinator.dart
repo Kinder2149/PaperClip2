@@ -1,6 +1,5 @@
-import 'dart:async' show unawaited;
+import 'dart:async';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:paperclip2/models/game_state.dart';
 import 'auto_save_service.dart';
 import '../controllers/game_session_controller.dart';
@@ -28,6 +27,14 @@ class GameRuntimeCoordinator {
   GameAudioPort? _audioPort;
   void Function(OfflineProgressResult)? _onOfflineProgressCallback;
   final List<OfflineProgressResult> _unannounced = [];
+
+  /// Temps laissé au service en ligne, au retour, avant que le jeu reparte.
+  static const Duration returnPatience = Duration(seconds: 2);
+
+  bool _hasLeft = false;
+
+  /// Départs et retours, pour reconnaître le dernier.
+  int _moves = 0;
 
   GameRuntimeCoordinator({
     required GameState gameState,
@@ -75,6 +82,8 @@ class GameRuntimeCoordinator {
   /// L'application quitte l'écran. L'heure de départ n'est pas touchée : c'est
   /// celle du dernier instant joué.
   void _onLeave() {
+    _hasLeft = true;
+    _moves++;
     _audioPort?.setInBackground(true);
     _gameSessionController.pauseSession();
     if (!_hasGame) return;
@@ -94,17 +103,36 @@ class GameRuntimeCoordinator {
 
   void _onReturn() {
     _audioPort?.setInBackground(false);
+    // Un volet refermé n'est pas un retour : le jeu n'a pas cessé de tourner.
+    final online = _hasLeft && _hasGame
+        ? GamePersistenceOrchestrator.instance.compareOnReturn(_gameState)
+        : null;
+    _hasLeft = false;
+    online == null ? _playAgain() : unawaited(_playAgainAfter(online));
+  }
+
+  /// D'abord la version en ligne, qu'un autre téléphone a pu continuer, puis
+  /// l'absence. Passé le délai, la réponse s'appliquera à la partie en cours.
+  /// Seul un choix demandé au joueur fait attendre plus longtemps.
+  Future<void> _playAgainAfter(Future<void> online) async {
+    final move = ++_moves;
+    var done = false;
+    final answered = online.whenComplete(() => done = true);
+    do {
+      final patience = Completer<void>();
+      final timer = Timer(returnPatience, patience.complete);
+      await Future.any([answered, patience.future]);
+      timer.cancel();
+      // Reparti entre-temps : le prochain retour s'en chargera.
+      if (move != _moves) return;
+    } while (!done && GamePersistenceOrchestrator.instance.isAskingPlayer);
+    _playAgain();
+  }
+
+  void _playAgain() {
     _gameState.resume();
     if (_hasGame) _countAbsence();
     if (_gameSessionController.isRunning) _gameSessionController.startGameLoop();
-    final enableCloud = dotenv.isInitialized &&
-        (dotenv.maybeGet('FEATURE_CLOUD_PER_PARTIE') ?? 'false').toLowerCase() == 'true';
-    if (enableCloud && _hasGame) {
-      unawaited(GamePersistenceOrchestrator.instance.checkCloudAndPullIfNeeded(
-        state: _gameState,
-        enterpriseId: _gameState.enterpriseId!,
-      ));
-    }
   }
 
   bool get _hasGame => (_gameState.enterpriseId ?? '').isNotEmpty;
